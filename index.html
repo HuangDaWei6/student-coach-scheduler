@@ -60,7 +60,7 @@ function icon(name){return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const e=escapeHtml,KEY='coach_student_scheduler_v1',groups=['schedules','students','coaches'];
-const navigation=[['schedules','一對一排課','calendar'],['groupSchedules','團體課','calendar'],['students','學生名單','student'],['coaches','教練名單','coach']];
+const navigation=[['schedules','個教','calendar'],['groupSchedules','團體課','calendar'],['students','學生名單','student'],['coaches','教練名單','coach']];
 const pad=n=>String(n).padStart(2,'0'), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), today=()=>iso(new Date());
 let db={students:[],coaches:[],schedules:[]},tab='schedules',view='calendar',month=today().slice(0,7),filters={student:'',coach:'',date:''},filterOpen=false,previousFocus,modalAction,readFailed=false;
 let unreadableRaw=null,sessionOnly=false,storageProblem='';
@@ -75,9 +75,9 @@ function validate(raw){
   result[group]=raw[group].map(item=>{
    if(!item||typeof item.id!=='string'||!item.id.trim()||ids.has(item.id))throw Error();
    ids.add(item.id);
-   const groupClass=group==='schedules'&&item.participants!==undefined;
+   const hasParticipants=group==='schedules'&&item.participants!==undefined;
    const fields=group==='schedules'?['coachId','coachName','date','time','notes']:['name',group==='students'?'contact':'specialty','notes'];
-   if(group==='schedules'&&!groupClass)fields.push('studentId','studentName');
+   if(group==='schedules'&&!hasParticipants)fields.push('studentId','studentName');
    const obj={id:item.id};
    for(const key of fields){
     const value=item[key]??'';
@@ -86,15 +86,18 @@ function validate(raw){
    }
    if(group==='schedules'){
     if((obj.coachId&&!obj.coachName.trim())||!validDate(obj.date)||(obj.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time)))throw Error();
-    if(groupClass){
-     if(!Array.isArray(item.participants)||item.participants.length<2)throw Error();
+    if(hasParticipants){
+     const mode=item.mode===undefined?'group':item.mode;
+     if(mode!=='personal'&&mode!=='group')throw Error();
+     if(!Array.isArray(item.participants)||item.participants.length<minimumStudents(mode==='group'))throw Error();
+     obj.mode=mode;
      const used=new Set();
      obj.participants=item.participants.map(person=>{
       if(typeof person?.id!=='string'||!person.id.trim()||used.has(person.id)||typeof person.name!=='string'||!person.name.trim())throw Error();
       used.add(person.id);
       return {id:person.id,name:person.name};
      });
-    }else if(!obj.studentId||!obj.studentName.trim())throw Error();
+    }else if(item.mode!==undefined||!obj.studentId||!obj.studentName.trim())throw Error();
    }else if(!obj.name.trim())throw Error();
    return obj;
   });
@@ -462,7 +465,8 @@ function freshId(){return window.crypto?.randomUUID?.()||Date.now().toString(36)
 function button(act,label,ic='',cls='btn',extra=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+extra+'>'+ (ic?icon(ic):'')+label+'</button>'}
 function field(label,control,required=false,opt=false){return '<label class="field"><span>'+label+(required?' <em>*</em>':opt?' <small>（選填）</small>':'')+'</span>'+control+'</label>'}
 function options(items,selected,first){return '<option value="">'+first+'</option>'+items.map(p=>'<option value="'+e(p.id)+'" '+(p.id===selected?'selected':'')+'>'+e(p.name)+'</option>').join('')}
-const isGroupClass=s=>Array.isArray(s?.participants);
+const isGroupClass=s=>Array.isArray(s?.participants)&&s.mode!=='personal';
+const minimumStudents=groupClass=>groupClass?2:1;
 function studentsIn(s){
  return s?.participants??(s?.studentId?[{id:s.studentId,name:s.studentName}]:[]);
 }
@@ -480,12 +484,8 @@ function makeForm(group,item){
  const input=(key,type='text',required=false,placeholder='')=>'<input name="'+key+'" type="'+type+'" value="'+e(s[key]??(key==='date'?today():''))+'" '+(required?'required ':'')+'placeholder="'+placeholder+'">';
  let body='';
  if(isSchedule){
-  if(groupClass){
-   const selected=new Set(studentsIn(s).map(person=>person.id));
-   body+='<fieldset class="participants"><legend>參加學生</legend><p class="muted">至少勾選 2 位學生</p><div class="participantList">'+members('students',s).map(person=>participantOption(person,selected.has(person.id))).join('')+'</div></fieldset>';
-  }else{
-   body+=field('學生姓名','<select name="studentId" required>'+options(members('students',s),s.studentId,'選擇學生')+'</select>',true);
-  }
+  const selected=new Set(studentsIn(s).map(person=>person.id));
+  body+='<fieldset class="participants"><legend>參加學生</legend><p class="muted">至少勾選 '+minimumStudents(groupClass)+' 位學生</p><div class="participantList">'+members('students',s).map(person=>participantOption(person,selected.has(person.id))).join('')+'</div></fieldset>';
  if(!item)body+=button('addStudent','新增學生','plus','btn sm');
  body+=field('對應教練','<select name="coachId">'+options(members('coaches',s),s.coachId,'（留白：待確認）')+'</select>',false,true);
  if(!item)body+=button('addCoach','新增教練','plus','btn sm');
@@ -494,7 +494,7 @@ function makeForm(group,item){
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
  const blocked=isSchedule&&!item&&!db.students.length;
  if(blocked)body+='<div class="hint">尚無學生資料，請先至'+button('gotoStudents','學生名單','','link')+'新增學生。</div>';
- const submit='<button type="submit" class="btn primary" '+(blocked?'disabled':'')+'>'+icon(item?'edit':'plus')+(item?'儲存變更':groupClass?'新增團體課':isSchedule?'新增排課':'新增'+name)+'</button>';
+ const submit='<button type="submit" class="btn primary" '+(blocked?'disabled':'')+'>'+icon(item?'edit':'plus')+(item?'儲存變更':groupClass?'新增團體課':isSchedule?'新增個教':'新增'+name)+'</button>';
  return '<form class="form" data-group="'+group+'" data-id="'+e(s.id)+'">'+body+(item?'<div class="actions">'+button('close','取消')+submit+'</div>':submit)+'</form>';
 }
 function renderStats(){
@@ -507,7 +507,7 @@ function render(){
  renderStats();
  const activeTab=tab==='schedules'&&groupMode?'groupSchedules':tab;
  $('tabs').innerHTML=navigation.map(([id,label,ic])=>button(id,label,ic,activeTab===id?'active':'','aria-pressed="'+(activeTab===id)+'"')).join('');
- $('side').innerHTML='<div class="head sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+({students:'學生',coaches:'教練',schedules:groupMode?'團體課':'一對一排課'})[tab]+'</h2></div>'+makeForm(tab);
+ $('side').innerHTML='<div class="head sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+({students:'學生',coaches:'教練',schedules:groupMode?'團體課':'個教'})[tab]+'</h2></div>'+makeForm(tab);
  renderContent();
 }
 const coachName=s=>db.coaches.find(person=>person.id===s.coachId)?.name||s.coachName;
@@ -563,13 +563,13 @@ document.addEventListener('submit',async ev=>{
  if(group==='schedules'){
   const old=db.schedules.find(x=>x.id===id);
   const groupClass=old?isGroupClass(old):groupMode;
-  const selected=groupClass?[...form.querySelectorAll('input[name="participantId"]:checked')].map(input=>input.value):[record.studentId];
+  const selected=[...new Set([...form.querySelectorAll('input[name="participantId"]:checked')].map(input=>input.value))];
   const available=new Map(members('students',old).map(person=>[person.id,person]));
   const participants=selected.map(id=>available.get(id));
-  if(groupClass&&new Set(selected).size<2){toast('團體課請至少勾選兩位學生。');return}
+  if(participants.length<minimumStudents(groupClass)){toast(groupClass?'團體課請至少勾選兩位學生。':'個教請至少勾選一位學生。');return}
   if(participants.some(person=>!person)||!validDate(record.date)){toast('請選擇學生並填寫有效日期。');return}
-  if(groupClass)record.participants=participants.map(({id,name})=>({id,name}));
-  else record.studentName=participants[0].name;
+  record.mode=groupClass?'group':'personal';
+  record.participants=participants.map(({id,name})=>({id,name}));
   const coach=members('coaches',old).find(person=>person.id===record.coachId);
   record.coachName=coach?.name||'';
  }else{
@@ -588,7 +588,7 @@ document.addEventListener('submit',async ev=>{
  if(id&&group==='students'){
   next.schedules=db.schedules.map(s=>{
    if(s.studentId===id)return {...s,studentName:record.name};
-   if(isGroupClass(s)&&s.participants.some(person=>person.id===id)){
+   if(s.participants?.some(person=>person.id===id)){
     return {...s,participants:s.participants.map(person=>person.id===id?{...person,name:record.name}:person)};
    }
    return s;
@@ -605,7 +605,7 @@ document.addEventListener('submit',async ev=>{
    participantList.insertAdjacentHTML('beforeend',participantOption(record,true));
    participantList.lastElementChild.querySelector('input').focus();
   }else{
-   const select=scheduleForm.elements[group==='students'?'studentId':'coachId'];
+   const select=scheduleForm.elements.coachId;
    select.add(new Option(record.name,record.id));
    select.value=record.id;
    select.focus();
@@ -660,7 +660,7 @@ document.addEventListener('click',ev=>{
  if(act==='exportLocal'){exportLocalBackup();return}
  if(act==='export'){if(readFailed&&!sessionOnly){toast('本機資料讀取失敗，無法匯出有效備份。');return}downloadBackup(db);return}
  const group=tab,item=db[group].find(p=>p.id===btn.dataset.id);if(!item)return;
- const n=({students:'學生',coaches:'教練',schedules:isGroupClass(item)?'團體課':'排課'})[group];
+ const n=({students:'學生',coaches:'教練',schedules:isGroupClass(item)?'團體課':'個教'})[group];
  if(act==='edit')openModal('編輯'+n,makeForm(group,item));
  if(act==='delete')ask('刪除'+n,'確定刪除「'+(group==='schedules'?item.date+' '+studentNames(item):item.name)+'」'+(group==='schedules'?'這堂課嗎？':'嗎？既有排課紀錄會保留。'),'確認刪除',async()=>{if(await commit({...db,[group]:db[group].filter(x=>x.id!==item.id)})){closeModal();render();reportChange('已刪除'+n)}},true);
 });
