@@ -26,7 +26,6 @@
 .participantResults button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}.participantResults p{margin:0;padding:6px 8px}
 .selectedStudents{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.selectedStudent{display:inline-flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}.selectedStudent button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:5px;background:transparent;color:inherit}.selectedStudent .ico{width:14px;height:14px}
 .layout.overview{grid-template-columns:minmax(0,1fr)}.eventType{display:table;margin:0 0 2px;padding:0 4px;border-radius:3px;background:#ddd8fa;color:#403293}.eventType.group{background:#d5efe5;color:#175c48}
-.durationValue{color:#5146bf}.field input[type="range"]{padding:0;min-height:28px;accent-color:#584bcc}
 .calendar.week .day{min-height:150px}.calendar.week .num{width:36px}.calendar.daily{display:block;min-width:0}.calendar.daily .day{min-height:0;padding:12px 20px;border-right:0}.calendar.daily .event{max-width:580px;font-size:14px;padding:10px;margin:0 0 8px}.calendar.daily .empty{padding:26px 12px}.calendarHead{flex-wrap:wrap}
 @media(max-width:420px){.calendarHead .segment button{padding-inline:8px}.calendarHead .segment .ico{display:none}}
 .deleteLesson{margin-inline-end:auto}
@@ -77,10 +76,14 @@ function toast(msg){const el=document.createElement('div');el.className='toast';
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^([01]\d|2[0-3]):(00|30)$/.test(time);
 const futureLesson=(date,time,now=new Date())=>date+'T'+time>iso(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
-const durationRange={min:30,max:480,step:30,initial:60};
+const durationRange={min:60,max:480,step:30};
+const legacyDuration=30;
 const validDuration=value=>Number.isInteger(value)&&value>=durationRange.min&&value<=durationRange.max&&value%durationRange.step===0;
-const durationLabel=value=>value/60+' 小時';
-const lessonDuration=s=>s.durationMinutes??durationRange.initial;
+function durationLabel(value){
+ if(value<60)return value+' 分鐘';
+ return Math.floor(value/60)+' 小時'+(value%60?' '+value%60+' 分鐘':'');
+}
+const lessonDuration=s=>s.durationMinutes??durationRange.min;
 function lessonTimeLabel(s){
  if(!s.time)return '時間未定';
  const [hour,minute]=s.time.split(':').map(Number);
@@ -107,7 +110,7 @@ function validate(raw){
    if(group==='schedules'){
     if((obj.coachId&&!obj.coachName.trim())||!validDate(obj.date)||(obj.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time)))throw Error();
     if(item.durationMinutes!==undefined){
-     if(!validDuration(item.durationMinutes))throw Error();
+     if(!validDuration(item.durationMinutes)&&item.durationMinutes!==legacyDuration)throw Error();
      obj.durationMinutes=item.durationMinutes;
     }
     if(item.courseName!==undefined){
@@ -150,11 +153,6 @@ document.addEventListener('input',ev=>{
  if(!form)return;
  dirtyForms.add(form);
  if(input.matches('[data-participant-search]'))refreshParticipantResults(form);
- if(input.name==='durationMinutes'){
-  const label=durationLabel(input.valueAsNumber);
-  form.querySelector('.durationValue').textContent=label;
-  input.setAttribute('aria-valuetext',label);
- }
 });
 function hasCloudDraft(){
  return !$('overlay').hidden||dirtyForms.has($('side').querySelector('form'));
@@ -565,6 +563,14 @@ function lessonTimeOptions(date,selected){
   return '<option value="'+time+'"'+(futureLesson(date,time,now)?'':' disabled')+(time===selected?' selected':'')+'>'+time+'</option>';
  }).join('');
 }
+function lessonDurationOptions(selected){
+ const {min,max,step}=durationRange;
+ let html=selected===legacyDuration?'<option value="'+legacyDuration+'" selected>保留原時數（'+durationLabel(legacyDuration)+'）</option>':'';
+ for(let value=min;value<=max;value+=step){
+  html+='<option value="'+value+'"'+(value===selected?' selected':'')+'>'+durationLabel(value)+'</option>';
+ }
+ return html;
+}
 function makeForm(group,item){
  const s=item||{},isSchedule=group==='schedules',isStudent=group==='students',name=isStudent?'學生':'教練';
  const groupClass=isSchedule&&(item?isGroupClass(item):groupMode);
@@ -579,9 +585,8 @@ function makeForm(group,item){
  body+=field('對應教練','<select name="coachId">'+options(members('coaches',s),s.coachId,'（留白：待確認）')+'</select>',false,true);
  if(!item)body+=button('addCoach','新增教練','plus','btn sm');
   const date=s.date??today();
-  const duration=lessonDuration(s), label=durationLabel(duration);
   body+='<div class="pair">'+field('上課日期','<input name="date" type="date" min="'+today()+'" value="'+e(date)+'" required>',true)+field('上課時間','<select name="time" required>'+lessonTimeOptions(date,s.time)+'</select>',true)+'</div>';
-  body+='<label class="field"><span class="between"><span>課程時數</span><span class="durationValue">'+label+'</span></span><input aria-label="課程時數" aria-valuetext="'+label+'" type="range" name="durationMinutes" min="'+durationRange.min+'" max="'+durationRange.max+'" step="'+durationRange.step+'" value="'+duration+'"></label>';
+  body+=field('課程時數','<select name="durationMinutes" required>'+lessonDurationOptions(lessonDuration(s))+'</select>',true);
   if(!item)body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="1" required aria-describedby="repeatWeeksHelp"><small id="repeatWeeksHelp" class="muted">包含第一週。填 1 只排一堂，填 4 共排四堂。</small>');
  }else{body+=field(name+'姓名',input('name','text',true,'輸入'+name+'姓名'),true)+field(isStudent?'聯絡資訊':'專長項目',input(isStudent?'contact':'specialty','text',false,isStudent?'電話、LINE 或 Email':'輸入專長項目'),false,true)}
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
@@ -740,8 +745,10 @@ document.addEventListener('submit',async ev=>{
    form.elements.namedItem(record.date<today()?'date':'time').focus();
    return;
   }
-  record.durationMinutes=form.elements.namedItem('durationMinutes').valueAsNumber;
-  if(!validDuration(record.durationMinutes)){toast('請選擇有效的課程時數。');form.elements.namedItem('durationMinutes').focus();return}
+  const durationInput=form.elements.namedItem('durationMinutes');
+  record.durationMinutes=Number(durationInput.value);
+  const keepsLegacyDuration=record.durationMinutes===legacyDuration&&old?.durationMinutes===legacyDuration;
+  if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');durationInput.focus();return}
   record.mode=groupClass?'group':'personal';
   if(old?.seriesId)record.seriesId=old.seriesId;
   record.participants=participants.map(({id,name})=>({id,name}));
