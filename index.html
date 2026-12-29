@@ -261,14 +261,13 @@ document.addEventListener('submit',async ev=>{
  }else{
   const nameInput=form.elements.namedItem('name');
   if(!record.name){toast('請輸入姓名。');nameInput.focus();return}
-  if(!id){
-   const name=record.name.normalize();
-   const matchesName=person=>person.name.trim().normalize()===name;
-   if(db.students.some(matchesName)||db.coaches.some(matchesName)){
-    toast('此姓名已在學生或教練名單中，請輸入其他姓名。');
-    nameInput.focus();
-    return;
-   }
+  const name=record.name.normalize();
+  const matchesName=person=>person?.name.trim().normalize()===name;
+  const previous=id?db[group].find(person=>person.id===id):null;
+  if(!matchesName(previous)&&(db.students.some(matchesName)||db.coaches.some(matchesName))){
+   toast('此姓名已在學生或教練名單中，請輸入其他姓名。');
+   nameInput.focus();
+   return;
   }
  }
  const next={...db,[group]:id?db[group].map(x=>x.id===id?record:x):[...db[group],record]};
