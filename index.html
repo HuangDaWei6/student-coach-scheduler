@@ -32,6 +32,7 @@
 .calendar.week .day{min-height:150px}.calendar.week .num{width:36px}.calendar.daily{display:block;min-width:0}.calendar.daily .day{min-height:0;padding:12px 20px;border-right:0}.calendar.daily .event{max-width:580px;font-size:14px;padding:10px;margin:0 0 8px}.calendar.daily .empty{padding:26px 12px}.calendarHead{flex-wrap:wrap}
 @media(max-width:420px){.calendarHead .segment button{padding-inline:8px}.calendarHead .segment .ico{display:none}}
 .deleteLesson{margin-inline-end:auto}
+.rosterToggle{display:flex;justify-content:center;padding:0 18px 18px}
 @media(max-width:420px){.tabs{gap:8px;flex-wrap:wrap}.tabs button{gap:4px}.tabs button .ico{display:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
@@ -76,6 +77,8 @@ let db={students:[],coaches:[],schedules:[]},tab='schedules',view='calendar',cal
 let unreadableRaw=null,sessionOnly=false,storageProblem='';
 let groupMode=false;
 let coachHoursMonth=today().slice(0,7);
+const defaultRosterLimit=2;
+let rosterExpanded={students:false,coaches:false};
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^([01]\d|2[0-3]):(00|30)$/.test(time);
@@ -185,6 +188,7 @@ function clearCloudWorkspace(){
  db={students:[],coaches:[],schedules:[]};
  coachHoursMonth=today().slice(0,7);
  filters={student:'',coach:'',date:''};
+ rosterExpanded={students:false,coaches:false};
  closeModal();
  $('dialogBody').replaceChildren();
  for(const id of ['stats','content','side','tabs'])$(id).replaceChildren();
@@ -805,7 +809,10 @@ function renderContent(){
  const overview=tab==='overview';
  if(tab!=='schedules'&&!overview){
  const student=tab==='students',n=student?'學生':'教練',ic=student?'student':'coach';
- $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><span class="muted">共 '+db[tab].length+' 位</span></div>'+(db[tab].length?'<div class="roster">'+db[tab].map(p=>rosterCard(p,student)).join('')+'</div>':empty('尚無'+n+'資料','填寫新增'+n+'表單，建立第一筆名單。',ic))+(student?'':monthlyCoachHours());return;
+ const people=db[tab],hiddenCount=Math.max(0,people.length-defaultRosterLimit),expanded=rosterExpanded[tab];
+ const visible=expanded?people:people.slice(0,defaultRosterLimit);
+ const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleRoster',expanded?'收合名單':'顯示其餘 '+hiddenCount+' 位','','btn sm','aria-expanded="'+expanded+'"')+'</div>':'';
+ $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><span class="muted">共 '+people.length+' 位</span></div>'+(people.length?'<div class="roster">'+visible.map(p=>rosterCard(p,student)).join('')+'</div>'+toggle:empty('尚無'+n+'資料','填寫新增'+n+'表單，建立第一筆名單。',ic))+(student?'':monthlyCoachHours());return;
  }
  const cal=overview||view==='calendar',period=calendarPeriod(),first=iso(period.first),last=iso(period.last);
  const rows=classesForTab().filter(s=>(!cal||(s.date>=first&&s.date<=last))&&(!filters.student||studentsIn(s).some(person=>person.id===filters.student))&&(!filters.coach||(filters.coach==='pending'?!s.coachId:'id:'+s.coachId===filters.coach))&&(!filters.date||s.date===filters.date));
@@ -1110,6 +1117,7 @@ document.addEventListener('click',ev=>{
  if(act==='import'){$('file').click();return}
  if(act==='exportLocal'){exportLocalBackup();return}
  if(act==='exportCoachHours'){exportCoachHours();return}
+ if(act==='toggleRoster'){rosterExpanded[tab]=!rosterExpanded[tab];renderContent();$('content').querySelector('[data-act="toggleRoster"]')?.focus();return}
  if(act==='rosterActions'){
   const card=btn.closest('.swipeCard'),open=btn.getAttribute('aria-expanded')!=='true';
   setRosterActions(card,open);
