@@ -462,6 +462,18 @@ function reportChange(message){
  openModal(sessionOnly?'名單尚未寫入檔案':'將最新名單存入「檔案」','<div class="form"><p>'+details+'請按下方按鈕，在 iPhone 選擇「儲存到檔案」。下次開啟剛儲存的 HTML，即可看到這次的變更。</p><strong>目前有 '+db.students.length+' 位學生、'+db.coaches.length+' 位教練、'+db.schedules.length+' 堂課。</strong>'+button('saveHtml','儲存含資料 HTML','download','btn primary')+button('close','繼續輸入，稍後儲存')+'</div>');
 }
 function freshId(){return window.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function weeklyClasses(first,weeks){
+ if(!Number.isSafeInteger(weeks)||weeks<1)return null;
+ const start=Date.parse(first.date+'T00:00:00Z');
+ const weekMs=7*24*60*60*1000;
+ const lastYear=new Date(start+(weeks-1)*weekMs).getUTCFullYear();
+ if(!(lastYear<=9999))return null;
+ return Array.from({length:weeks},(_,index)=>index===0?first:{
+  ...first,
+  id:freshId(),
+  date:new Date(start+index*weekMs).toISOString().slice(0,10)
+ });
+}
 function button(act,label,ic='',cls='btn',extra=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+extra+'>'+ (ic?icon(ic):'')+label+'</button>'}
 function field(label,control,required=false,opt=false){return '<label class="field"><span>'+label+(required?' <em>*</em>':opt?' <small>（選填）</small>':'')+'</span>'+control+'</label>'}
 function options(items,selected,first){return '<option value="">'+first+'</option>'+items.map(p=>'<option value="'+e(p.id)+'" '+(p.id===selected?'selected':'')+'>'+e(p.name)+'</option>').join('')}
@@ -490,6 +502,7 @@ function makeForm(group,item){
  body+=field('對應教練','<select name="coachId">'+options(members('coaches',s),s.coachId,'（留白：待確認）')+'</select>',false,true);
  if(!item)body+=button('addCoach','新增教練','plus','btn sm');
  body+='<div class="pair">'+field('上課日期',input('date','date',true),true)+field('上課時間',input('time','time'),false,true)+'</div>';
+  if(!item)body+=field('每週重複（總週數）','<input name="repeatWeeks" type="number" min="1" step="1" value="1" required aria-describedby="repeatWeeksHelp"><small id="repeatWeeksHelp" class="muted">包含第一週。填 1 只排一堂，填 4 共排四堂。</small>');
  }else{body+=field(name+'姓名',input('name','text',true,'輸入'+name+'姓名'),true)+field(isStudent?'聯絡資訊':'專長項目',input(isStudent?'contact':'specialty','text',false,isStudent?'電話、LINE 或 Email':'輸入專長項目'),false,true)}
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
  const blocked=isSchedule&&!item&&!db.students.length;
@@ -559,7 +572,8 @@ document.addEventListener('keydown',ev=>{if($('overlay').hidden)return;if(ev.key
 document.addEventListener('submit',async ev=>{
  const form=ev.target;if(!form.matches('form[data-group]'))return;ev.preventDefault();
  const {group,id}=form.dataset,record={id:id||freshId()};
- for(const control of form.elements){if(control.name&&control.name!=='participantId')record[control.name]=control.value.trim()}
+ for(const control of form.elements){if(control.name&&control.name!=='participantId'&&control.name!=='repeatWeeks')record[control.name]=control.value.trim()}
+ let additions=[record];
  if(group==='schedules'){
   const old=db.schedules.find(x=>x.id===id);
   const groupClass=old?isGroupClass(old):groupMode;
@@ -572,6 +586,11 @@ document.addEventListener('submit',async ev=>{
   record.participants=participants.map(({id,name})=>({id,name}));
   const coach=members('coaches',old).find(person=>person.id===record.coachId);
   record.coachName=coach?.name||'';
+  if(!id){
+   const repeatInput=form.elements.namedItem('repeatWeeks');
+   additions=weeklyClasses(record,repeatInput.valueAsNumber);
+   if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput.focus();return}
+  }
  }else{
   const nameInput=form.elements.namedItem('name');
   if(!record.name){toast('請輸入姓名。');nameInput.focus();return}
@@ -584,7 +603,7 @@ document.addEventListener('submit',async ev=>{
    return;
   }
  }
- const next={...db,[group]:id?db[group].map(x=>x.id===id?record:x):[...db[group],record]};
+ const next={...db,[group]:id?db[group].map(x=>x.id===id?record:x):[...db[group],...additions]};
  if(id&&group==='students'){
   next.schedules=db.schedules.map(s=>{
    if(s.studentId===id)return {...s,studentName:record.name};
@@ -620,7 +639,9 @@ document.addEventListener('submit',async ev=>{
   if(group==='schedules')month=record.date.slice(0,7);
   render();
  }
- reportChange(id?'已儲存變更':'已儲存'+({students:'學生',coaches:'教練',schedules:'排課'})[group]);
+ const message=additions.length>1?'已新增 '+additions.length+' 堂'+(record.mode==='group'?'團體課':'個教'):
+  id?'已儲存變更':'已儲存'+({students:'學生',coaches:'教練',schedules:'排課'})[group];
+ reportChange(message);
 });
 document.addEventListener('click',ev=>{
  if(ev.target===$('overlay')){closeModal();return}const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
