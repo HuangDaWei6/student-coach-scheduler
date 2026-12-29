@@ -5,7 +5,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="課序"><meta name="theme-color" content="#5045c8">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235045c8'/%3E%3Cpath d='M22 28h56v52H22z M22 42h56 M36 18v19 M64 18v19 M35 59l10 10 20-20' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>課序｜學生與教練排課管理系統</title>
-<script type="application/json" id="firebaseConfig">{}</script>
+<script type="application/json" id="firebaseConfig">
+{
+  "apiKey": "AIzaSyDcaODDDRGu1aSkRMESSb26p_unCb7n0b4",
+  "authDomain": "class-scheduling-dashboard.firebaseapp.com",
+  "projectId": "class-scheduling-dashboard",
+  "appId": "1:214073520422:web:32f02e69b455d4c04fd1e7"
+}
+</script>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&amp;display=swap">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
@@ -21,6 +28,7 @@
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
  <div class="row">
   <button class="btn sm" type="button" id="cloudRefresh" hidden>更新共用資料</button>
+  <button class="btn sm" type="button" id="cloudExportLocal" hidden data-act="exportLocal">匯出這台裝置的舊資料</button>
   <button class="btn sm" type="button" id="cloudPassword" hidden>變更密碼</button>
   <button class="btn sm" type="button" id="cloudSignOut" hidden>登出</button>
  </div>
@@ -31,6 +39,7 @@
    <label class="field"><span>電子郵件</span><input name="email" type="email" autocomplete="username" required></label>
    <label class="field"><span>密碼</span><input name="password" type="password" autocomplete="current-password" required></label>
    <button class="btn primary" type="submit">登入</button>
+   <button class="btn" id="cloudResetPassword" type="button">首次設定／忘記密碼</button>
   </form>
   <form id="cloudSetPassword" class="form" hidden>
    <h2>設定新密碼</h2>
@@ -113,6 +122,7 @@ function cloudMessage(message){
 }
 function setCloudWorkspace(visible){
  $('workspace').hidden=!visible;
+ $('cloudExportLocal').hidden=!visible;
  for(const action of ['import','export'])document.querySelector('header [data-act="'+action+'"]').hidden=!visible;
  document.querySelector('.pill').textContent=visible?'雲端共用':'雲端排課';
 }
@@ -253,6 +263,18 @@ async function initializeCloud(config){
   }catch{cloudMessage('無法登入。請確認帳號、密碼及網路連線。')}
   finally{form.inert=false}
  });
+ $('cloudResetPassword').addEventListener('click',async()=>{
+  const form=$('cloudLogin');
+  const email=form.elements.namedItem('email');
+  if(!email.reportValidity())return;
+  form.inert=true;
+  try{
+   await authSdk.sendPasswordResetEmail(auth,email.value.trim());
+   cloudMessage('若此電子郵件已有帳號，請查收設定密碼的郵件。');
+  }catch{
+   cloudMessage('目前無法寄出密碼設定郵件，請稍後再試。');
+  }finally{form.inert=false}
+ });
  $('cloudSetPassword').addEventListener('submit',async ev=>{
   ev.preventDefault();
   const form=ev.currentTarget;
@@ -294,15 +316,48 @@ function openDatabase(){
   request.onerror=()=>{clearTimeout(timer);reject(request.error)};
  });
 }
-function databaseRecord(value){
+function databaseRecord(value,connection=database,key=recordKey){
  return new Promise((resolve,reject)=>{
   const writing=value!==undefined;
-  const tx=database.transaction('data',writing?'readwrite':'readonly');
+  const tx=connection.transaction('data',writing?'readwrite':'readonly');
   const store=tx.objectStore('data');
-  const request=writing?store.put(value,recordKey):store.get(recordKey);
+  const request=writing?store.put(value,key):store.get(key);
   tx.oncomplete=()=>resolve(request.result);
   tx.onabort=()=>reject(tx.error||Error('transaction aborted'));
  });
+}
+function latestLocalCopy(raw,stored){
+ const copies=[];
+ for(const [value,fromDatabase] of [[stored,true],[raw,false]]){
+  if(value===undefined||value===null)continue;
+  try{
+   const parsed=fromDatabase?value:JSON.parse(value);
+   copies.push({records:validate(parsed),revision:Number.isSafeInteger(parsed.revision)?parsed.revision:0,fromDatabase});
+  }catch{ /* Try the other saved copy before offering recovery. */ }
+ }
+ copies.sort((a,b)=>b.revision-a.revision||Number(b.fromDatabase)-Number(a.fromDatabase));
+ return copies[0];
+}
+function downloadBackup(records,label='課序排課備份'){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=label+'-'+today()+'.json';
+ document.body.append(link);
+ link.click();
+ link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+ toast('已建立 JSON 備份');
+}
+async function exportLocalBackup(){
+ let raw=null,stored,connection;
+ try{raw=localStorage.getItem(KEY)}catch{}
+ try{connection=await openDatabase();stored=await databaseRecord(undefined,connection,KEY)}
+ catch{}finally{connection?.close()}
+ if(!cloudUser||cloudRevision===null)return;
+ const latest=latestLocalCopy(raw,stored);
+ if(latest)downloadBackup(latest.records,'課序本機舊資料備份');
+ else toast('這個瀏覽器沒有可匯出的舊資料。可在原本使用的裝置或 HTML 檔案匯出備份。');
 }
 function updateStorageStatus(){
  const badge=document.querySelector('.pill');
@@ -333,17 +388,9 @@ async function initialize(){
   useDatabase=!localAvailable&&!!database;
   sessionOnly=!localAvailable&&!database;
   if(stored!==undefined||raw!==null){
-   const copies=[];
-   for(const [value,fromDatabase] of [[stored,true],[raw,false]]){
-    if(value===undefined||value===null)continue;
-    try{
-     const parsed=fromDatabase?value:JSON.parse(value);
-     copies.push({records:validate(parsed),revision:Number.isSafeInteger(parsed.revision)?parsed.revision:0,fromDatabase});
-    }catch{ /* Try the other saved copy before offering recovery. */ }
-   }
-   if(copies.length){
-    copies.sort((a,b)=>b.revision-a.revision||Number(b.fromDatabase)-Number(a.fromDatabase));
-    const latest=copies[0];db=latest.records;revision=latest.revision;useDatabase=latest.fromDatabase;
+   const latest=latestLocalCopy(raw,stored);
+   if(latest){
+    db=latest.records;revision=latest.revision;useDatabase=latest.fromDatabase;
    }else{
     unreadableRaw=stored===undefined?raw:null;readFailed=true;
     storageProblem='原有資料格式無法讀取。請匯入備份，或保留原始資料後重新建立名單。';toast(storageProblem);
@@ -610,7 +657,8 @@ document.addEventListener('click',ev=>{
  if(act==='filter'||act==='clear'){if(act==='filter')filterOpen=!filterOpen;else filters={student:'',coach:'',date:''};renderContent();return}
  if(act==='close'){closeModal();return}if(act==='accept'){modalAction?.();return}
  if(act==='import'){$('file').click();return}
- if(act==='export'){if(readFailed&&!sessionOnly){toast('本機資料讀取失敗，無法匯出有效備份。');return}const url=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='課序排課備份-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('已建立 JSON 備份');return}
+ if(act==='exportLocal'){exportLocalBackup();return}
+ if(act==='export'){if(readFailed&&!sessionOnly){toast('本機資料讀取失敗，無法匯出有效備份。');return}downloadBackup(db);return}
  const group=tab,item=db[group].find(p=>p.id===btn.dataset.id);if(!item)return;
  const n=({students:'學生',coaches:'教練',schedules:isGroupClass(item)?'團體課':'排課'})[group];
  if(act==='edit')openModal('編輯'+n,makeForm(group,item));
