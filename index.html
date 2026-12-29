@@ -33,6 +33,7 @@
 @media(max-width:420px){.calendarHead .segment button{padding-inline:8px}.calendarHead .segment .ico{display:none}}
 .deleteLesson{margin-inline-end:auto}
 .rosterToggle{display:flex;justify-content:center;padding:0 18px 18px}
+.coachHours .rosterToggle{padding-top:14px}
 @media(max-width:420px){.tabs{gap:8px;flex-wrap:wrap}.tabs button{gap:4px}.tabs button .ico{display:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
@@ -79,6 +80,8 @@ let groupMode=false;
 let coachHoursMonth=today().slice(0,7);
 const defaultRosterLimit=2;
 let rosterExpanded={students:false,coaches:false};
+let coachHoursExpanded=false;
+let sideFormOpen={students:false,coaches:false};
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^([01]\d|2[0-3]):(00|30)$/.test(time);
@@ -189,6 +192,8 @@ function clearCloudWorkspace(){
  coachHoursMonth=today().slice(0,7);
  filters={student:'',coach:'',date:''};
  rosterExpanded={students:false,coaches:false};
+ coachHoursExpanded=false;
+ sideFormOpen={students:false,coaches:false};
  closeModal();
  $('dialogBody').replaceChildren();
  for(const id of ['stats','content','side','tabs'])$(id).replaceChildren();
@@ -632,7 +637,16 @@ function render(){
  const overview=tab==='overview';
  $('layout').classList.toggle('overview',overview);
  $('side').hidden=overview;
- $('side').innerHTML=overview?'':'<div class="head sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+({students:'學生',coaches:'教練',schedules:groupMode?'團體課':'個教'})[tab]+'</h2></div>'+makeForm(tab);
+ if(overview){
+  $('side').innerHTML='';
+ }else{
+  const collapsible=tab==='students'||tab==='coaches';
+  const label=({students:'學生',coaches:'教練',schedules:groupMode?'團體課':'個教'})[tab];
+  const isOpen=!collapsible||sideFormOpen[tab];
+  const closeBtn=collapsible&&isOpen?button('closeSideForm','','close','icon','aria-label="收合表單"'):'';
+  const body=isOpen?makeForm(tab):'<div class="form">'+button('openSideForm','新增'+label,'plus','btn primary','aria-expanded="false"')+'</div>';
+  $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+label+'</h2></div>'+closeBtn+'</div>'+body;
+ }
  updateParticipantValidity($('side').querySelector('form'));
  renderContent();
 }
@@ -666,11 +680,14 @@ function coachHoursReport(){
 function monthlyCoachHours(){
  const colors=coachColors();
  const report=coachHoursReport();
- const rows=report.entries.map(entry=>'<tr><td><span class="row">'+coachSwatch(colors.get(entry.id))+e(entry.name)+'</span></td><td>'+durationLabel(entry.minutes)+'</td><td>'+ (entry.amount===null?'<span class="muted">未設定時薪</span>':currency.format(entry.amount))+'</td></tr>').join('');
+ const hiddenCount=Math.max(0,report.entries.length-defaultRosterLimit);
+ const visible=coachHoursExpanded?report.entries:report.entries.slice(0,defaultRosterLimit);
+ const rows=visible.map(entry=>'<tr><td><span class="row">'+coachSwatch(colors.get(entry.id))+e(entry.name)+'</span></td><td>'+durationLabel(entry.minutes)+'</td><td>'+ (entry.amount===null?'<span class="muted">未設定時薪</span>':currency.format(entry.amount))+'</td></tr>').join('');
  const amountNote=report.missingRates?'<br><small class="muted">已設定時薪者的金額</small>':'';
  const footer='<tfoot><tr><th scope="row">合計</th><td><strong>'+durationLabel(report.minutes)+'</strong></td><td><strong>'+currency.format(report.amount)+'</strong>'+amountNote+'</td></tr></tfoot>';
- return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+field('月份','<input type="month" data-coach-month value="'+e(coachHoursMonth)+'" required>')+button('exportCoachHours','匯出 Excel','download','btn sm',rows?'':'disabled')+'</div></div>'+
-  (rows?'<table><thead><tr><th scope="col">教練</th><th scope="col">時數</th><th scope="col">總金額</th></tr></thead><tbody>'+rows+'</tbody>'+footer+'</table>':empty('這個月沒有教練時數','','calendar'))+'</section>';
+ const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleCoachHours',coachHoursExpanded?'收合教練時數':'顯示其餘 '+hiddenCount+' 位教練','','btn sm','aria-expanded="'+coachHoursExpanded+'"')+'</div>':'';
+ return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+field('月份','<input type="month" data-coach-month value="'+e(coachHoursMonth)+'" required>')+button('exportCoachHours','匯出 Excel','download','btn sm',report.entries.length?'':'disabled')+'</div></div>'+
+  (report.entries.length?'<table><thead><tr><th scope="col">教練</th><th scope="col">時數</th><th scope="col">總金額</th></tr></thead><tbody>'+rows+'</tbody>'+footer+'</table>'+toggle:empty('這個月沒有教練時數','','calendar'))+'</section>';
 }
 // An XLSX file is a ZIP package of XML parts. Store the small report uncompressed.
 function workbookZip(files){
@@ -1082,9 +1099,10 @@ document.addEventListener('click',ev=>{
    if(nextMode!==groupMode)filters.student='';
    groupMode=nextMode;
   }
+  if(act==='gotoStudents')sideFormOpen.students=true;
   tab=act==='groupSchedules'?'schedules':act==='gotoStudents'?'students':act;
   render();
-  if(act==='gotoStudents')$('side').querySelector('input').focus();
+  if(act==='gotoStudents')$('side').querySelector('input')?.focus();
   return;
  }
  if(act==='list'||Object.hasOwn(calendarLabels,act)){
@@ -1118,6 +1136,9 @@ document.addEventListener('click',ev=>{
  if(act==='exportLocal'){exportLocalBackup();return}
  if(act==='exportCoachHours'){exportCoachHours();return}
  if(act==='toggleRoster'){rosterExpanded[tab]=!rosterExpanded[tab];renderContent();$('content').querySelector('[data-act="toggleRoster"]')?.focus();return}
+ if(act==='toggleCoachHours'){coachHoursExpanded=!coachHoursExpanded;renderContent();$('content').querySelector('[data-act="toggleCoachHours"]')?.focus();return}
+ if(act==='openSideForm'){sideFormOpen[tab]=true;render();$('side').querySelector('input,select,textarea')?.focus();return}
+ if(act==='closeSideForm'){sideFormOpen[tab]=false;render();$('side').querySelector('[data-act="openSideForm"]')?.focus();return}
  if(act==='rosterActions'){
   const card=btn.closest('.swipeCard'),open=btn.getAttribute('aria-expanded')!=='true';
   setRosterActions(card,open);
