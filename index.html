@@ -27,6 +27,8 @@
 .selectedStudents{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.selectedStudent{display:inline-flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}.selectedStudent button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:5px;background:transparent;color:inherit}.selectedStudent .ico{width:14px;height:14px}
 .layout.overview{grid-template-columns:minmax(0,1fr)}.eventType{display:table;margin:0 0 2px;padding:0 4px;border-radius:3px;background:#ddd8fa;color:#403293}.eventType.group{background:#d5efe5;color:#175c48}
 .event.assigned{background:hsl(var(--coach-hue) 72% 93%);border-color:hsl(var(--coach-hue) 62% 41%);color:#23283e}.legend{flex-wrap:wrap}.coachSwatch{display:inline-block;width:9px;height:9px;flex:none;border-radius:3px;background:hsl(var(--coach-hue) 62% 41%)}.coachHours .head{flex-wrap:wrap}.coachHours .field{min-width:145px}
+.coachCard{--action-width:132px;position:relative;overflow:hidden;padding:0}.coachCard>.actions{position:absolute;inset:0 0 0 auto;width:var(--action-width);gap:4px;align-items:center;justify-content:center;background:#f4f4fa}.coachCard>.actions .btn{padding:6px;min-height:36px}.coachCard>.actions .ico{width:14px;height:14px}.coachCard .coachFace{position:relative;min-height:100%;padding:15px;background:white;touch-action:pan-y;transition:transform .18s ease}.coachCard.open .coachFace{transform:translateX(calc(-1 * var(--action-width)))}.coachCard.dragging .coachFace{transition:none;user-select:none}.coachFace .row{flex-wrap:nowrap;min-width:0}.coachFace .avatar{flex:none}.coachFace .icon{flex:none}.coachCard.open .coachToggle .ico{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.coachCard .coachFace{transition:none}}
 .calendar.week .day{min-height:150px}.calendar.week .num{width:36px}.calendar.daily{display:block;min-width:0}.calendar.daily .day{min-height:0;padding:12px 20px;border-right:0}.calendar.daily .event{max-width:580px;font-size:14px;padding:10px;margin:0 0 8px}.calendar.daily .empty{padding:26px 12px}.calendarHead{flex-wrap:wrap}
 @media(max-width:420px){.calendarHead .segment button{padding-inline:8px}.calendarHead .segment .ico{display:none}}
 .deleteLesson{margin-inline-end:auto}
@@ -86,6 +88,8 @@ function durationLabel(value){
  return Math.floor(value/60)+' 小時'+(value%60?' '+value%60+' 分鐘':'');
 }
 const lessonDuration=s=>s.durationMinutes??durationRange.min;
+const validHourlyRate=value=>Number.isFinite(value)&&value>=0&&value<=99999999&&Math.round(value*100)/100===value;
+const currency=new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',minimumFractionDigits:0,maximumFractionDigits:2});
 function lessonTimeLabel(s){
  if(!s.time)return '時間未定';
  const [hour,minute]=s.time.split(':').map(Number);
@@ -135,7 +139,13 @@ function validate(raw){
       return {id:person.id,name:person.name};
      });
     }else if(item.mode!==undefined||!obj.studentId||!obj.studentName.trim())throw Error();
-   }else if(!obj.name.trim())throw Error();
+   }else{
+    if(!obj.name.trim())throw Error();
+    if(group==='coaches'&&item.hourlyRate!==undefined){
+     if(!validHourlyRate(item.hourlyRate))throw Error();
+     obj.hourlyRate=item.hourlyRate;
+    }
+   }
    return obj;
   });
  }
@@ -382,15 +392,18 @@ function latestLocalCopy(raw,stored){
  copies.sort((a,b)=>b.revision-a.revision||Number(b.fromDatabase)-Number(a.fromDatabase));
  return copies[0];
 }
-function downloadBackup(records,label='課序排課備份'){
- const url=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));
+function downloadFile(file,filename){
+ const url=URL.createObjectURL(file);
  const link=document.createElement('a');
  link.href=url;
- link.download=label+'-'+today()+'.json';
+ link.download=filename;
  document.body.append(link);
  link.click();
  link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+function downloadBackup(records,label='課序排課備份'){
+ downloadFile(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),label+'-'+today()+'.json');
  toast('已建立 JSON 備份');
 }
 async function exportLocalBackup(){
@@ -591,7 +604,10 @@ function makeForm(group,item){
   body+='<div class="pair">'+field('上課日期','<input name="date" type="date" min="'+today()+'" value="'+e(date)+'" required>',true)+field('上課時間','<select name="time" required>'+lessonTimeOptions(date,s.time)+'</select>',true)+'</div>';
   body+=field('課程時數','<select name="durationMinutes" required>'+lessonDurationOptions(lessonDuration(s))+'</select>',true);
   if(!item)body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="1" required aria-describedby="repeatWeeksHelp"><small id="repeatWeeksHelp" class="muted">包含第一週。填 1 只排一堂，填 4 共排四堂。</small>');
- }else{body+=field(name+'姓名',input('name','text',true,'輸入'+name+'姓名'),true)+field(isStudent?'聯絡資訊':'專長項目',input(isStudent?'contact':'specialty','text',false,isStudent?'電話、LINE 或 Email':'輸入專長項目'),false,true)}
+ }else{
+  body+=field(name+'姓名',input('name','text',true,'輸入'+name+'姓名'),true)+field(isStudent?'聯絡資訊':'專長項目',input(isStudent?'contact':'specialty','text',false,isStudent?'電話、LINE 或 Email':'輸入專長項目'),false,true);
+  if(!isStudent)body+=field('時薪（NT$）','<input name="hourlyRate" type="number" min="0" max="99999999" step="0.01" value="'+e(s.hourlyRate)+'" '+(item?'':'required')+'>',!item);
+ }
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
  const blocked=isSchedule&&!item&&!db.students.length;
  if(blocked)body+='<div class="hint">尚無學生資料，請先至'+button('gotoStudents','學生名單','','link')+'新增學生。</div>';
@@ -623,19 +639,79 @@ function coachColors(){
  return new Map([...ids].map((id,index)=>[id,Math.round((252+index*137.508)%360)]));
 }
 const coachSwatch=hue=>'<i aria-hidden="true" class="coachSwatch" style="--coach-hue:'+hue+'"></i>';
-function monthlyCoachHours(){
- const totals=new Map(db.coaches.map(coach=>[coach.id,{name:coach.name,minutes:0,count:0}]));
+function coachHoursForMonth(){
+ const totals=new Map(db.coaches.map(coach=>[coach.id,{id:coach.id,name:coach.name,hourlyRate:coach.hourlyRate,minutes:0}]));
  for(const s of db.schedules){
   if(!s.coachId||!s.date.startsWith(coachHoursMonth+'-'))continue;
-  const entry=totals.get(s.coachId)||{name:s.coachName,minutes:0,count:0};
+  const entry=totals.get(s.coachId)||{id:s.coachId,name:s.coachName,minutes:0};
   entry.minutes+=lessonDuration(s);
-  entry.count++;
   totals.set(s.coachId,entry);
  }
+ return [...totals.values()].map(entry=>({...entry,amount:entry.hourlyRate===undefined?null:Math.round(Math.round(entry.hourlyRate*100)*entry.minutes/60)/100}));
+}
+function monthlyCoachHours(){
  const colors=coachColors();
- const rows=[...totals].map(([id,entry])=>'<tr><td><span class="row">'+coachSwatch(colors.get(id))+e(entry.name)+'</span></td><td>'+entry.count+'</td><td>'+durationLabel(entry.minutes)+'</td></tr>').join('');
- return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2>'+field('月份','<input type="month" data-coach-month value="'+e(coachHoursMonth)+'" required>')+'</div>'+
-  (rows?'<table><thead><tr><th scope="col">教練</th><th scope="col">排課堂數</th><th scope="col">排課時數</th></tr></thead><tbody>'+rows+'</tbody></table>':empty('這個月沒有教練時數','','calendar'))+'</section>';
+ const rows=coachHoursForMonth().map(entry=>'<tr><td><span class="row">'+coachSwatch(colors.get(entry.id))+e(entry.name)+'</span></td><td>'+durationLabel(entry.minutes)+'</td><td>'+ (entry.amount===null?'<span class="muted">未設定時薪</span>':currency.format(entry.amount))+'</td></tr>').join('');
+ return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+field('月份','<input type="month" data-coach-month value="'+e(coachHoursMonth)+'" required>')+button('exportCoachHours','匯出 Excel','download','btn sm',rows?'':'disabled')+'</div></div>'+
+  (rows?'<table><thead><tr><th scope="col">教練</th><th scope="col">時數</th><th scope="col">總金額</th></tr></thead><tbody>'+rows+'</tbody></table>':empty('這個月沒有教練時數','','calendar'))+'</section>';
+}
+// An XLSX file is a ZIP package of XML parts. Store the small report uncompressed.
+function workbookZip(files){
+ const encoder=new TextEncoder(),parts=[],directory=[];
+ let offset=0,directorySize=0;
+ for(const [path,xml] of Object.entries(files)){
+  const name=encoder.encode(path),data=encoder.encode(xml);
+  let crc=0xffffffff;
+  for(const byte of data){
+   crc^=byte;
+   for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  crc=(crc^0xffffffff)>>>0;
+  const local=new DataView(new ArrayBuffer(30)),central=new DataView(new ArrayBuffer(46));
+  local.setUint32(0,0x04034b50,true);
+  local.setUint16(4,20,true);
+  local.setUint16(12,33,true);
+  local.setUint32(14,crc,true);
+  local.setUint32(18,data.length,true);
+  local.setUint32(22,data.length,true);
+  local.setUint16(26,name.length,true);
+  central.setUint32(0,0x02014b50,true);
+  central.setUint16(4,20,true);
+  new Uint8Array(central.buffer).set(new Uint8Array(local.buffer,4,26),6);
+  central.setUint32(42,offset,true);
+  parts.push(local.buffer,name,data);
+  directory.push(central.buffer,name);
+  offset+=local.byteLength+name.length+data.length;
+  directorySize+=central.byteLength+name.length;
+ }
+ const end=new DataView(new ArrayBuffer(22)),count=directory.length/2;
+ end.setUint32(0,0x06054b50,true);
+ end.setUint16(8,count,true);
+ end.setUint16(10,count,true);
+ end.setUint32(12,directorySize,true);
+ end.setUint32(16,offset,true);
+ return new Blob([...parts,...directory,end.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function exportCoachHours(){
+ const totals=coachHoursForMonth();
+ if(!totals.length)return;
+ const rows=[['教練', '時數（小時）', '總金額（新臺幣）'],...totals.map(entry=>[entry.name,entry.minutes/60,entry.amount??'未設定時薪'])];
+ const xmlText=value=>e(value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
+ const sheet=rows.map((row,index)=>'<row r="'+(index+1)+'">'+row.map((value,col)=>{
+  const ref='ABC'[col]+(index+1);
+  return typeof value==='number'?'<c r="'+ref+'"><v>'+value+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(value)+'</t></is></c>';
+ }).join('')+'</row>').join('');
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rels='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
+ const file=workbookZip({
+  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+  '_rels/.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+rels+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  'xl/workbook.xml':'<workbook xmlns="'+main+'" xmlns:r="'+rels+'"><sheets><sheet name="'+coachHoursMonth+'" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+rels+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+main+'"><cols><col min="1" max="3" width="23" customWidth="1"/></cols><sheetData>'+sheet+'</sheetData></worksheet>'
+ });
+ downloadFile(file,'教練時數-'+coachHoursMonth+'.xlsx');
 }
 function studentNames(s){
  return studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)?.name||person.name).join('、');
@@ -656,13 +732,67 @@ function calendarPeriod(){
  }
  return {first:new Date(y,m,1,12),last:new Date(y,m+1,0,12),label:y+' 年 '+(m+1)+' 月'};
 }
-function actionBtns(id){return '<div class="actions">'+button('edit','編輯','edit','btn sm','data-id="'+e(id)+'"')+button('delete','刪除','trash','btn sm danger','data-id="'+e(id)+'"')+'</div>'}
+function actionBtns(id,hidden=false){return '<div class="actions"'+(hidden?' inert':'')+'>'+button('edit','編輯','edit','btn sm','data-id="'+e(id)+'"')+button('delete','刪除','trash','btn sm danger','data-id="'+e(id)+'"')+'</div>'}
+function rosterCard(person,student){
+ const notes='<p>'+e(person.contact||person.specialty||'')+'</p><p class="muted">'+e(person.notes)+'</p>';
+ const name='<div class="row"><span class="avatar '+(student?'':'green')+'">'+icon(student?'student':'coach')+'</span><h3>'+e(person.name)+'</h3></div>';
+ if(student)return '<article class="person">'+name+notes+actionBtns(person.id)+'</article>';
+ const toggle=button('coachActions','','left','icon coachToggle','aria-expanded="false" aria-label="'+e(person.name)+'的操作"');
+ return '<article class="person coachCard">'+actionBtns(person.id,true)+
+  '<div class="coachFace"><div class="between">'+name+toggle+'</div>'+notes+'</div></article>';
+}
+function setCoachActions(card,open){
+ if(open)document.querySelectorAll('.coachCard.open').forEach(other=>{if(other!==card)setCoachActions(other,false)});
+ card.classList.toggle('open',open);
+ card.querySelector('.actions').inert=!open;
+ card.querySelector('.coachToggle').setAttribute('aria-expanded',String(open));
+}
+let coachDrag=null,swipedCoach=null;
+document.addEventListener('pointerdown',ev=>{
+ const face=ev.target.closest('.coachFace');
+ if(!face||!ev.isPrimary||ev.button!==0)return;
+ swipedCoach=null;
+ const card=face.closest('.coachCard');
+ coachDrag={face,card,x:ev.clientX,y:ev.clientY,id:ev.pointerId,active:false,width:card.querySelector('.actions').offsetWidth};
+});
+document.addEventListener('pointermove',ev=>{
+ const drag=coachDrag;
+ if(!drag||ev.pointerId!==drag.id)return;
+ const dx=ev.clientX-drag.x;
+ if(!drag.active){
+  if(Math.abs(ev.clientY-drag.y)>Math.abs(dx)&&Math.abs(ev.clientY-drag.y)>10){coachDrag=null;return}
+  if(Math.abs(dx)<10)return;
+  drag.active=true;
+  drag.card.classList.add('dragging');
+  drag.face.setPointerCapture(ev.pointerId);
+ }
+ const start=drag.card.classList.contains('open')?-drag.width:0;
+ drag.face.style.transform='translateX('+Math.max(-drag.width,Math.min(0,start+dx))+'px)';
+});
+function finishCoachDrag(ev){
+ const drag=coachDrag;
+ if(!drag||ev.pointerId!==drag.id)return;
+ coachDrag=null;
+ if(!drag.active)return;
+ const dx=ev.clientX-drag.x;
+ drag.face.style.removeProperty('transform');
+ drag.card.classList.remove('dragging');
+ if(ev.type==='pointerup'){
+  swipedCoach=drag.card;
+  if(Math.abs(dx)>=30)setCoachActions(drag.card,dx<0);
+ }
+}
+document.addEventListener('pointerup',finishCoachDrag);
+document.addEventListener('pointercancel',finishCoachDrag);
+document.addEventListener('click',ev=>{
+ if(swipedCoach&&swipedCoach.contains(ev.target)&&ev.detail){ev.stopImmediatePropagation();swipedCoach=null}
+},true);
 function empty(title,detail,ic){return '<div class="empty">'+icon(ic)+'<strong>'+title+'</strong>'+detail+'</div>'}
 function renderContent(){
  const overview=tab==='overview';
  if(tab!=='schedules'&&!overview){
  const student=tab==='students',n=student?'學生':'教練',ic=student?'student':'coach';
- $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><span class="muted">共 '+db[tab].length+' 位</span></div>'+(db[tab].length?'<div class="roster">'+db[tab].map(p=>'<article class="person"><div class="row"><span class="avatar '+(student?'':'green')+'">'+icon(ic)+'</span><h3>'+e(p.name)+'</h3></div><p>'+e(p.contact||p.specialty||'')+'</p><p class="muted">'+e(p.notes)+'</p>'+actionBtns(p.id)+'</article>').join('')+'</div>':empty('尚無'+n+'資料','填寫新增'+n+'表單，建立第一筆名單。',ic))+(student?'':monthlyCoachHours());return;
+ $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><span class="muted">共 '+db[tab].length+' 位</span></div>'+(db[tab].length?'<div class="roster">'+db[tab].map(p=>rosterCard(p,student)).join('')+'</div>':empty('尚無'+n+'資料','填寫新增'+n+'表單，建立第一筆名單。',ic))+(student?'':monthlyCoachHours());return;
  }
  const cal=overview||view==='calendar',period=calendarPeriod(),first=iso(period.first),last=iso(period.last);
  const rows=classesForTab().filter(s=>(!cal||(s.date>=first&&s.date<=last))&&(!filters.student||studentsIn(s).some(person=>person.id===filters.student))&&(!filters.coach||(filters.coach==='pending'?!s.coachId:'id:'+s.coachId===filters.coach))&&(!filters.date||s.date===filters.date));
@@ -840,6 +970,13 @@ document.addEventListener('submit',async ev=>{
  }else{
   const nameInput=form.elements.namedItem('name');
   if(!record.name){toast('請輸入姓名。');nameInput.focus();return}
+  if(group==='coaches'){
+   if(record.hourlyRate==='')delete record.hourlyRate;
+   else{
+    record.hourlyRate=Number(record.hourlyRate);
+    if(!validHourlyRate(record.hourlyRate)){toast('請輸入有效的新臺幣時薪。');form.elements.namedItem('hourlyRate').focus();return}
+   }
+  }
   const name=record.name.normalize();
   const matchesName=person=>person?.name.trim().normalize()===name;
   const previous=id?db[group].find(person=>person.id===id):null;
@@ -959,6 +1096,13 @@ document.addEventListener('click',ev=>{
  if(act==='cancelSeriesEdit'){cancelSeriesEdit();return}
  if(act==='import'){$('file').click();return}
  if(act==='exportLocal'){exportLocalBackup();return}
+ if(act==='exportCoachHours'){exportCoachHours();return}
+ if(act==='coachActions'){
+  const card=btn.closest('.coachCard'),open=btn.getAttribute('aria-expanded')!=='true';
+  setCoachActions(card,open);
+  if(open&&!ev.detail)card.querySelector('.actions button').focus();
+  return;
+ }
  if(act==='export'){if(readFailed&&!sessionOnly){toast('本機資料讀取失敗，無法匯出有效備份。');return}downloadBackup(db);return}
  if(act!=='edit'&&act!=='delete')return;
  const group=tab==='overview'?'schedules':tab,item=db[group].find(p=>p.id===btn.dataset.id);if(!item)return;
