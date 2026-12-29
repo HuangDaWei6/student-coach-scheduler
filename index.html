@@ -258,7 +258,19 @@ document.addEventListener('submit',async ev=>{
  const student=members('students',old).find(x=>x.id===record.studentId),coach=members('coaches',old).find(x=>x.id===record.coachId);
  if(!student||!validDate(record.date)){toast('請選擇學生並填寫有效日期。');return}
  record.studentName=student.name;record.coachName=coach?.name||'';
- }else if(!record.name){toast('請輸入姓名。');form.elements.name.focus();return}
+ }else{
+  const nameInput=form.elements.namedItem('name');
+  if(!record.name){toast('請輸入姓名。');nameInput.focus();return}
+  if(!id){
+   const name=record.name.normalize();
+   const matchesName=person=>person.name.trim().normalize()===name;
+   if(db.students.some(matchesName)||db.coaches.some(matchesName)){
+    toast('此姓名已在學生或教練名單中，請輸入其他姓名。');
+    nameInput.focus();
+    return;
+   }
+  }
+ }
  const next={...db,[group]:id?db[group].map(x=>x.id===id?record:x):[...db[group],record]};
  if(id&&group!=='schedules'){const p=group==='students'?'student':'coach';next.schedules=db.schedules.map(s=>s[p+'Id']===id?{...s,[p+'Name']:record.name}:s)}
  if(!await commit(next,false,form))return;
