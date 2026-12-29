@@ -5,8 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="課序"><meta name="theme-color" content="#5045c8">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235045c8'/%3E%3Cpath d='M22 28h56v52H22z M22 42h56 M36 18v19 M64 18v19 M35 59l10 10 20-20' fill='none' stroke='white' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>課序｜學生與教練排課管理系統</title>
-<meta name="scheduler-cloud-url" content="">
-<meta name="scheduler-cloud-key" content="">
+<script type="application/json" id="firebaseConfig">{}</script>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&amp;display=swap">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
@@ -134,14 +133,8 @@ async function refreshCloud(manual=false){
  cloudRead=request;
  if(manual)$('workspace').inert=true;
  try{
-  const {data,error}=await cloud.from('scheduler_workspace').select('records,revision').eq('id',1).maybeSingle();
+  const data=await cloud.read();
   if(cloudRead!==request||saving)return;
-  if(error)throw error;
-  if(!data){
-   clearCloudWorkspace();
-   cloudMessage('這個帳號尚未取得共用排課的存取權，請聯絡管理者。');
-   return;
-  }
   if(!manual&&hasCloudDraft())return;
   if(cloudRevision===null||data.revision>cloudRevision||manual){
    db=validate(data.records);
@@ -152,8 +145,14 @@ async function refreshCloud(manual=false){
    setCloudWorkspace(true);
   }
   if(!cloudOutdated)cloudMessage('');
- }catch{
-  if(cloudRead===request)cloudMessage('無法讀取雲端排課，請確認網路後點選「更新共用資料」。');
+ }catch(err){
+  if(cloudRead!==request)return;
+  if(err.code==='permission-denied'){
+   clearCloudWorkspace();
+   cloudMessage('這個帳號尚未取得共用排課的存取權，請聯絡管理者。');
+  }else{
+   cloudMessage('無法讀取雲端排課，請確認網路後點選「更新共用資料」。');
+  }
  }finally{
   if(cloudRead===request){
    cloudRead=null;
@@ -168,12 +167,8 @@ async function commitCloud(next){
  saving=true;
  document.body.inert=true;
  try{
-  const {data,error}=await cloud.rpc('save_scheduler_workspace',{
-   expected_revision:cloudRevision,
-   next_records:validate(next)
-  });
+  const data=await cloud.save(cloudRevision,validate(next));
   if(user!==cloudUser)return false;
-  if(error)throw error;
   if(data===null){
    cloudOutdated=true;
    const message='共用資料已變更，這次未儲存。請關閉編輯視窗，點選「更新共用資料」後再試。';
@@ -185,7 +180,13 @@ async function commitCloud(next){
   db=next;
   cloudMessage('');
   return true;
- }catch{
+ }catch(err){
+  if(user!==cloudUser)return false;
+  if(err.code==='permission-denied'){
+   clearCloudWorkspace();
+   cloudMessage('這個帳號尚未取得共用排課的存取權，請聯絡管理者。');
+   return false;
+  }
   toast('無法確認雲端儲存結果，請更新共用資料後再試。');
   cloudOutdated=true;
   return false;
@@ -194,58 +195,52 @@ async function commitCloud(next){
   saving=false;
  }
 }
-function showCloudPassword(show,required=false){
+function showCloudPassword(show){
  $('cloudAccount').hidden=!show;
  $('cloudSetPassword').hidden=!show;
- $('cloudCancelPassword').hidden=required;
  if(!show)$('cloudSetPassword').reset();
 }
-async function initializeCloud(url,key){
+async function initializeCloud(config){
  $('cloudPanel').hidden=false;
  setCloudWorkspace(false);
- if(!url||new URL(url).protocol!=='https:'||!key.startsWith('sb_publishable_'))throw Error('Invalid cloud configuration');
- const invite=new URLSearchParams(location.hash.slice(1)).get('type')==='invite';
- await new Promise((resolve,reject)=>{
-  const sdk=document.createElement('script');
-  sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.94.1/dist/umd/supabase.js';
-  sdk.integrity='sha384-2Uyd/YjPqi/JkthspIbxJX/j4+V/Ptk79BLX9RZym+2i76oVbZnZQEIy2+Dq09MQ';
-  sdk.crossOrigin='anonymous';
-  sdk.onload=resolve;
-  sdk.onerror=reject;
-  document.head.append(sdk);
- });
- cloud=window.supabase.createClient(url,key,{
-  global:{fetch:(input,options)=>fetch(input,{...options,signal:options?.signal||AbortSignal.timeout?.(15000)})}
- });
- let passwordRequired=invite;
- cloud.auth.onAuthStateChange((event,session)=>{
-  setTimeout(()=>{
-   const user=session?.user.id||null;
-   if(event==='PASSWORD_RECOVERY')passwordRequired=true;
-   if(user!==cloudUser){
-    cloudUser=user;
-    cloudRead=null;
-    $('workspace').inert=false;
-    clearCloudWorkspace();
-   }
-   $('startupHelp').hidden=true;
-   $('cloudLogin').hidden=!!user;
-   $('cloudRefresh').hidden=!user||passwordRequired;
-   $('cloudPassword').hidden=!user||passwordRequired;
-   $('cloudSignOut').hidden=!user;
-   if(!user){
-    passwordRequired=false;
-    $('cloudAccount').hidden=false;
-    $('cloudSetPassword').hidden=true;
-    return;
-   }
-   $('cloudLogin').reset();
-   if(passwordRequired){showCloudPassword(true,true);return}
-   if(event==='INITIAL_SESSION'||cloudRevision===null){
-    showCloudPassword(false);
-    refreshCloud();
-   }
-  },0);
+ if(!['apiKey','authDomain','projectId','appId'].every(key=>typeof config[key]==='string'&&config[key].trim())){
+  throw Error('Invalid Firebase configuration');
+ }
+ const sdk='https://www.gstatic.com/firebasejs/13.5.1';
+ const [{initializeApp},authSdk,firestoreSdk]=await Promise.all([
+  import(sdk+'/firebase-app.js'),import(sdk+'/firebase-auth.js'),import(sdk+'/firebase-firestore.js')
+ ]);
+ const app=initializeApp(config);
+ const auth=authSdk.getAuth(app);
+ const firestore=firestoreSdk.getFirestore(app);
+ const workspace=firestoreSdk.doc(firestore,'scheduler','shared');
+ cloud={
+  async read(){
+   const snapshot=await firestoreSdk.getDocFromServer(workspace);
+   return snapshot.data()??{revision:0,records:{students:[],coaches:[],schedules:[]}};
+  },
+  save(expected,records){
+   return firestoreSdk.runTransaction(firestore,async tx=>{
+    const snapshot=await tx.get(workspace);
+    if((snapshot.data()?.revision??0)!==expected)return null;
+    const revision=expected+1;
+    tx.set(workspace,{revision,records});
+    return revision;
+   });
+  }
+ };
+ authSdk.onAuthStateChanged(auth,account=>{
+  cloudUser=account?.uid??null;
+  cloudRead=null;
+  clearCloudWorkspace();
+  cloudMessage('');
+  $('startupHelp').hidden=true;
+  $('cloudLogin').reset();
+  $('cloudLogin').hidden=!!account;
+  $('cloudRefresh').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
+  showCloudPassword(false);
+  $('cloudAccount').hidden=!!account;
+  if(account)refreshCloud(true);
  });
  $('cloudLogin').addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -254,9 +249,7 @@ async function initializeCloud(url,key){
   form.inert=true;
   try{
    cloudMessage('登入中…');
-   const {error}=await cloud.auth.signInWithPassword({email:values.get('email').trim(),password:values.get('password')});
-   if(error)throw error;
-   cloudMessage('');
+   await authSdk.signInWithEmailAndPassword(auth,values.get('email').trim(),values.get('password'));
   }catch{cloudMessage('無法登入。請確認帳號、密碼及網路連線。')}
   finally{form.inert=false}
  });
@@ -266,15 +259,14 @@ async function initializeCloud(url,key){
   const password=new FormData(form).get('password');
   form.inert=true;
   try{
-   const {error}=await cloud.auth.updateUser({password});
-   if(error)throw error;
-   passwordRequired=false;
+   await authSdk.updatePassword(auth.currentUser,password);
    showCloudPassword(false);
-   $('cloudRefresh').hidden=$('cloudPassword').hidden=false;
    cloudMessage('');
-   refreshCloud();
    toast('密碼已更新。');
-  }catch{cloudMessage('無法設定密碼，請確認長度與帳號狀態後再試。')}
+  }catch(err){
+   cloudMessage(err.code==='auth/requires-recent-login'
+    ?'請重新登入後再變更密碼。':'無法設定密碼，請確認長度與帳號狀態後再試。');
+  }
   finally{form.inert=false}
  });
  $('cloudPassword').addEventListener('click',()=>showCloudPassword(true));
@@ -282,18 +274,15 @@ async function initializeCloud(url,key){
  $('cloudSignOut').addEventListener('click',async()=>{
   if(hasCloudDraft()&&!window.confirm('登出會清除未儲存的輸入，確定登出嗎？'))return;
   try{
-   const {error}=await cloud.auth.signOut({scope:'local'});
-   if(error)throw error;
-   passwordRequired=false;
-   cloudMessage('');
+   await authSdk.signOut(auth);
   }catch{cloudMessage('無法登出，請稍後再試。')}
  });
  $('cloudRefresh').addEventListener('click',()=>{
   if(hasCloudDraft()&&!window.confirm('更新資料會清除未儲存的輸入，確定更新嗎？'))return;
   refreshCloud(true);
  });
- setInterval(()=>{if(!passwordRequired)refreshCloud()},20000);
- document.addEventListener('visibilitychange',()=>{if(!passwordRequired)refreshCloud()});
+ setInterval(()=>refreshCloud(),20000);
+ document.addEventListener('visibilitychange',()=>refreshCloud());
 }
 function openDatabase(){
  return new Promise((resolve,reject)=>{
@@ -323,9 +312,10 @@ function updateStorageStatus(){
  $('portableInfo').textContent=sessionOnly?'本頁無法自動保留變更。請儲存含資料 HTML，下次從「檔案」開啟保存的版本。':'本機檔案若由不同的預覽視窗開啟，可能讀不到同一份名單。可另存含資料 HTML。';
 }
 async function initialize(){
- const url=document.querySelector('meta[name="scheduler-cloud-url"]').content.trim();
- const key=document.querySelector('meta[name="scheduler-cloud-key"]').content.trim();
- if(!filePreview&&(url||key)){await initializeCloud(url,key);return}
+ if(!filePreview){
+  const config=JSON.parse($('firebaseConfig').textContent);
+  if(Object.keys(config).length){await initializeCloud(config);return}
+ }
  const embedded=$('portableData');
  if(embedded){
   try{
@@ -640,6 +630,6 @@ $('file').addEventListener('change',async ev=>{const file=ev.target.files[0];ev.
 initialize().catch(()=>{
  $('startupHelp').textContent=$('cloudPanel').hidden
   ?'系統啟動失敗，請重新以瀏覽器開啟這個檔案。'
-  :'無法啟動雲端排課，請確認網路及 Supabase 專案設定後重新載入。';
+  :'無法啟動雲端排課，請確認網路及 Firebase 專案設定後重新載入。';
 });
 </script></body></html>

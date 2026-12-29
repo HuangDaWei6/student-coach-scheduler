@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid));
+    }
+
+    function validWorkspace() {
+      let workspace = request.resource.data;
+      return workspace.keys().hasOnly(['revision', 'records'])
+        && workspace.revision is int
+        && workspace.records is map
+        && workspace.records.keys().hasOnly(['students', 'coaches', 'schedules'])
+        && workspace.records.students is list
+        && workspace.records.coaches is list
+        && workspace.records.schedules is list;
+    }
+
+    match /scheduler/shared {
+      allow get: if isMember();
+      allow create: if isMember() && validWorkspace()
+        && request.resource.data.revision == 1;
+      allow update: if isMember() && validWorkspace()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}
