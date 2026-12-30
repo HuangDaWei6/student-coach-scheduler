@@ -1641,15 +1641,15 @@ function renderUpcoming(){
   renderSection('未來的課程','明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','明天與後天尚無接下來的課程');
 }
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
-const AI_MAX_HISTORY_TURNS=6;
-const AI_MAX_TOOL_ROUNDS=4;
+const AI_MAX_HISTORY_TURNS=4;
+const AI_MAX_TOOL_ROUNDS=3;
 let aiMessages=[],aiThreadExpanded=true,aiLoading=false,aiDraft='',aiAbortController=null;
 const aiQuickPrompts=[
- ['今日與明日課況','請簡要整理今天正在上、接下來，以及明天的課程安排與重點提醒。'],
- ['本週教練負載','請統計本週各位教練的授課堂數、總時數與忙碌程度。'],
- ['待確認教練課程','請列出目前所有尚未指派教練（待確認）的課程。'],
- ['14天未排課學生','請查出最近 14 天內沒有排課、且未來也沒有排課的學生名單。'],
- ['本月營運分析','請針對本月的排課量、個教與團體課比例、教練負載與薪資預估做重點分析。']
+ ['今日與明日課況','整理今明兩天課程重點'],
+ ['本週教練負載','統計本週各教練堂數與時數'],
+ ['待確認教練課程','列出目前待確認教練的課程'],
+ ['14天未排課學生','列出近14天未排課學生'],
+ ['本月營運分析','簡要分析本月排課、教練負載與薪資']
 ];
 const aiToolLabels={
  get_overview_summary:'統計摘要',
@@ -1662,65 +1662,65 @@ const aiToolDeclarations=[{
  functionDeclarations:[
   {
    name:'get_overview_summary',
-   description:'取得指定時間範圍的精準排課統計摘要（含堂數、時數、個教/團體課比例、待確認數、教練負載排行、尖峰時段與薪資預估）。分析整體狀況、月報、週報或今日概況時優先呼叫。',
+   description:'取統計摘要（堂數、時數、待確認、教練負載、薪資）。',
    parameters:{
     type:'OBJECT',
     properties:{
-     period:{type:'STRING',enum:['today_tomorrow','week','month','upcoming','all'],description:'today_tomorrow=今明兩天即時概況, week=本週, month=指定月份, upcoming=今日與未來, all=全部資料'},
-     month:{type:'STRING',description:'period 為 month 時的月份，格式 YYYY-MM，未填則為本月'}
+     period:{type:'STRING',enum:['today_tomorrow','week','month','upcoming','all']},
+     month:{type:'STRING',description:'YYYY-MM'}
     },
     required:['period']
    }
   },
   {
    name:'query_schedules',
-   description:'依日期區間、教練姓名、學生姓名、課程類型或待指派狀態篩選排課清單（已精簡格式並去除個資）。查詢特定日期、特定教練或特定學生的課程時呼叫。',
+   description:'篩選排課清單（日期、教練、學生、類型、待確認）。',
    parameters:{
     type:'OBJECT',
     properties:{
-     dateFrom:{type:'STRING',description:'起始日期 YYYY-MM-DD（選填）'},
-     dateTo:{type:'STRING',description:'結束日期 YYYY-MM-DD（選填）'},
-     coachName:{type:'STRING',description:'教練姓名關鍵字（選填）'},
-     studentName:{type:'STRING',description:'學生姓名關鍵字（選填）'},
-     mode:{type:'STRING',enum:['personal','group'],description:'personal=個教, group=團體課（選填）'},
-     pendingOnly:{type:'BOOLEAN',description:'設為 true 僅列出待確認教練的課程'},
-     limit:{type:'INTEGER',description:'回傳筆數上限，預設 40，最多 60'}
+     dateFrom:{type:'STRING',description:'YYYY-MM-DD'},
+     dateTo:{type:'STRING',description:'YYYY-MM-DD'},
+     coachName:{type:'STRING'},
+     studentName:{type:'STRING'},
+     mode:{type:'STRING',enum:['personal','group']},
+     pendingOnly:{type:'BOOLEAN'},
+     limit:{type:'INTEGER'}
     }
    }
   },
   {
    name:'find_coach_availability',
-   description:'精準計算指定教練在特定日期區間的已排時段與可用空檔。詢問某教練何時有空或何時沒課時呼叫。',
+   description:'計算教練已排時段與可用空檔。',
    parameters:{
     type:'OBJECT',
     properties:{
-     coachName:{type:'STRING',description:'教練姓名（建議填入；未填則查詢所有教練，最多 3 天）'},
-     dateFrom:{type:'STRING',description:'起始日期 YYYY-MM-DD，預設今天'},
-     dateTo:{type:'STRING',description:'結束日期 YYYY-MM-DD，預設起日往後 6 天（最多 14 天）'},
-     startHour:{type:'INTEGER',description:'營業開始整點，預設 7'},
-     endHour:{type:'INTEGER',description:'營業結束整點，預設 22'}
+     coachName:{type:'STRING'},
+     dateFrom:{type:'STRING'},
+     dateTo:{type:'STRING'},
+     startHour:{type:'INTEGER'},
+     endHour:{type:'INTEGER'}
     }
    }
   },
   {
    name:'get_student_status',
-   description:'查詢單一學生的上課紀錄與未來排課，或找出超過指定天數未排課的學生名單。',
+   description:'查單一學生課表或 N 天未排課名單。',
    parameters:{
     type:'OBJECT',
     properties:{
-     studentName:{type:'STRING',description:'學生姓名關鍵字（查個人狀態時填寫）'},
-     inactiveDays:{type:'INTEGER',description:'查詢最近 N 天內無課且未來也沒排課的學生（例如 14 或 30）'}
+     studentName:{type:'STRING'},
+     inactiveDays:{type:'INTEGER'}
     }
    }
   },
   {
    name:'get_coach_details',
-   description:'查詢單一教練或全部教練在指定月份的授課堂數、個教/團課時數、學生數、專長、時薪與預估薪資。',
+   description:'查單一或全部教練月時數與薪資。',
    parameters:{
     type:'OBJECT',
     properties:{
-     coachName:{type:'STRING',description:'教練姓名關鍵字（未填則列出全部教練）'},
-     month:{type:'STRING',description:'月份 YYYY-MM，預設本月'}
+     coachName:{type:'STRING'},
+     month:{type:'STRING',description:'YYYY-MM'}
     }
    }
   }
@@ -1982,22 +1982,156 @@ function executeAiTool(name,args={}){
  }
  return {error:'未知的查詢工具：'+name};
 }
-function buildAiSystemInstruction(){
+function parseChineseDateContext(q,now){
+ const todayNoon=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+ const todayStr=iso(todayNoon);
+ const monOffset=(todayNoon.getDay()+6)%7;
+ const thisMonday=moveDays(todayNoon,-monOffset);
+ const wdMap={一:0,二:1,三:2,四:3,五:4,六:5,日:6,天:6};
+
+ const fullDate=q.match(/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/);
+ if(fullDate){
+  const ds=fullDate[1]+'-'+pad(Number(fullDate[2]))+'-'+pad(Number(fullDate[3]));
+  if(validDate(ds))return {dateFrom:ds,dateTo:ds,label:ds};
+ }
+ const mdMatch=q.match(/(?:^|[^\d])(\d{1,2})\s*(?:月|\/)\s*(\d{1,2})\s*(?:日|號)?(?:$|[^\d])/);
+ if(mdMatch){
+  const m=Number(mdMatch[1]),d=Number(mdMatch[2]);
+  if(m>=1&&m<=12&&d>=1&&d<=31){
+   let y=now.getFullYear();
+   if(now.getMonth()>=10&&m<=2)y++;
+   const ds=y+'-'+pad(m)+'-'+pad(d);
+   if(validDate(ds))return {dateFrom:ds,dateTo:ds,label:ds};
+  }
+ }
+ const wkDay=q.match(/(上個?|這個?|本|下個?)?(?:禮拜|星期|週|周)([一二三四五六日天])/);
+ if(wkDay){
+  const prefix=wkDay[1]||'';
+  const idx=wdMap[wkDay[2]];
+  let weekShift=0;
+  if(prefix.startsWith('下'))weekShift=7;
+  else if(prefix.startsWith('上'))weekShift=-7;
+  const target=moveDays(thisMonday,weekShift+idx);
+  const ds=iso(target);
+  return {dateFrom:ds,dateTo:ds,label:ds+'(週'+weekdays[target.getDay()]+')'};
+ }
+ if(/今明|今天.{0,4}明天|今日.{0,4}明日/.test(q)){
+  return {period:'today_tomorrow',dateFrom:todayStr,dateTo:iso(moveDays(todayNoon,1)),label:'今明兩天'};
+ }
+ if(/大後天/.test(q)){const ds=iso(moveDays(todayNoon,3));return {dateFrom:ds,dateTo:ds,label:'大後天('+ds+')'}}
+ if(/後天/.test(q)){const ds=iso(moveDays(todayNoon,2));return {dateFrom:ds,dateTo:ds,label:'後天('+ds+')'}}
+ if(/明天|明日/.test(q)){const ds=iso(moveDays(todayNoon,1));return {dateFrom:ds,dateTo:ds,label:'明天('+ds+')'}}
+ if(/昨天|昨日/.test(q)){const ds=iso(moveDays(todayNoon,-1));return {dateFrom:ds,dateTo:ds,label:'昨天('+ds+')'}}
+ if(/今天|今日|現在|目前/.test(q)&&!/未排課|待確認|本月|這個月/.test(q)){
+  return {dateFrom:todayStr,dateTo:todayStr,label:'今天('+todayStr+')'};
+ }
+ if(/下個?(?:週|周|禮拜|星期)/.test(q)){
+  const a=iso(moveDays(thisMonday,7)),b=iso(moveDays(thisMonday,13));
+  return {dateFrom:a,dateTo:b,label:'下週('+a+'~'+b+')'};
+ }
+ if(/上個?(?:週|周|禮拜|星期)/.test(q)){
+  const a=iso(moveDays(thisMonday,-7)),b=iso(moveDays(thisMonday,-1));
+  return {dateFrom:a,dateTo:b,label:'上週('+a+'~'+b+')'};
+ }
+ if(/(?:這個?|本)(?:週|周|禮拜|星期)/.test(q)){
+  const ws=iso(moveDays(todayNoon,-todayNoon.getDay())),we=iso(moveDays(todayNoon,6-todayNoon.getDay()));
+  return {period:'week',dateFrom:ws,dateTo:we,label:'本週('+ws+'~'+we+')'};
+ }
+ const ymMatch=q.match(/(20\d{2})[-/年](\d{1,2})月?/);
+ if(ymMatch){
+  const ym=ymMatch[1]+'-'+pad(Number(ymMatch[2]));
+  if(validDate(ym+'-01'))return {period:'month',month:ym,label:ym+'月'};
+ }
+ const mOnly=q.match(/(?:^|[^\d])(\d{1,2})月/);
+ if(mOnly){
+  const m=Number(mOnly[1]);
+  if(m>=1&&m<=12){
+   const ym=now.getFullYear()+'-'+pad(m);
+   return {period:'month',month:ym,label:ym+'月'};
+  }
+ }
+ if(/上個?月/.test(q)){const ym=shiftMonthKey(todayStr.slice(0,7),-1);return {period:'month',month:ym,label:'上月('+ym+')'}}
+ if(/下個?月/.test(q)){const ym=shiftMonthKey(todayStr.slice(0,7),1);return {period:'month',month:ym,label:'下月('+ym+')'}}
+ if(/本月|這個?月|當月/.test(q)){const ym=todayStr.slice(0,7);return {period:'month',month:ym,label:'本月('+ym+')'}}
+ return null;
+}
+function buildFastAiContext(q){
  const now=new Date(),todayStr=iso(now);
- const coachNames=db.coaches.map(c=>c.name).join('、')||'尚無教練';
+ const normalized=q.normalize('NFKC').toLowerCase();
+ const matchedCoaches=db.coaches.filter(c=>c.name&&normalized.includes(c.name.trim().normalize('NFKC').toLowerCase()));
+ const matchedStudents=db.students.filter(s=>s.name&&normalized.includes(s.name.trim().normalize('NFKC').toLowerCase()));
+ const dateCtx=parseChineseDateContext(q,now);
+ const wantsAvail=/空檔|有空|沒課|可排|空閒/.test(q);
+ const wantsPending=/待確認|未指派|沒教練|缺教練/.test(q);
+ const wantsInactive=/未排課|沒排課|沒上課|很久沒|流失/.test(q);
+ const wantsSummary=/分析|統計|負載|薪資|營運|總時數|堂數|比例|排行|最多|概況|重點/.test(q);
+ const wantsMode=/團體課|團課/.test(q)?'group':/個教|一對一/.test(q)?'personal':undefined;
+ const chunks=[],tags=[];
+
+ if(wantsPending){
+  chunks.push({待確認課程:executeAiTool('query_schedules',{pendingOnly:true,dateFrom:dateCtx?.dateFrom,dateTo:dateCtx?.dateTo,limit:30})});
+  tags.push('待確認課表');
+ }
+ if(wantsInactive){
+  const dm=q.match(/(\d+)\s*天/);
+  const days=dm?Number(dm[1]):14;
+  chunks.push({未排課學生:executeAiTool('get_student_status',{inactiveDays:days})});
+  tags.push(days+'天未排課');
+ }
+ if(matchedStudents.length){
+  for(const st of matchedStudents.slice(0,2)){
+   chunks.push({學生狀態:executeAiTool('get_student_status',{studentName:st.name})});
+  }
+  tags.push('學生狀態');
+ }
+ if(wantsAvail){
+  const coachNameArg=matchedCoaches[0]?.name;
+  chunks.push({空檔計算:executeAiTool('find_coach_availability',{coachName:coachNameArg,dateFrom:dateCtx?.dateFrom,dateTo:dateCtx?.dateTo})});
+  tags.push('空檔計算');
+ }
+ if(dateCtx?.period==='today_tomorrow'){
+  chunks.push({今明概況:executeAiTool('get_overview_summary',{period:'today_tomorrow'})});
+  tags.push('今明課況');
+ }else if(dateCtx?.period==='month'||(dateCtx?.period==='week'&&wantsSummary)){
+  chunks.push({統計摘要:executeAiTool('get_overview_summary',{period:dateCtx.period,month:dateCtx.month})});
+  tags.push(dateCtx.label+'摘要');
+  if(matchedCoaches.length){
+   chunks.push({教練明細:executeAiTool('get_coach_details',{coachName:matchedCoaches[0].name,month:dateCtx.month})});
+   tags.push('教練明細');
+  }
+ }else if(dateCtx?.dateFrom&&!wantsAvail){
+  chunks.push({
+   區間課表:executeAiTool('query_schedules',{
+    dateFrom:dateCtx.dateFrom,
+    dateTo:dateCtx.dateTo,
+    coachName:matchedCoaches[0]?.name,
+    studentName:matchedStudents[0]?.name,
+    mode:wantsMode,
+    limit:35
+   })
+  });
+  tags.push(dateCtx.label+'課表');
+ }else if(matchedCoaches.length&&!wantsAvail){
+  const cName=matchedCoaches[0].name;
+  chunks.push({教練本月明細:executeAiTool('get_coach_details',{coachName:cName})});
+  chunks.push({教練近期課表:executeAiTool('query_schedules',{coachName:cName,dateFrom:todayStr,limit:20})});
+  tags.push('教練課表');
+ }else if(wantsSummary&&!chunks.length){
+  chunks.push({統計摘要:executeAiTool('get_overview_summary',{period:'month'})});
+  tags.push('本月摘要');
+ }
+
+ if(!chunks.length)return null;
+ return {tags,dataText:JSON.stringify(chunks.length===1?chunks[0]:chunks)};
+}
+function buildAiSystemInstruction(fastMode=false){
+ const now=new Date(),todayStr=iso(now);
+ const coachNames=db.coaches.map(c=>c.name).join('、')||'無';
  return {
   parts:[{
-   text:[
-    '你是「課序」學生與教練排課管理系統的 AI 助理，專門協助幾位教練快速掌握當前排課、空檔、學生進度與營運數據。',
-    '目前時間：'+todayStr+'（週'+weekdays[now.getDay()]+'）'+pad(now.getHours())+':'+pad(now.getMinutes())+'。',
-    '系統規模：學生 '+db.students.length+' 位、教練 '+db.coaches.length+' 位、排課共 '+db.schedules.length+' 堂。',
-    '現有教練名單：'+coachNames+'。',
-    '回答規則：',
-    '1. 一律使用繁體中文，語氣精簡清晰、善用條列與粗體重點，不要冗長客套。',
-    '2. 凡涉及課程、堂數、時數、空檔、學生或薪資，必須先呼叫查詢工具取得真實資料，絕不臆測或捏造。',
-    '3. 若查無資料，直接明確說明查無紀錄，必要時提醒可調整條件。',
-    '4. 僅提供唯讀分析與查詢，不代為修改資料庫。'
-   ].join('\n')
+   text:fastMode
+    ?'你是「課序」排課系統助理。今天'+todayStr+'(週'+weekdays[now.getDay()]+') '+pad(now.getHours())+':'+pad(now.getMinutes())+'。教練：'+coachNames+'。請依提供的真實資料用繁體中文極簡條列回答（1–5行直接給重點，不廢話、不捏造，無資料就明說無排課）。'
+    :'你是「課序」排課系統助理。今天'+todayStr+'(週'+weekdays[now.getDay()]+') '+pad(now.getHours())+':'+pad(now.getMinutes())+'，學生'+db.students.length+'位、教練'+db.coaches.length+'位('+coachNames+')、排課'+db.schedules.length+'堂。先呼叫查詢工具取真實資料，再用繁體中文極簡條列回答（直接給重點、不廢話、不捏造）。'
   }]
  };
 }
@@ -2069,41 +2203,56 @@ async function askAi(question){
   .filter(m=>!m.error)
   .slice(-AI_MAX_HISTORY_TURNS)
   .map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.text}]}));
- const contents=[...recentHistory,{role:'user',parts:[{text:q}]}];
- const systemInstruction=buildAiSystemInstruction();
- const usedTools=[];
+ const fastCtx=buildFastAiContext(q);
+ const usedTools=fastCtx?[...fastCtx.tags]:[];
  let totalTokens=0;
+ const startedAt=performance.now();
 
  try{
   let finalText='';
-  for(let round=0;round<AI_MAX_TOOL_ROUNDS;round++){
+  if(fastCtx){
+   const contents=[...recentHistory,{role:'user',parts:[{text:q+'\n[資料]'+fastCtx.dataText}]}];
    const data=await callAiProxy({
-    systemInstruction,
+    systemInstruction:buildAiSystemInstruction(true),
     contents,
-    tools:aiToolDeclarations,
-    generationConfig:{temperature:0.2,maxOutputTokens:1024}
+    generationConfig:{temperature:0.1,maxOutputTokens:512}
    },aiAbortController.signal);
    if(data?.usageMetadata?.totalTokenCount)totalTokens+=data.usageMetadata.totalTokenCount;
-   const candidate=data?.candidates?.[0];
-   const parts=candidate?.content?.parts||[];
-   const calls=parts.filter(p=>p.functionCall);
-   if(calls.length){
-    contents.push({role:'model',parts});
-    const responses=calls.map(part=>{
-     const fn=part.functionCall;
-     const label=aiToolLabels[fn.name]||fn.name;
-     if(!usedTools.includes(label))usedTools.push(label);
-     const output=executeAiTool(fn.name,fn.args||{});
-     return {functionResponse:{name:fn.name,response:output}};
-    });
-    contents.push({role:'user',parts:responses});
-    continue;
-   }
+   const parts=data?.candidates?.[0]?.content?.parts||[];
    finalText=parts.filter(p=>typeof p.text==='string').map(p=>p.text).join('\n').trim();
-   break;
+  }else{
+   const contents=[...recentHistory,{role:'user',parts:[{text:q}]}];
+   const systemInstruction=buildAiSystemInstruction(false);
+   for(let round=0;round<AI_MAX_TOOL_ROUNDS;round++){
+    const data=await callAiProxy({
+     systemInstruction,
+     contents,
+     tools:aiToolDeclarations,
+     generationConfig:{temperature:0.1,maxOutputTokens:512}
+    },aiAbortController.signal);
+    if(data?.usageMetadata?.totalTokenCount)totalTokens+=data.usageMetadata.totalTokenCount;
+    const candidate=data?.candidates?.[0];
+    const parts=candidate?.content?.parts||[];
+    const calls=parts.filter(p=>p.functionCall);
+    if(calls.length){
+     contents.push({role:'model',parts});
+     const responses=calls.map(part=>{
+      const fn=part.functionCall;
+      const label=aiToolLabels[fn.name]||fn.name;
+      if(!usedTools.includes(label))usedTools.push(label);
+      const output=executeAiTool(fn.name,fn.args||{});
+      return {functionResponse:{name:fn.name,response:output}};
+     });
+     contents.push({role:'user',parts:responses});
+     continue;
+    }
+    finalText=parts.filter(p=>typeof p.text==='string').map(p=>p.text).join('\n').trim();
+    break;
+   }
   }
   if(!finalText)finalText='查詢完成，但模型未回傳文字內容，請換個方式再問一次。';
-  aiMessages.push({role:'assistant',text:finalText,tools:usedTools,tokens:totalTokens});
+  const elapsedSec=Number(((performance.now()-startedAt)/1000).toFixed(1));
+  aiMessages.push({role:'assistant',text:finalText,tools:usedTools,tokens:totalTokens,elapsedSec,fast:Boolean(fastCtx)});
  }catch(err){
   if(err?.name==='AbortError'){
    aiMessages.push({role:'assistant',text:'已取消本次查詢。',error:true});
@@ -2170,7 +2319,8 @@ function renderAiAssistant(){
   const items=aiMessages.map(m=>{
    const body=m.role==='user'?e(m.text):formatAiText(m.text);
    const metaParts=[];
-   if(m.tools?.length)metaParts.push('已查：'+m.tools.join('、'));
+   if(m.tools?.length)metaParts.push((m.fast?'快查：':'已查：')+m.tools.join('、'));
+   if(m.elapsedSec)metaParts.push(m.elapsedSec+'s');
    if(m.tokens)metaParts.push(m.tokens.toLocaleString('zh-TW')+' tokens');
    const meta=metaParts.length?'<div class="aiMsgMeta"><span>'+e(metaParts.join(' · '))+'</span></div>':'';
    return '<div class="aiMsg '+m.role+(m.error?' error':'')+'"><div class="aiBubble">'+body+'</div>'+meta+'</div>';

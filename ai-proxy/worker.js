@@ -1,10 +1,10 @@
 /**
- * 課序排課系統｜Cloudflare Workers AI 安全代理（方案 A）
+ * 課序排課系統｜Cloudflare Workers AI 安全代理（方案 A · 極速省 Token 版）
  *
- * 功能：
- * 1. 驗證呼叫者的 Firebase Auth ID Token（透過 Firebase Identity Toolkit）
- * 2. 驗證該帳號存在於 Firestore 的 schedulerMembers/{uid}（與 firestore.rules 同步權限）
- * 3. 由後端環境變數帶入 GEMINI_API_KEY 轉發至 Google Gemini API（金鑰不外洩至前端）
+ * 最佳化：
+ * 1. 驗證通過的 Firebase 成員憑證於 Worker 記憶體快取 3 分鐘，減少重複驗證延遲
+ * 2. 預設使用輕量高速模型 gemini-3.5-flash-lite，並嘗試關閉多餘思考（thinkingBudget: 0）加速首字與總回覆時間
+ * 3. 自動記錄不支援 thinkingConfig 的模型，避免重複試探延遲
  *
  * 必要環境變數（Cloudflare Workers Settings → Variables and Secrets）：
  * - GEMINI_API_KEY      (Secret) Google AI Studio 取得的 Gemini API Key
@@ -12,8 +12,8 @@
  * - FIREBASE_PROJECT_ID (Text)   例如 class-scheduling-dashboard
  *
  * 選用環境變數：
- * - GEMINI_MODEL        (Text)   預設 gemini-2.5-flash
- * - ALLOWED_ORIGIN      (Text)   允許的前端網域，逗號分隔（例如 https://yourname.github.io），未設則允許所有來源
+ * - GEMINI_MODEL        (Text)   預設 gemini-3.5-flash-lite
+ * - ALLOWED_ORIGIN      (Text)   允許的前端網域，逗號分隔（例如 https://huangdawei6.github.io）
  */
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
@@ -26,7 +26,12 @@ function isAllowedModel(name) {
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CONTENTS = 20;
-const MAX_OUTPUT_TOKENS = 2048;
+const MAX_OUTPUT_TOKENS = 1024;
+const MEMBER_CACHE_TTL_MS = 3 * 60 * 1000;
+const MEMBER_CACHE_MAX = 100;
+
+const memberCache = new Map();
+const noThinkingModels = new Set();
 
 function resolveCorsOrigin(request, env) {
   const origin = request.headers.get('Origin') || '';
@@ -60,7 +65,21 @@ function jsonResponse(request, env, status, payload) {
   });
 }
 
+async function hashToken(token) {
+  const data = new TextEncoder().encode(token);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function verifyFirebaseMember(idToken, env) {
+  const now = Date.now();
+  const cacheKey = await hashToken(idToken);
+  const cached = memberCache.get(cacheKey);
+  if (cached && cached.exp > now) {
+    return { ok: true, uid: cached.uid };
+  }
+  if (cached) memberCache.delete(cacheKey);
+
   const lookupUrl = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`;
   const lookupRes = await fetch(lookupUrl, {
     method: 'POST',
@@ -84,6 +103,12 @@ async function verifyFirebaseMember(idToken, env) {
   if (!memberRes.ok) {
     return { ok: false, status: 403, error: '此帳號尚未取得共用排課權限，無法使用 AI 助理。' };
   }
+
+  if (memberCache.size >= MEMBER_CACHE_MAX) {
+    const oldestKey = memberCache.keys().next().value;
+    if (oldestKey) memberCache.delete(oldestKey);
+  }
+  memberCache.set(cacheKey, { uid, exp: now + MEMBER_CACHE_TTL_MS });
   return { ok: true, uid };
 }
 
@@ -107,6 +132,10 @@ async function callGemini(model, payload, apiKey) {
   return { ok: res.ok, status: res.status, data };
 }
 
+function supportsThinkingDisable(model) {
+  return !noThinkingModels.has(model) && /^gemini-(2\.5|3(\.\d+)?)-/i.test(model);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -121,6 +150,7 @@ export default {
         ok: true,
         service: 'scheduler-ai-proxy',
         model: defaultModel,
+        fastMode: true,
         configured: Boolean(env.GEMINI_API_KEY && env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID)
       });
     }
@@ -175,11 +205,11 @@ export default {
     const requestedMax = Number(clientGen.maxOutputTokens);
     const maxOutputTokens = Number.isFinite(requestedMax) && requestedMax > 0
       ? Math.min(Math.round(requestedMax), MAX_OUTPUT_TOKENS)
-      : 1024;
+      : 512;
     const requestedTemp = Number(clientGen.temperature);
     const temperature = Number.isFinite(requestedTemp) && requestedTemp >= 0 && requestedTemp <= 1
       ? requestedTemp
-      : 0.2;
+      : 0.1;
 
     const geminiPayload = {
       contents: body.contents,
@@ -191,7 +221,7 @@ export default {
     if (Array.isArray(body.tools) && body.tools.length > 0) {
       geminiPayload.tools = body.tools;
     }
-    if (model.startsWith('gemini-2.5-')) {
+    if (supportsThinkingDisable(model)) {
       geminiPayload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
@@ -199,6 +229,7 @@ export default {
     if (!result.ok && result.status === 400 && geminiPayload.generationConfig.thinkingConfig) {
       const msg = String(result.data?.error?.message || '');
       if (/thinking/i.test(msg)) {
+        noThinkingModels.add(model);
         delete geminiPayload.generationConfig.thinkingConfig;
         result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
       }
@@ -207,8 +238,17 @@ export default {
       const msg = String(result.data?.error?.message || '');
       if (/no longer available|not found|deprecated/i.test(msg)) {
         model = DEFAULT_MODEL;
-        delete geminiPayload.generationConfig.thinkingConfig;
+        if (supportsThinkingDisable(model)) {
+          geminiPayload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        } else {
+          delete geminiPayload.generationConfig.thinkingConfig;
+        }
         result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
+        if (!result.ok && result.status === 400 && geminiPayload.generationConfig.thinkingConfig && /thinking/i.test(String(result.data?.error?.message || ''))) {
+          noThinkingModels.add(model);
+          delete geminiPayload.generationConfig.thinkingConfig;
+          result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
+        }
       }
     }
 
