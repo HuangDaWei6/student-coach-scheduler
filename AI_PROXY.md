@@ -1,0 +1,52 @@
+# AI 排課助理設定指南（Cloudflare Workers 安全代理）
+
+本系統採用 **方案 A（Cloudflare Workers 代理 + Gemini Flash + 前端本地工具查詢）**：
+- **API Key 安全**：Gemini API Key 僅存在 Cloudflare Workers 後端環境變數，不會暴露在公開的 `index.html`。
+- **權限同步**：每次 AI 提問都會驗證使用者的 Firebase 登入 Token，並確認該帳號存在於 Firestore 的 `schedulerMembers` 集合。
+- **低 Token 消耗**：前端 JavaScript 內建查詢工具（統計摘要、課表篩選、教練空檔計算、久未排課學生），只回傳必要數據給 Gemini 整理，且自動過濾學生聯絡方式（`contact`）。
+
+---
+
+## 快速部署步驟（免安裝工具，網頁 3 分鐘完成）
+
+### 1. 取得 Gemini API Key
+1. 前往 [Google AI Studio](https://aistudio.google.com/apikey) 登入 Google 帳號。
+2. 點選 **Create API key** 建立並複製金鑰（免費方案即可使用 `gemini-2.5-flash`）。
+
+### 2. 建立 Cloudflare Worker
+1. 登入 [Cloudflare Dashboard](https://dash.cloudflare.com/)（免費方案即可，每日 10 萬次請求）。
+2. 左側選單選擇 **Compute (Workers) → Workers & Pages → Create → Create Worker**。
+3. 名稱填入 `scheduler-ai-proxy`，點 **Deploy**，接著點 **Edit code**。
+4. 將本專案 [ai-proxy/worker.js](ai-proxy/worker.js) 的全部內容貼上覆蓋，點右上角 **Deploy**。
+
+### 3. 設定環境變數（Secrets & Variables）
+在該 Worker 頁面切換到 **Settings → Variables and Secrets → Add**，新增以下項目：
+
+| 名稱 | 類型 | 填入值 |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | **Secret** | 步驟 1 複製的 Gemini API Key |
+| `FIREBASE_API_KEY` | **Secret**（或 Text） | 與 `index.html` 中 `firebaseConfig.apiKey` 相同的值 |
+| `FIREBASE_PROJECT_ID` | **Text** | `class-scheduling-dashboard`（與 `firebaseConfig.projectId` 相同） |
+| `GEMINI_MODEL` | **Text**（選填） | `gemini-2.5-flash`（或更輕量的 `gemini-2.5-flash-lite`） |
+| `ALLOWED_ORIGIN` | **Text**（建議） | 你的 GitHub Pages 網域，例如 `https://你的帳號.github.io`（未設則預設允許所有來源） |
+
+設定完成後點 **Deploy** 套用。
+
+### 4. 驗證 Worker 正常運作
+用瀏覽器開啟 `https://你的worker網址.workers.dev/health`，若看到：
+```json
+{"ok":true,"service":"scheduler-ai-proxy","model":"gemini-2.5-flash","configured":true}
+```
+代表部署與環境變數皆已就緒。
+
+### 5. 將 Worker 網址填入網站（讓所有教練直接共用）
+1. 開啟 [index.html](index.html)，找到頂端的 `<script type="application/json" id="aiConfig">`：
+   ```json
+   {
+     "workerUrl": "https://你的worker網址.workers.dev",
+     "model": "gemini-2.5-flash"
+   }
+   ```
+2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI 排課助理，**無需個別設定任何金鑰**。
+
+> **本機搶先測試**：在還未修改 `index.html` 之前，也可在頁面最上方的 AI 排課助理點右上角「**代理設定**」，暫時將 Worker 網址儲存在目前瀏覽器測試。
