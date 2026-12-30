@@ -213,7 +213,7 @@ body.calFullscreenLock{overflow:hidden}
 .pickerTriggerText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pickerTriggerText.muted{color:#848b9c}
 .pickerTrigger .ico{width:15px;height:15px;color:#7a8298;flex:none}
-.pickerOverlay{z-index:8}
+.pickerOverlay{z-index:35}
 .pickerDialog{width:min(368px,100%)}
 .pickerBody{padding:14px 16px 16px;display:grid;gap:12px}
 .dpNav{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -2908,18 +2908,25 @@ function list(rows){if(!rows.length)return empty('尚無符合的排課紀錄',c
 }
 function openModal(title,body,action,wide=false){closePicker();if($('overlay').hidden)previousFocus=document.activeElement;const dlg=$('overlay').querySelector('.dialog');dlg.classList.toggle('wide',!!wide);$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;updateParticipantValidity($('dialogBody').querySelector('form'));modalAction=action;$('overlay').hidden=false;$('workspace').inert=true;$('cloudPanel').inert=true;document.querySelector('header').inert=true;dlg.focus({preventScroll:true})}
 function closeModal(){closePicker();$('overlay').hidden=true;$('overlay').querySelector('.dialog').classList.remove('wide');$('workspace').inert=false;$('cloudPanel').inert=false;document.querySelector('header').inert=false;modalAction=null;$('dialogBody').replaceChildren();if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true})}
-let activePicker=null;
-function closePicker(){
+let activePicker=null,pickerPreviousFocus=null;
+function closePicker(restoreFocus=false){
  activePicker=null;
  const ov=$('pickerOverlay');
- if(!ov||ov.hidden)return;
- ov.hidden=true;
- $('pickerBody').replaceChildren();
+ const prev=pickerPreviousFocus;
+ pickerPreviousFocus=null;
+ if($('overlay'))$('overlay').inert=false;
+ if(ov&&!ov.hidden){
+  ov.hidden=true;
+  $('pickerBody').replaceChildren();
+ }
+ if(restoreFocus&&prev?.isConnected)prev.focus({preventScroll:true});
 }
 function showPickerDialog(title,bodyHtml){
+ const ov=$('pickerOverlay');
+ if(ov.hidden&&!pickerPreviousFocus)pickerPreviousFocus=document.activeElement;
  $('pickerTitle').textContent=title;
  $('pickerBody').innerHTML=bodyHtml;
- const ov=$('pickerOverlay');
+ if(!$('overlay').hidden)$('overlay').inert=true;
  ov.hidden=false;
  ov.querySelector('.dialog').focus({preventScroll:true});
  const target=$('pickerBody').querySelector('.optItem.selected, .optItem:not(:disabled)');
@@ -3134,7 +3141,7 @@ document.addEventListener('click',ev=>{
 },true);
 document.addEventListener('keydown',ev=>{
  if(!$('pickerOverlay').hidden){
-  if(ev.key==='Escape'){ev.preventDefault();closePicker();return}
+  if(ev.key==='Escape'){ev.preventDefault();closePicker(true);return}
   if(ev.key==='Tab'){
    const dialog=$('pickerOverlay').querySelector('.dialog');
    const els=[...$('pickerOverlay').querySelectorAll('button:not(:disabled)')],first=els[0],last=els[els.length-1];
@@ -3323,7 +3330,7 @@ document.addEventListener('submit',async ev=>{
  reportChange(message);
 });
 document.addEventListener('click',ev=>{
- if(ev.target===$('pickerOverlay')||ev.target.closest('[data-picker-close]')){closePicker();return}
+ if(ev.target===$('pickerOverlay')||ev.target.closest('[data-picker-close]')){closePicker(true);return}
  const pYm=ev.target.closest('[data-picker-ym]');
  if(pYm&&activePicker?.kind==='date'){
   const delta=Number(pYm.dataset.pickerYm);
@@ -3339,23 +3346,24 @@ document.addEventListener('click',ev=>{
  const pDate=ev.target.closest('[data-picker-date]');
  if(pDate&&activePicker?.kind==='date'){
   const cb=activePicker.onSelect,val=pDate.dataset.pickerDate;
-  closePicker();cb?.(val);return;
+  closePicker(true);cb?.(val);return;
  }
  const pMonth=ev.target.closest('[data-picker-month]');
  if(pMonth&&activePicker?.kind==='month'){
   const cb=activePicker.onSelect,val=pMonth.dataset.pickerMonth;
-  closePicker();cb?.(val);return;
+  closePicker(true);cb?.(val);return;
  }
  const pOpt=ev.target.closest('[data-picker-opt]');
  if(pOpt&&activePicker?.kind==='select'){
   const cb=activePicker.onSelect,val=pOpt.dataset.pickerOpt;
-  closePicker();cb?.(val);return;
+  closePicker(true);cb?.(val);return;
  }
  const pOpen=ev.target.closest('[data-picker-open]');
  if(pOpen){
   const wrap=pOpen.closest('.pickerWrap');
   const native=wrap?.querySelector('.pickerNative');
   if(!native)return;
+  pickerPreviousFocus=pOpen;
   const title=pOpen.dataset.pickerTitle||'請選擇';
   if(native.tagName==='SELECT'){
    openSelectPicker(native,title,pOpen.dataset.pickerGrid==='1');
@@ -3386,6 +3394,7 @@ document.addEventListener('click',ev=>{
  const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
  if(!canEdit()&&editorActions.has(act))return;
  if(act==='openCalendarDatePicker'){
+  pickerPreviousFocus=btn;
   openDatePicker({
    title:'指定跳轉日期',
    value:calendarDate,
