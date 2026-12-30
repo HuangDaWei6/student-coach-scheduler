@@ -300,7 +300,7 @@ let sideFormOpen={students:false,coaches:false};
 let analyticsPeriod='all',analyticsMonth=today().slice(0,7),analyticsTab='overview',analyticsExpanded=false;
 let analyticsCoachesExpanded=false,analyticsStudentsExpanded=false,analyticsSalaryExpanded=false;
 const defaultUpcomingLimit=5;
-let upcomingPanelExpanded=false,upcomingCurrentExpanded=false,upcomingFutureExpanded=false;
+let upcomingPanelExpanded=false,upcomingCurrentExpanded=false,upcomingSoonExpanded=false,upcomingFutureExpanded=false;
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^(0[7-9]|1\d|2[0-3]):(00|30)$/.test(time);
@@ -442,6 +442,7 @@ function clearCloudWorkspace(){
  analyticsSalaryExpanded=false;
  upcomingPanelExpanded=false;
  upcomingCurrentExpanded=false;
+ upcomingSoonExpanded=false;
  upcomingFutureExpanded=false;
  calendarFullscreen=false;
  dayShowIdleCoaches=false;
@@ -931,11 +932,11 @@ function makeForm(group,item,draft=null){
  if(isSchedule){
   if(!item){
    body+='<div class="field"><span>課程類型 <em>*</em></span><div class="modePicker" role="group" aria-label="選擇課程類型">'+
-    '<button type="button" class="modeChoice group'+(selectedMode==='group'?' active':'')+'" data-act="selectCreateMode" data-mode="group" aria-pressed="'+(selectedMode==='group')+'"><span>團體課</span><small>2 位以上學生</small></button>'+
     '<button type="button" class="modeChoice'+(selectedMode==='personal'?' active':'')+'" data-act="selectCreateMode" data-mode="personal" aria-pressed="'+(selectedMode==='personal')+'"><span>個教課</span><small>1 對 1 指導</small></button>'+
+    '<button type="button" class="modeChoice group'+(selectedMode==='group'?' active':'')+'" data-act="selectCreateMode" data-mode="group" aria-pressed="'+(selectedMode==='group')+'"><span>團體課</span><small>2 位以上學生</small></button>'+
    '</div><input type="hidden" name="mode" value="'+e(selectedMode)+'"></div>';
    if(!selectedMode){
-    return '<form class="form" data-group="schedules" data-id="">'+body+'<p class="modePrompt">請先選擇「團體課」或「個教課」，再填寫下方課程內容。</p></form>';
+    return '<form class="form" data-group="schedules" data-id="">'+body+'<p class="modePrompt">請先選擇「個教課」或「團體課」，再填寫下方課程內容。</p></form>';
    }
   }else{
    body+='<input type="hidden" name="mode" value="'+(groupClass?'group':'personal')+'">';
@@ -1441,23 +1442,26 @@ function renderUpcoming(){
  const now=new Date(),todayStr=iso(now);
  const todayNoon=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const todayMidnight=todayNoon.getTime(),dayMs=24*60*60*1000;
- const dayAfterStr=iso(moveDays(todayNoon,2));
- const currentEntries=[],futureEntries=[];
+ const tomorrowStr=iso(moveDays(todayNoon,1)),dayAfterStr=iso(moveDays(todayNoon,2));
+ const currentEntries=[],soonEntries=[],futureEntries=[];
  for(const s of db.schedules){
   const win=lessonWindow(s,now,todayStr);
   if(win.state==='ongoing'||(win.state==='past'&&s.date===todayStr))currentEntries.push({s,win});
-  else if(win.state==='upcoming'&&s.date>=todayStr&&s.date<=dayAfterStr)futureEntries.push({s,win});
+  else if(win.state==='upcoming'&&s.date===todayStr)soonEntries.push({s,win});
+  else if(win.state==='upcoming'&&s.date>=tomorrowStr&&s.date<=dayAfterStr)futureEntries.push({s,win});
  }
  currentEntries.sort((a,b)=>{
   if(a.win.state!==b.win.state)return a.win.state==='ongoing'?-1:1;
   if(a.win.state==='ongoing')return a.win.endMs-b.win.endMs||a.win.startMs-b.win.startMs;
   return b.win.endMs-a.win.endMs||b.win.startMs-a.win.startMs;
  });
+ soonEntries.sort((a,b)=>Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
  futureEntries.sort((a,b)=>a.s.date.localeCompare(b.s.date)||Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
  const ongoingCount=currentEntries.filter(item=>item.win.state==='ongoing').length;
  const summary=(ongoingCount?'<span class="upcomingPill live"><i class="liveDot"></i>進行中 '+ongoingCount+' 堂</span>':'')+
   '<span class="analyticsScope">目前 '+currentEntries.length+' 堂</span>'+
-  '<span class="'+(futureEntries.length?'upcomingPill today':'analyticsScope')+'">未來三日 '+futureEntries.length+' 堂</span>';
+  '<span class="'+(soonEntries.length?'upcomingPill today':'analyticsScope')+'">即將到來 '+soonEntries.length+' 堂</span>'+
+  '<span class="analyticsScope">明後天 '+futureEntries.length+' 堂</span>';
  const head='<button type="button" class="analyticsHeadToggle between" data-act="toggleUpcomingPanel" aria-expanded="'+upcomingPanelExpanded+'"><span class="upcomingHeadMain"><span class="analyticsHeadTitle">'+icon('clock')+'<span>目前與接下來的課程</span></span><span class="upcomingHeadSummary">'+summary+'</span></span><span class="analyticsToggleBtn">'+(upcomingPanelExpanded?'收合':'展開')+icon('down')+'</span></button>';
  if(!upcomingPanelExpanded){$('upcoming').innerHTML=head;return}
  const colors=coachColors();
@@ -1507,7 +1511,8 @@ function renderUpcoming(){
  }
  $('upcoming').innerHTML=head+
   renderSection('目前的課程','正在上與今天已上完',currentEntries,upcomingCurrentExpanded,'toggleUpcomingCurrent','今天尚無正在進行或已上完的課程')+
-  renderSection('未來的課程','今天、明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','今天、明天、後天尚無接下來的課程');
+  renderSection('即將到來的課程','今天尚未開始',soonEntries,upcomingSoonExpanded,'toggleUpcomingSoon','今天尚無即將開始的課程')+
+  renderSection('未來的課程','明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','明天與後天尚無接下來的課程');
 }
 function render(){
  $('todayLabel').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
@@ -2659,6 +2664,7 @@ document.addEventListener('click',ev=>{
  if(act==='toggleAnalytics'){analyticsExpanded=!analyticsExpanded;renderStats();$('analytics').querySelector('[data-act="toggleAnalytics"]')?.focus();return}
  if(act==='toggleUpcomingPanel'){upcomingPanelExpanded=!upcomingPanelExpanded;renderUpcoming();$('upcoming').querySelector('[data-act="toggleUpcomingPanel"]')?.focus();return}
  if(act==='toggleUpcomingCurrent'){upcomingCurrentExpanded=!upcomingCurrentExpanded;renderUpcoming();$('upcoming').querySelector('[data-act="toggleUpcomingCurrent"]')?.focus();return}
+ if(act==='toggleUpcomingSoon'){upcomingSoonExpanded=!upcomingSoonExpanded;renderUpcoming();$('upcoming').querySelector('[data-act="toggleUpcomingSoon"]')?.focus();return}
  if(act==='toggleUpcomingFuture'){upcomingFutureExpanded=!upcomingFutureExpanded;renderUpcoming();$('upcoming').querySelector('[data-act="toggleUpcomingFuture"]')?.focus();return}
  if(act==='toggleAnalyticsCoaches'){analyticsCoachesExpanded=!analyticsCoachesExpanded;renderStats();$('analytics').querySelector('[data-act="toggleAnalyticsCoaches"]')?.focus();return}
  if(act==='toggleAnalyticsStudents'){analyticsStudentsExpanded=!analyticsStudentsExpanded;renderStats();$('analytics').querySelector('[data-act="toggleAnalyticsStudents"]')?.focus();return}
