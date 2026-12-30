@@ -16,7 +16,7 @@
 <script type="application/json" id="aiConfig">
 {
   "workerUrl": "https://scheduler-ai-proxy.huangdaweileechongwei.workers.dev",
-  "model": "gemini-2.5-flash"
+  "model": "gemini-3.5-flash-lite"
 }
 </script>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&amp;display=swap">
@@ -1737,7 +1737,7 @@ function normalizeWorkerUrl(raw){
  }catch{return ''}
 }
 function getAiConfig(){
- let fileCfg={workerUrl:'',model:'gemini-2.5-flash'};
+ let fileCfg={workerUrl:'',model:'gemini-3.5-flash-lite'};
  try{
   const raw=$('aiConfig')?.textContent;
   if(raw)fileCfg={...fileCfg,...JSON.parse(raw)};
@@ -1750,7 +1750,7 @@ function getAiConfig(){
   workerUrl:fileUrl||localUrl,
   fromFile:Boolean(fileUrl),
   localUrl,
-  model:typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gemini-2.5-flash'
+  model:typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gemini-3.5-flash-lite'
  };
 }
 function resetAiChat(shouldRender=true){
@@ -3444,7 +3444,7 @@ document.addEventListener('click',ev=>{
    const data=await res.json().catch(()=>({}));
    if(res.ok&&data?.ok){
     box.textContent=data.configured
-     ?'連線成功！模型：'+(data.model||'gemini-2.5-flash')+'，環境變數已就緒。'
+     ?'連線成功！模型：'+(data.model||'gemini-3.5-flash-lite')+'，環境變數已就緒。'
      :'已連上 Worker，但尚未完成環境變數設定（GEMINI_API_KEY / FIREBASE_API_KEY / FIREBASE_PROJECT_ID）。';
    }else{
     box.textContent='連線異常（HTTP '+res.status+'），請確認已部署 ai-proxy/worker.js。';

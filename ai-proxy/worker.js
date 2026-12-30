@@ -16,12 +16,13 @@
  * - ALLOWED_ORIGIN      (Text)   允許的前端網域，逗號分隔（例如 https://yourname.github.io），未設則允許所有來源
  */
 
-const ALLOWED_MODELS = new Set([
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite'
-]);
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+
+function isAllowedModel(name) {
+  return typeof name === 'string'
+    && name.length <= 64
+    && /^gemini-[0-9]+(?:\.[0-9]+)?-[a-z0-9-]+$/i.test(name);
+}
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_CONTENTS = 20;
@@ -113,7 +114,7 @@ export default {
     }
 
     const url = new URL(request.url);
-    const defaultModel = ALLOWED_MODELS.has(env.GEMINI_MODEL) ? env.GEMINI_MODEL : 'gemini-2.5-flash';
+    const defaultModel = isAllowedModel(env.GEMINI_MODEL) ? env.GEMINI_MODEL : DEFAULT_MODEL;
 
     if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       return jsonResponse(request, env, 200, {
@@ -168,9 +169,7 @@ export default {
       return jsonResponse(request, env, authCheck.status, { error: authCheck.error });
     }
 
-    const model = typeof body.model === 'string' && ALLOWED_MODELS.has(body.model)
-      ? body.model
-      : defaultModel;
+    let model = isAllowedModel(body.model) ? body.model : defaultModel;
 
     const clientGen = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
     const requestedMax = Number(clientGen.maxOutputTokens);
@@ -200,6 +199,14 @@ export default {
     if (!result.ok && result.status === 400 && geminiPayload.generationConfig.thinkingConfig) {
       const msg = String(result.data?.error?.message || '');
       if (/thinking/i.test(msg)) {
+        delete geminiPayload.generationConfig.thinkingConfig;
+        result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
+      }
+    }
+    if (!result.ok && (result.status === 400 || result.status === 404) && model !== DEFAULT_MODEL) {
+      const msg = String(result.data?.error?.message || '');
+      if (/no longer available|not found|deprecated/i.test(msg)) {
+        model = DEFAULT_MODEL;
         delete geminiPayload.generationConfig.thinkingConfig;
         result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
       }
