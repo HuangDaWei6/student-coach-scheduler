@@ -1603,7 +1603,7 @@ function renderContent(){
  const segment='<div class="segment" role="group" aria-label="檢視方式">'+views+(overview?'':button('list','列表','list',cal?'':'active','aria-pressed="'+!cal+'"'))+'</div>';
  const fsBtn=cal?'<button type="button" class="btn sm fullscreenBtn" data-act="toggleCalendarFullscreen" aria-pressed="'+calendarFullscreen+'" aria-label="'+(calendarFullscreen?'結束全螢幕':'全螢幕顯示行事曆')+'" title="'+(calendarFullscreen?'結束全螢幕（Esc）':'全螢幕顯示行事曆')+'">'+icon(calendarFullscreen?'compress':'expand')+'<span>'+(calendarFullscreen?'結束全螢幕':'全螢幕')+'</span></button>':'';
  const unit=calendarLabels[calendarView];
- const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'"')+'<label class="month periodJump" title="點擊指定跳轉日期"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'<input type="date" class="periodJumpInput" data-calendar-jump value="'+e(calendarDate)+'" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"></label>'+button('next','','right','icon','aria-label="下一'+unit+'"')+button('today','今天','','btn sm','title="回到今天"');
+ const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'"')+'<span class="month periodJump" title="點擊指定跳轉日期"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'<input type="date" class="periodJumpInput" data-calendar-jump value="'+e(calendarDate)+'" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"></span>'+button('next','','right','icon','aria-label="下一'+unit+'"')+button('today','今天','','btn sm','title="回到今天"');
  const colors=coachColors();
  const visibleCoaches=new Map(rows.filter(s=>s.coachId).map(s=>[s.coachId,coachName(s)]));
  const legend=[...visibleCoaches].map(([id,name])=>'<span>'+coachSwatch(colors.get(id))+e(name)+'</span>').join('')+
@@ -2161,7 +2161,7 @@ document.addEventListener('submit',async ev=>{
 document.addEventListener('click',ev=>{
  if(ev.target===$('overlay')){closeModal();return}
  const jumpInput=ev.target.closest('[data-calendar-jump]');
- if(jumpInput){if(typeof jumpInput.showPicker==='function'){try{jumpInput.showPicker()}catch{}}return}
+ if(jumpInput){if(/Firefox/i.test(navigator.userAgent)&&typeof jumpInput.showPicker==='function'){try{jumpInput.showPicker()}catch{}}return}
  const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
  if(!canEdit()&&editorActions.has(act))return;
  if(act==='viewLesson'||act==='inspectLesson'){
@@ -2355,11 +2355,12 @@ document.addEventListener('click',ev=>{
 document.addEventListener('change',ev=>{
  const input=ev.target;
  if(input.matches('[data-calendar-jump]')){
-  if(validDate(input.value)){
-   calendarDate=input.value;
-   if(filters.date&&filters.date!==input.value)filters.date='';
+  const nextDate=input.value;
+  input.blur();
+  if(validDate(nextDate)){
+   calendarDate=nextDate;
+   if(filters.date&&filters.date!==nextDate)filters.date='';
    renderContent();
-   $('content').querySelector('[data-calendar-jump]')?.focus();
   }
   return;
  }
