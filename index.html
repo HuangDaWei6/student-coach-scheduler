@@ -985,8 +985,8 @@ function makeForm(group,item,draft=null){
  if(isSchedule){
   if(!item){
    body+='<div class="field"><span>課程類型 <em>*</em></span><div class="modePicker" role="group" aria-label="選擇課程類型">'+
-    '<button type="button" class="modeChoice'+(selectedMode==='personal'?' active':'')+'" data-act="selectCreateMode" data-mode="personal" aria-pressed="'+(selectedMode==='personal')+'"><span>個教課</span><small>1 對 1 指導</small></button>'+
-    '<button type="button" class="modeChoice group'+(selectedMode==='group'?' active':'')+'" data-act="selectCreateMode" data-mode="group" aria-pressed="'+(selectedMode==='group')+'"><span>團體課</span><small>2 位以上學生</small></button>'+
+    '<button type="button" class="modeChoice'+(selectedMode==='personal'?' active':'')+'" data-act="selectCreateMode" data-mode="personal" aria-pressed="'+(selectedMode==='personal')+'">個教課</button>'+
+    '<button type="button" class="modeChoice group'+(selectedMode==='group'?' active':'')+'" data-act="selectCreateMode" data-mode="group" aria-pressed="'+(selectedMode==='group')+'">團體課</button>'+
    '</div><input type="hidden" name="mode" value="'+e(selectedMode)+'"></div>';
    if(!selectedMode){
     return '<form class="form" data-group="schedules" data-id="">'+body+'<p class="modePrompt">請先選擇「個教課」或「團體課」，再填寫下方課程內容。</p></form>';
