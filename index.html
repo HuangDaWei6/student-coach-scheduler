@@ -171,7 +171,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudOutdated=false;
 let cloudCanEdit=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','addParticipant','removeParticipant','gotoStudents']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents']);
 const dirtyForms=new WeakSet();
 document.addEventListener('input',ev=>{
  const input=ev.target;
@@ -1216,7 +1216,8 @@ function render(){
   const label=({students:'學生',coaches:'教練',schedules:groupMode?'團體課':'個教'})[tab];
   const isOpen=!collapsible||sideFormOpen[tab];
   const closeBtn=collapsible&&isOpen?button('closeSideForm','','close','icon','aria-label="收合表單"'):'';
-  const body=isOpen?makeForm(tab):'<div class="form">'+button('openSideForm','新增'+label,'plus','btn primary','aria-expanded="false"')+'</div>';
+  const bulkBtn=tab==='students'?button('bulkAddStudents','批次新增學生','plus','btn'):'';
+  const body=isOpen?makeForm(tab):'<div class="form">'+button('openSideForm','新增'+label,'plus','btn primary','aria-expanded="false"')+bulkBtn+'</div>';
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+label+'</h2></div>'+closeBtn+'</div>'+body;
  }
  updateParticipantValidity($('side').querySelector('form'));
@@ -1404,7 +1405,8 @@ function renderContent(){
  const people=db[tab],hiddenCount=Math.max(0,people.length-defaultRosterLimit),expanded=rosterExpanded[tab];
  const visible=expanded?people:people.slice(0,defaultRosterLimit);
  const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleRoster',expanded?'收合名單':'顯示其餘 '+hiddenCount+' 位','','btn sm','aria-expanded="'+expanded+'"')+'</div>':'';
- $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><span class="muted">共 '+people.length+' 位</span></div>'+(people.length?'<div class="roster">'+visible.map(p=>rosterCard(p,student)).join('')+'</div>'+toggle:empty('尚無'+n+'資料',canEdit()?'填寫新增'+n+'表單，建立第一筆名單。':'',ic))+(student?'':monthlyCoachHours());return;
+ const bulkAction=student&&canEdit()?button('bulkAddStudents','批次新增','plus','btn sm'):'';
+ $('content').innerHTML='<div class="head between"><h2>'+icon(ic)+n+'名單</h2><div class="row">'+bulkAction+'<span class="muted">共 '+people.length+' 位</span></div></div>'+(people.length?'<div class="roster">'+visible.map(p=>rosterCard(p,student)).join('')+'</div>'+toggle:empty('尚無'+n+'資料',canEdit()?'填寫新增'+n+'表單，建立第一筆名單。':'',ic))+(student?'':monthlyCoachHours());return;
  }
  const cal=overview||view==='calendar',period=calendarPeriod(),first=iso(period.first),last=iso(period.last);
  const rows=classesForTab().filter(s=>(!cal||(s.date>=first&&s.date<=last))&&(!filters.student||studentsIn(s).some(person=>person.id===filters.student))&&(!filters.coach||(filters.coach==='pending'?!s.coachId:'id:'+s.coachId===filters.coach))&&(!filters.date||s.date===filters.date));
@@ -1569,7 +1571,35 @@ document.addEventListener('keydown',ev=>{
  }
 });
 document.addEventListener('submit',async ev=>{
- const form=ev.target;if(!form.matches('form[data-group]'))return;ev.preventDefault();
+ const form=ev.target;
+ if(form.matches('form[data-bulk-students]')){
+  ev.preventDefault();
+  if(!canEdit())return;
+  const textarea=form.elements.namedItem('names');
+  const rawNames=textarea.value.split(/[\r\n,，、;；]+/).map(v=>v.trim()).filter(Boolean);
+  if(!rawNames.length){toast('請輸入至少一位學生姓名。');textarea.focus();return}
+  const existing=new Set([...db.students,...db.coaches].map(p=>p.name.trim().normalize()));
+  const additions=[],skipped=[];
+  for(const name of rawNames){
+   const key=name.normalize();
+   if(existing.has(key)){skipped.push(name);continue}
+   existing.add(key);
+   additions.push({id:freshId(),name,contact:'',notes:''});
+  }
+  if(!additions.length){
+   toast('輸入的 '+skipped.length+' 位姓名皆已在名單中。');
+   textarea.focus();
+   return;
+  }
+  const next={...db,students:[...db.students,...additions]};
+  if(!await commit(next,false,form))return;
+  closeModal();
+  render();
+  const skipNote=skipped.length?'（略過 '+skipped.length+' 位重複：'+skipped.slice(0,5).join('、')+(skipped.length>5?'…':'')+'）':'';
+  reportChange('已批次新增 '+additions.length+' 位學生'+skipNote);
+  return;
+ }
+ if(!form.matches('form[data-group]'))return;ev.preventDefault();
  if(!canEdit())return;
  const {group,id}=form.dataset,record={id:id||freshId()};
  for(const control of form.elements){if(control.name&&control.name!=='participantId'&&control.name!=='repeatWeeks')record[control.name]=control.value.trim()}
@@ -1690,6 +1720,10 @@ document.addEventListener('click',ev=>{
  if(act==='addStudent'||act==='addCoach'){
   const student=act==='addStudent';
   openModal(student?'新增學生':'新增教練',makeForm(student?'students':'coaches'));
+  return;
+ }
+ if(act==='bulkAddStudents'){
+  openModal('批次新增學生','<form class="form" data-bulk-students>'+field('學生姓名名單','<textarea name="names" rows="7" placeholder="每行輸入一位學生姓名，也支援以逗號或頓號分隔&#10;例如：&#10;庭萱&#10;勝宇&#10;宇汶" required></textarea><small>會自動去除空白與重複姓名（含已存在於學生或教練名單者）。</small>',true)+'<div class="actions row">'+button('close','取消')+'<button type="submit" class="btn primary">'+icon('plus')+'批次加入</button></div></form>');
   return;
  }
  if(act==='addParticipant'||act==='removeParticipant'){
