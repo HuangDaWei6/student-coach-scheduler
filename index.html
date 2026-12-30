@@ -170,6 +170,7 @@ body.calFullscreenLock{overflow:hidden}
 .detailNote{font-size:12px;color:#666e85;white-space:pre-wrap;overflow-wrap:anywhere}
 .detailSubHead{font-size:12px;font-weight:800;color:#5a627b;margin-top:4px;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .detailEmpty{text-align:center;padding:14px 10px;border-radius:9px;border:1px dashed #dfe2ee;background:#fafbfe;color:#72798e;font-size:12.5px}
+.detailCardActions{display:flex;align-items:center;justify-content:flex-end;gap:7px;padding-top:7px;margin-top:2px;border-top:1px solid #eef0f6}
 .detailFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px}
 @container cal (max-width:540px){
  .calendar:not(.daily) .slotGroup{padding:2px 3px;gap:2px}
@@ -192,13 +193,52 @@ body.calFullscreenLock{overflow:hidden}
  .dayBoardHeads,.dayBoardGrid{grid-template-columns:50px repeat(var(--cols,1),minmax(118px,1fr))}
  .detailWrap{padding:14px}
 }
-.periodJump{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
-.periodJump:hover{background:#f2f0fe;border-color:#dcd7f8;color:#4d40c7}
-.periodJump:focus-within{outline:3px solid #9a90ef;outline-offset:2px}
+.periodJump{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.periodJump:hover:enabled{filter:none;background:#f2f0fe;border-color:#dcd7f8;color:#4d40c7}
 .periodJump .ico{width:15px;height:15px;color:#727a8d;transition:color .15s ease}
-.periodJump:hover .ico{color:#4d40c7}
-.periodJumpInput{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;border:0;font-size:16px}
-.periodJumpInput::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.periodJump:hover:enabled .ico{color:#4d40c7}
+.filters .field{flex:1;min-width:115px}
+.pickerWrap{position:relative;display:block;width:100%;min-width:0}
+.pickerWrap.compact{display:inline-block;width:auto}
+.pickerNative{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;margin:0;border:0;padding:0}
+.pickerTrigger{width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#343b51;background:white;border:1px solid #d9dce7;border-radius:7px;padding:9px 10px;font-weight:400;line-height:1.45;text-align:left;transition:border-color .14s ease,background .14s ease}
+.pickerTrigger:hover:enabled{filter:none;border-color:#b7b1e8;background:#fafaff}
+.pickerTrigger.compact{width:auto;min-width:118px;padding:5px 9px;font-size:12px;border-radius:8px}
+.pickerTriggerText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickerTriggerText.muted{color:#848b9c}
+.pickerTrigger .ico{width:15px;height:15px;color:#7a8298;flex:none}
+.pickerOverlay{z-index:8}
+.pickerDialog{width:min(368px,100%)}
+.pickerBody{padding:14px 16px 16px;display:grid;gap:12px}
+.dpNav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dpNavBtns{display:flex;align-items:center;gap:4px}
+.dpNavBtn{border:1px solid #dfe2eb;background:white;border-radius:7px;width:32px;height:32px;display:inline-grid;place-items:center;font-weight:700;color:#343b51}
+.dpNavBtn:hover:enabled{filter:none;background:#f2f0fe;border-color:#cbc4f6;color:#4d40c7}
+.dpTitle{font-size:15px;font-weight:800;color:#1e233a;text-align:center;flex:1}
+.dpWeekdays,.dpGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dpWeekdays span{text-align:center;font-size:11.5px;font-weight:700;color:#7a8298;padding:4px 0}
+.dpDay{border:1px solid transparent;background:transparent;border-radius:8px;height:38px;display:grid;place-items:center;font-size:13.5px;font-weight:600;color:#20253c;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.dpDay:hover:enabled{filter:none;background:#efedfe;color:#4d40c7}
+.dpDay.outside{color:#b0b7c7}
+.dpDay.today{border-color:#9a90ef;color:#5045c8;font-weight:800}
+.dpDay.selected{background:#5548c8;border-color:#5548c8;color:white;font-weight:800}
+.dpDay.selected:hover:enabled{background:#483cb8;color:white}
+.dpDay:disabled{opacity:.32;cursor:not-allowed}
+.mpGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mpMonth{border:1px solid #e1e4ee;background:white;border-radius:9px;padding:11px 6px;font-size:13.5px;font-weight:700;color:#2b3248;text-align:center;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.mpMonth:hover:enabled{filter:none;background:#efedfe;border-color:#cbc4f6;color:#4d40c7}
+.mpMonth.selected{background:#5548c8;border-color:#5548c8;color:white}
+.optList{display:grid;gap:6px;max-height:52dvh;overflow-y:auto;padding-right:2px}
+.optItem{width:100%;border:1px solid #e4e7f2;background:white;border-radius:9px;padding:10px 12px;text-align:left;font-size:13.5px;font-weight:600;color:#20253c;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:background .12s ease,border-color .12s ease,color .12s ease}
+.optItem:hover:enabled{filter:none;background:#f3f1fe;border-color:#cbc4f6;color:#4d40c7}
+.optItem.selected{background:#efedfe;border-color:#6a5cd8;color:#4538a8;font-weight:700}
+.optItem.selected::after{content:"✓";font-weight:800;color:#5146cc;flex:none}
+.optItem:disabled{opacity:.4;cursor:not-allowed;background:#f7f8fb}
+.optGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:52dvh;overflow-y:auto;padding-right:2px}
+.optGrid .optItem{justify-content:center;text-align:center;padding:9px 6px;font-variant-numeric:tabular-nums}
+.optGrid .optItem.selected::after{content:none}
+.optGrid .optItem.selected{background:#5548c8;border-color:#5548c8;color:white}
+.pickerFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -228,7 +268,7 @@ body.calFullscreenLock{overflow:hidden}
 <main class="wrap" id="workspace"><section class="workspaceBlock blockLive" aria-labelledby="liveBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon live" data-icon="clock"></span><div><div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div><p>掌握目前進行中、今天已上完，以及今明後天的課程。</p></div></div><button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline"><i data-icon="calendar"></i><span>在時間軸看今日</span></button></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程"></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
 <div id="portableBar" hidden class="between hint" role="region" aria-label="檔案儲存"><span id="portableInfo"></span><button class="btn primary sm" type="button" data-act="saveHtml">儲存含資料 HTML</button></div>
 <p id="startupHelp" class="wrap hint">若畫面沒有顯示名單分頁，請將 index.html 下載到裝置，以啟用 JavaScript 的瀏覽器開啟。</p>
-<input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div hidden class="overlay pickerOverlay" id="pickerOverlay"><section class="dialog pickerDialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" tabindex="-1"><div class="head between"><h2 id="pickerTitle"></h2><button class="icon" aria-label="關閉選單" data-picker-close><i data-icon="close"></i></button></div><div id="pickerBody"></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -253,7 +293,7 @@ const defaultUpcomingLimit=5;
 let upcomingPanelExpanded=false,upcomingCurrentExpanded=false,upcomingFutureExpanded=false;
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
-const validLessonTime=time=>/^([01]\d|2[0-3]):(00|30)$/.test(time);
+const validLessonTime=time=>/^(0[7-9]|1\d|2[0-3]):(00|30)$/.test(time);
 const futureLesson=(date,time,now=new Date())=>date+'T'+time>iso(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
 const durationRange={min:60,max:240,step:30};
 const legacyDurationRange={min:30,max:480,step:30};
@@ -387,6 +427,7 @@ function clearCloudWorkspace(){
  calendarFullscreen=false;
  dayShowIdleCoaches=false;
  syncCalendarFullscreen();
+ closePicker();
  closeModal();
  $('dialogBody').replaceChildren();
  $('analyticsView').hidden=true;
@@ -762,6 +803,50 @@ function weeklyClasses(first,weeks){
 }
 function button(act,label,ic='',cls='btn',extra=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+extra+'>'+ (ic?icon(ic):'')+label+'</button>'}
 function field(label,control,required=false,opt=false){return '<label class="field"><span>'+label+(required?' <em>*</em>':opt?' <small>（選填）</small>':'')+'</span>'+control+'</label>'}
+function formatPickerDate(val,placeholder='請選擇日期'){
+ if(!validDate(val))return placeholder;
+ const d=new Date(val+'T12:00:00');
+ return val.replace(/-/g,'/')+'（週'+weekdays[d.getDay()]+'）';
+}
+function formatPickerMonth(val,placeholder='請選擇月份'){
+ if(!/^\d{4}-\d\d$/.test(val))return placeholder;
+ const [y,m]=val.split('-');
+ return y+' 年 '+Number(m)+' 月';
+}
+function pickerWrap(controlHtml,displayText,title,opts={}){
+ const cls='pickerWrap'+(opts.compact?' compact':'');
+ const btnCls='pickerTrigger'+(opts.compact?' compact':'');
+ const muted=opts.isPlaceholder?' muted':'';
+ const attrs='data-picker-open data-picker-title="'+e(title)+'"'+(opts.allowClear?' data-picker-clear="1"':'')+(opts.grid?' data-picker-grid="1"':'')+(opts.placeholder?' data-picker-placeholder="'+e(opts.placeholder)+'"':'');
+ return '<span class="'+cls+'"><button type="button" class="'+btnCls+'" '+attrs+' aria-haspopup="dialog" aria-label="'+e(title+'：'+displayText)+'"><span class="pickerTriggerText'+muted+'">'+e(displayText)+'</span>'+icon('down')+'</button>'+controlHtml+'</span>';
+}
+function pickerField(label,controlHtml,displayText,title,required=false,opt=false,opts={}){
+ return '<div class="field"><span>'+label+(required?' <em>*</em>':opt?' <small>（選填）</small>':'')+'</span>'+pickerWrap(controlHtml,displayText,title,opts)+'</div>';
+}
+function syncPickerLabel(el){
+ const wrap=el?.closest('.pickerWrap');
+ if(!wrap)return;
+ const trigger=wrap.querySelector('.pickerTrigger'),textEl=wrap.querySelector('.pickerTriggerText');
+ if(!trigger||!textEl)return;
+ const placeholder=trigger.dataset.pickerPlaceholder||'';
+ let text='',isPlaceholder=false;
+ if(el.tagName==='SELECT'){
+  text=el.selectedOptions[0]?.textContent||el.options[0]?.textContent||placeholder;
+  isPlaceholder=!el.value&&text===placeholder;
+ }else if(el.type==='date'){
+  text=formatPickerDate(el.value,placeholder||'請選擇日期');
+  isPlaceholder=!validDate(el.value);
+ }else if(el.type==='month'){
+  text=formatPickerMonth(el.value,placeholder||'請選擇月份');
+  isPlaceholder=!/^\d{4}-\d\d$/.test(el.value);
+ }
+ textEl.textContent=text;
+ textEl.classList.toggle('muted',isPlaceholder);
+ trigger.setAttribute('aria-label',(trigger.dataset.pickerTitle||'選單')+'：'+text);
+}
+function focusFieldControl(el){
+ (el?.closest('.pickerWrap')?.querySelector('.pickerTrigger')||el)?.focus();
+}
 function options(items,selected,first){return '<option value="">'+first+'</option>'+items.map(p=>'<option value="'+e(p.id)+'" '+(p.id===selected?'selected':'')+'>'+e(p.name)+'</option>').join('')}
 const isGroupClass=s=>Array.isArray(s?.participants)&&s.mode!=='personal';
 const minimumStudents=groupClass=>groupClass?2:1;
@@ -800,11 +885,12 @@ function addParticipant(form,person){
  refreshParticipantResults(form);
  updateParticipantValidity(form);
  dirtyForms.add(form);
- search.focus();
+ search.blur();
 }
 function lessonTimeOptions(date,selected){
  const now=new Date();
- return '<option value="">請選擇時間</option>'+Array.from({length:48},(_,index)=>{
+ return '<option value="">請選擇時間</option>'+Array.from({length:34},(_,i)=>{
+  const index=i+14;
   const time=pad(Math.floor(index/2))+':'+(index%2?'30':'00');
   return '<option value="'+time+'"'+(futureLesson(date,time,now)?'':' disabled')+(time===selected?' selected':'')+'>'+time+'</option>';
  }).join('');
@@ -828,11 +914,16 @@ function makeForm(group,item){
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
   body+='<fieldset class="participants"><legend>參加學生 <span aria-hidden="true">*</span></legend><p class="muted">必填，至少加入 '+minimum+' 位學生</p>'+field('搜尋學生','<input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" placeholder="輸入姓名搜尋">')+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
  if(!item)body+=button('addStudent','新增學生','plus','btn sm');
- body+=field('對應教練','<select name="coachId">'+options(members('coaches',s),s.coachId,'（留白：待確認）')+'</select>',false,true);
+ const coachList=members('coaches',s);
+ const coachSelectedLabel=coachList.find(c=>c.id===s.coachId)?.name||'（留白：待確認）';
+ body+=pickerField('對應教練','<select class="pickerNative" name="coachId" tabindex="-1" aria-hidden="true">'+options(coachList,s.coachId,'（留白：待確認）')+'</select>',coachSelectedLabel,'選擇對應教練',false,true);
  if(!item)body+=button('addCoach','新增教練','plus','btn sm');
   const date=s.date??today();
-  body+='<div class="pair">'+field('上課日期','<input name="date" type="date" min="'+today()+'" value="'+e(date)+'" required>',true)+field('上課時間','<select name="time" required>'+lessonTimeOptions(date,s.time)+'</select>',true)+'</div>';
-  body+=field('課程時數','<select name="durationMinutes" required>'+lessonDurationOptions(lessonDuration(s))+'</select>',true);
+  const timeLabel=s.time&&validLessonTime(s.time)&&futureLesson(date,s.time)?s.time:'請選擇時間';
+  const durVal=lessonDuration(s);
+  const durLabel=legacyDuration(durVal)?'保留原時數（'+durationLabel(durVal)+'）':durationLabel(durVal);
+  body+='<div class="pair">'+pickerField('上課日期','<input class="pickerNative" name="date" type="date" min="'+today()+'" value="'+e(date)+'" required tabindex="-1" aria-hidden="true">',formatPickerDate(date),'選擇上課日期',true)+pickerField('上課時間','<select class="pickerNative" name="time" required tabindex="-1" aria-hidden="true">'+lessonTimeOptions(date,s.time)+'</select>',timeLabel,'選擇上課時間',true,false,{grid:true,placeholder:'請選擇時間',isPlaceholder:timeLabel==='請選擇時間'})+'</div>';
+  body+=pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true);
   const weeks=item?seriesLessons(item).length:1;
   const weeksHelp=item?'包含整批現有課程。增加會從最後一堂往後排，減少會從最後一堂開始移除未來課程。':'包含第一週。填 1 只排一堂，填 4 共排四堂。';
   body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="'+weeks+'" required aria-describedby="repeatWeeksHelp'+(item?'Edit':'')+'"><small id="repeatWeeksHelp'+(item?'Edit':'')+'" class="muted">'+weeksHelp+'</small>',true);
@@ -1252,7 +1343,7 @@ function renderStats(){
  const periodButtons=[['all','全部'],['month','按月'],['week','本週'],['upcoming','未來']].map(([key,label])=>
   button('analyticsPeriod',label,'',analyticsPeriod===key?'active':'','data-period="'+key+'" aria-pressed="'+(analyticsPeriod===key)+'"')
  ).join('');
- const monthInput=analyticsPeriod==='month'?'<input type="month" class="analyticsMonth" data-analytics-month aria-label="選擇分析月份" value="'+e(analyticsMonth)+'">':'';
+ const monthInput=analyticsPeriod==='month'?pickerWrap('<input class="pickerNative analyticsMonth" type="month" data-analytics-month aria-label="選擇分析月份" value="'+e(analyticsMonth)+'" tabindex="-1" aria-hidden="true">',formatPickerMonth(analyticsMonth),'選擇分析月份',{compact:true}):'';
  const header='<button type="button" class="analyticsHeadToggle between" data-act="toggleAnalytics" aria-expanded="'+analyticsExpanded+'"><span class="analyticsHeadTitle">'+icon('chart')+'<span>數據分析圖表</span><span class="analyticsScope">'+e(scope.label)+' · '+stats.count+' 堂 / '+formatHours(stats.totalMinutes)+'h</span></span><span class="analyticsToggleBtn">'+(analyticsExpanded?'收合':'展開')+icon('down')+'</span></button>';
  if(!analyticsExpanded){$('analytics').innerHTML=header;return}
 
@@ -1437,7 +1528,7 @@ function monthlyCoachHours(){
  const amountNote=report.missingRates?'<br><small class="muted">已設定時薪者的金額</small>':'';
  const footer='<tfoot><tr><th scope="row">合計</th><td><strong>'+hoursLabel(report.minutes)+'</strong></td><td><strong>'+currency.format(report.amount)+'</strong>'+amountNote+'</td></tr></tfoot>';
  const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleCoachHours',coachHoursExpanded?'收合教練時數':'顯示其餘 '+hiddenCount+' 位教練','','btn sm','aria-expanded="'+coachHoursExpanded+'"')+'</div>':'';
- return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+field('月份','<input type="month" data-coach-month value="'+e(coachHoursMonth)+'" required>')+(canEdit()?button('exportCoachHours','匯出 Excel','download','btn sm',report.entries.length?'':'disabled'):'')+'</div></div>'+
+ return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+pickerField('月份','<input class="pickerNative" type="month" data-coach-month value="'+e(coachHoursMonth)+'" required tabindex="-1" aria-hidden="true">',formatPickerMonth(coachHoursMonth),'選擇統計月份')+(canEdit()?button('exportCoachHours','匯出 Excel','download','btn sm',report.entries.length?'':'disabled'):'')+'</div></div>'+
   (report.entries.length?'<table><thead><tr><th scope="col">教練</th><th scope="col">時數</th><th scope="col">總金額</th></tr></thead><tbody>'+rows+'</tbody>'+footer+'</table>'+toggle:empty('這個月沒有教練時數','','calendar'))+'</section>';
 }
 // An XLSX file is a ZIP package of XML parts. Store the small report uncompressed.
@@ -1603,7 +1694,7 @@ function renderContent(){
  const segment='<div class="segment" role="group" aria-label="檢視方式">'+views+(overview?'':button('list','列表','list',cal?'':'active','aria-pressed="'+!cal+'"'))+'</div>';
  const fsBtn=cal?'<button type="button" class="btn sm fullscreenBtn" data-act="toggleCalendarFullscreen" aria-pressed="'+calendarFullscreen+'" aria-label="'+(calendarFullscreen?'結束全螢幕':'全螢幕顯示行事曆')+'" title="'+(calendarFullscreen?'結束全螢幕（Esc）':'全螢幕顯示行事曆')+'">'+icon(calendarFullscreen?'compress':'expand')+'<span>'+(calendarFullscreen?'結束全螢幕':'全螢幕')+'</span></button>':'';
  const unit=calendarLabels[calendarView];
- const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'"')+'<span class="month periodJump" title="點擊指定跳轉日期"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'<input type="date" class="periodJumpInput" data-calendar-jump value="'+e(calendarDate)+'" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"></span>'+button('next','','right','icon','aria-label="下一'+unit+'"')+button('today','今天','','btn sm','title="回到今天"');
+ const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'"')+'<button type="button" class="month periodJump" data-act="openCalendarDatePicker" title="點擊指定跳轉日期" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'</button>'+button('next','','right','icon','aria-label="下一'+unit+'"')+button('today','今天','','btn sm','title="回到今天"');
  const colors=coachColors();
  const visibleCoaches=new Map(rows.filter(s=>s.coachId).map(s=>[s.coachId,coachName(s)]));
  const legend=[...visibleCoaches].map(([id,name])=>'<span>'+coachSwatch(colors.get(id))+e(name)+'</span>').join('')+
@@ -1622,7 +1713,15 @@ function filterBar(){
   }
   return [...map].map(([id,name])=>({id:students?id:'id:'+id,name}));
  }
- return '<div class="filters">'+field('學生','<select data-filter="student">'+options(allPeople('students'),filters.student,'全部學生')+'</select>')+field('教練','<select data-filter="coach">'+options([{id:'pending',name:'待確認（未指派）'},...allPeople('coaches')],filters.coach,'全部教練')+'</select>')+field('日期','<input type="date" data-filter="date" value="'+e(filters.date)+'">')+button('clear','清除篩選','','btn sm')+'</div>';
+ const studentOpts=allPeople('students'),coachOpts=[{id:'pending',name:'待確認（未指派）'},...allPeople('coaches')];
+ const studentLabel=studentOpts.find(p=>p.id===filters.student)?.name||'全部學生';
+ const coachLabel=coachOpts.find(p=>p.id===filters.coach)?.name||'全部教練';
+ const dateLabelText=formatPickerDate(filters.date,'全部日期');
+ return '<div class="filters">'+
+  pickerField('學生','<select class="pickerNative" data-filter="student" tabindex="-1" aria-hidden="true">'+options(studentOpts,filters.student,'全部學生')+'</select>',studentLabel,'篩選學生')+
+  pickerField('教練','<select class="pickerNative" data-filter="coach" tabindex="-1" aria-hidden="true">'+options(coachOpts,filters.coach,'全部教練')+'</select>',coachLabel,'篩選教練')+
+  pickerField('日期','<input class="pickerNative" type="date" data-filter="date" value="'+e(filters.date)+'" tabindex="-1" aria-hidden="true">',dateLabelText,'篩選日期',false,false,{allowClear:true,placeholder:'全部日期',isPlaceholder:!validDate(filters.date)})+
+  button('clear','清除篩選','','btn sm')+'</div>';
 }
 function lessonMinutesRange(s){
  if(!s.time)return null;
@@ -1850,13 +1949,15 @@ function detailLessonCard(s,colors,now,todayStr,isPrimary=false){
  const live=s.date===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
  const people=studentsIn(s);
  const courseTitle=s.courseName||(groupClass?'團體課':'個人指導課');
- const editBtn=canEdit()?button('edit','編輯','edit','btn sm','data-group="schedules" data-id="'+e(s.id)+'"'):'';
+ const cardActions=canEdit()
+  ?'<div class="detailCardActions">'+button('delete','刪除','trash','btn sm danger','data-group="schedules" data-id="'+e(s.id)+'"')+button('edit','編輯','edit','btn sm','data-group="schedules" data-id="'+e(s.id)+'"')+'</div>':'';
  return '<article class="detailCard '+(s.coachId?'assigned':'pending')+(isPrimary?' isPrimary':'')+'"'+hueAttr+'>'+
   '<div class="detailCardHead"><div class="detailCardLeft"><span class="dayCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+'</span><span class="eventType'+(groupClass?' group':'')+'" style="margin:0">'+(groupClass?'團體課':'個教')+'</span>'+(live?'<span class="upcomingPill live"><i class="liveDot"></i>上課中</span>':'')+'</div>'+
-  '<div class="detailCardRight"><span class="detailTime">'+e(lessonTimeLabel(s))+'（'+e(durationLabel(lessonDuration(s)))+'）</span>'+editBtn+'</div></div>'+
+  '<div class="detailCardRight"><span class="detailTime">'+e(lessonTimeLabel(s))+'（'+e(durationLabel(lessonDuration(s)))+'）</span></div></div>'+
   '<div class="detailCourse">'+e(courseTitle)+'</div>'+
   '<div class="detailStudents"><span class="detailStudentsLbl">學生（'+people.length+'）：</span>'+people.map(p=>'<span class="detailStudentChip">'+e(db.students.find(st=>st.id===p.id)?.name||p.name)+'</span>').join('')+'</div>'+
   (s.notes?'<div class="detailNote">備註：'+e(s.notes)+'</div>':'')+
+  cardActions+
  '</article>';
 }
 function openScheduleDetailModal(spec){
@@ -1931,8 +2032,92 @@ function list(rows){if(!rows.length)return empty('尚無符合的排課紀錄',c
  if(editable)columns.push('操作');
  return '<div class="desktopList"><table><thead><tr>'+columns.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+sorted.map(s=>'<tr><td>'+e(s.date)+'<br>'+time(s)+'</td><td>'+e(lessonTitle(s))+students(s)+'</td><td>'+coach(s)+'</td><td>'+e(s.notes)+'</td>'+(editable?'<td>'+actionBtns(s.id)+'</td>':'')+'</tr>').join('')+'</tbody></table></div><div class="mobileList">'+sorted.map(s=>'<article class="mobileCard"><div class="between"><div><strong>'+e(lessonTitle(s))+'</strong>'+students(s)+'</div>'+coach(s)+'</div><p>'+e(s.date)+' '+time(s)+'</p><p>'+e(s.notes)+'</p>'+(editable?actionBtns(s.id):'')+'</article>').join('')+'</div>';
 }
-function openModal(title,body,action,wide=false){if($('overlay').hidden)previousFocus=document.activeElement;const dlg=$('overlay').querySelector('.dialog');dlg.classList.toggle('wide',!!wide);$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;updateParticipantValidity($('dialogBody').querySelector('form'));modalAction=action;$('overlay').hidden=false;$('workspace').inert=true;$('cloudPanel').inert=true;document.querySelector('header').inert=true;dlg.focus({preventScroll:true})}
-function closeModal(){$('overlay').hidden=true;$('overlay').querySelector('.dialog').classList.remove('wide');$('workspace').inert=false;$('cloudPanel').inert=false;document.querySelector('header').inert=false;modalAction=null;$('dialogBody').replaceChildren();if(previousFocus?.isConnected)previousFocus.focus()}
+function openModal(title,body,action,wide=false){closePicker();if($('overlay').hidden)previousFocus=document.activeElement;const dlg=$('overlay').querySelector('.dialog');dlg.classList.toggle('wide',!!wide);$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;updateParticipantValidity($('dialogBody').querySelector('form'));modalAction=action;$('overlay').hidden=false;$('workspace').inert=true;$('cloudPanel').inert=true;document.querySelector('header').inert=true;dlg.focus({preventScroll:true})}
+function closeModal(){closePicker();$('overlay').hidden=true;$('overlay').querySelector('.dialog').classList.remove('wide');$('workspace').inert=false;$('cloudPanel').inert=false;document.querySelector('header').inert=false;modalAction=null;$('dialogBody').replaceChildren();if(previousFocus?.isConnected)previousFocus.focus()}
+let activePicker=null;
+function closePicker(){
+ activePicker=null;
+ const ov=$('pickerOverlay');
+ if(!ov||ov.hidden)return;
+ ov.hidden=true;
+ $('pickerBody').replaceChildren();
+}
+function showPickerDialog(title,bodyHtml){
+ $('pickerTitle').textContent=title;
+ $('pickerBody').innerHTML=bodyHtml;
+ const ov=$('pickerOverlay');
+ ov.hidden=false;
+ ov.querySelector('.dialog').focus({preventScroll:true});
+ const target=$('pickerBody').querySelector('.optItem.selected, .optItem:not(:disabled)');
+ if(target&&target.closest('.optList,.optGrid'))target.scrollIntoView({block:'center'});
+}
+function renderDatePickerView(){
+ if(!activePicker||activePicker.kind!=='date')return;
+ const {viewYear,viewMonth,value,min,allowClear,title}=activePicker;
+ const first=new Date(viewYear,viewMonth,1,12);
+ const last=new Date(viewYear,viewMonth+1,0,12);
+ const start=moveDays(first,-first.getDay());
+ const end=moveDays(last,6-last.getDay());
+ const todayStr=today();
+ let daysHtml='';
+ for(let d=start;d<=end;d=moveDays(d,1)){
+  const key=iso(d),outside=d.getMonth()!==viewMonth,disabled=!!min&&key<min;
+  const cls='dpDay'+(outside?' outside':'')+(key===todayStr?' today':'')+(key===value?' selected':'');
+  daysHtml+='<button type="button" class="'+cls+'" data-picker-date="'+key+'"'+(disabled?' disabled':'')+' aria-label="'+dateLabel(d)+'">'+d.getDate()+'</button>';
+ }
+ const todayDisabled=!!min&&todayStr<min;
+ const body='<div class="pickerBody">'+
+  '<div class="dpNav"><div class="dpNavBtns"><button type="button" class="dpNavBtn" data-picker-ym="-12" aria-label="上一年" title="上一年">«</button><button type="button" class="dpNavBtn" data-picker-ym="-1" aria-label="上個月" title="上個月">‹</button></div>'+
+  '<span class="dpTitle">'+viewYear+' 年 '+(viewMonth+1)+' 月</span>'+
+  '<div class="dpNavBtns"><button type="button" class="dpNavBtn" data-picker-ym="1" aria-label="下個月" title="下個月">›</button><button type="button" class="dpNavBtn" data-picker-ym="12" aria-label="下一年" title="下一年">»</button></div></div>'+
+  '<div class="dpWeekdays">'+Array.from(weekdays,w=>'<span>'+w+'</span>').join('')+'</div>'+
+  '<div class="dpGrid">'+daysHtml+'</div>'+
+  '<div class="pickerFooter"><div class="row"><button type="button" class="btn sm" data-picker-date="'+todayStr+'"'+(todayDisabled?' disabled':'')+'>今天</button>'+(allowClear?'<button type="button" class="btn sm" data-picker-date="">清除</button>':'')+'</div><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
+ showPickerDialog(title,body);
+}
+function openDatePicker({title,value,min='',allowClear=false,onSelect}){
+ const baseStr=validDate(value)?value:(min&&today()<min?min:today());
+ const base=new Date(baseStr+'T12:00:00');
+ activePicker={kind:'date',title:title||'選擇日期',value:validDate(value)?value:'',min,allowClear,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect};
+ renderDatePickerView();
+}
+function renderMonthPickerView(){
+ if(!activePicker||activePicker.kind!=='month')return;
+ const {viewYear,value,title}=activePicker;
+ const thisMonth=today().slice(0,7);
+ let gridHtml='';
+ for(let m=1;m<=12;m++){
+  const ym=viewYear+'-'+pad(m);
+  gridHtml+='<button type="button" class="mpMonth'+(ym===value?' selected':'')+'" data-picker-month="'+ym+'">'+m+' 月</button>';
+ }
+ const body='<div class="pickerBody">'+
+  '<div class="dpNav"><button type="button" class="dpNavBtn" data-picker-year="-1" aria-label="上一年">‹</button><span class="dpTitle">'+viewYear+' 年</span><button type="button" class="dpNavBtn" data-picker-year="1" aria-label="下一年">›</button></div>'+
+  '<div class="mpGrid">'+gridHtml+'</div>'+
+  '<div class="pickerFooter"><button type="button" class="btn sm" data-picker-month="'+thisMonth+'">本月</button><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
+ showPickerDialog(title,body);
+}
+function openMonthPicker({title,value,onSelect}){
+ const baseYm=/^\d{4}-\d\d$/.test(value)?value:today().slice(0,7);
+ activePicker={kind:'month',title:title||'選擇月份',value:baseYm,viewYear:Number(baseYm.slice(0,4)),onSelect};
+ renderMonthPickerView();
+}
+function openSelectPicker(selectEl,title,grid=false){
+ const opts=[...selectEl.options];
+ const items=opts.filter(o=>!(grid&&o.value==='')).map(o=>
+  '<button type="button" class="optItem'+(o.value===selectEl.value?' selected':'')+'" data-picker-opt="'+e(o.value)+'"'+(o.disabled?' disabled':'')+'>'+e(o.textContent)+'</button>'
+ ).join('');
+ activePicker={
+  kind:'select',
+  onSelect:val=>{
+   selectEl.value=val;
+   syncPickerLabel(selectEl);
+   selectEl.dispatchEvent(new Event('input',{bubbles:true}));
+   selectEl.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+ };
+ const body='<div class="pickerBody"><div class="'+(grid?'optGrid':'optList')+'">'+items+'</div><div class="pickerFooter"><span></span><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
+ showPickerDialog(title||'請選擇',body);
+}
 function ask(title,msg,label,action,danger=false){openModal(title,'<div class="form"><p class="message">'+e(msg)+'</p><div class="actions">'+button('close','取消')+button('accept',label,'','btn '+(danger?'danger':'primary'))+'</div></div>',action)}
 function seriesLessons(item){
  return item.seriesId?db.schedules.filter(s=>s.seriesId===item.seriesId):[item];
@@ -2015,6 +2200,18 @@ function cancelSeriesEdit(){
  form.querySelector('[type="submit"]').focus();
 }
 document.addEventListener('keydown',ev=>{
+ if(!$('pickerOverlay').hidden){
+  if(ev.key==='Escape'){ev.preventDefault();closePicker();return}
+  if(ev.key==='Tab'){
+   const dialog=$('pickerOverlay').querySelector('.dialog');
+   const els=[...$('pickerOverlay').querySelectorAll('button:not(:disabled)')],first=els[0],last=els[els.length-1];
+   if(els.length){
+    if(ev.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){ev.preventDefault();last.focus()}
+    else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}
+   }
+  }
+  return;
+ }
  if(ev.key==='Enter'&&!ev.isComposing&&ev.target.matches('[data-participant-search]')){
   ev.preventDefault();
   ev.target.form.querySelector('.participantResults button')?.click();
@@ -2078,16 +2275,16 @@ document.addEventListener('submit',async ev=>{
   const participants=selected.map(id=>available.get(id));
   if(participants.length<minimumStudents(groupClass)){toast(groupClass?'團體課請至少選擇兩位學生。':'個教請至少選擇一位學生。');form.querySelector('[data-participant-search]').focus();return}
   if(participants.some(person=>!person)||!validDate(record.date)){toast('請選擇學生並填寫有效日期。');return}
-  if(!validLessonTime(record.time)){toast('請選擇整點或半點的上課時間。');form.elements.namedItem('time').focus();return}
+  if(!validLessonTime(record.time)){toast('請選擇 07:00 至 23:30 之間的整點或半點上課時間。');focusFieldControl(form.elements.namedItem('time'));return}
   if(!futureLesson(record.date,record.time)){
    toast('請選擇晚於現在的上課日期與時間。');
-   form.elements.namedItem(record.date<today()?'date':'time').focus();
+   focusFieldControl(form.elements.namedItem(record.date<today()?'date':'time'));
    return;
   }
   const durationInput=form.elements.namedItem('durationMinutes');
   record.durationMinutes=Number(durationInput.value);
   const keepsLegacyDuration=legacyDuration(record.durationMinutes)&&old?.durationMinutes===record.durationMinutes;
-  if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');durationInput.focus();return}
+  if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');focusFieldControl(durationInput);return}
   record.mode=groupClass?'group':'personal';
   if(old?.seriesId)record.seriesId=old.seriesId;
   record.participants=participants.map(({id,name})=>({id,name}));
@@ -2146,7 +2343,7 @@ document.addEventListener('submit',async ev=>{
    const select=scheduleForm.elements.coachId;
    select.add(new Option(record.name,record.id));
    select.value=record.id;
-   select.focus();
+   syncPickerLabel(select);
   }
   dirtyForms.add(scheduleForm);
   renderStats();
@@ -2159,11 +2356,81 @@ document.addEventListener('submit',async ev=>{
  reportChange(message);
 });
 document.addEventListener('click',ev=>{
+ if(ev.target===$('pickerOverlay')||ev.target.closest('[data-picker-close]')){closePicker();return}
+ const pYm=ev.target.closest('[data-picker-ym]');
+ if(pYm&&activePicker?.kind==='date'){
+  const delta=Number(pYm.dataset.pickerYm);
+  const d=new Date(activePicker.viewYear,activePicker.viewMonth+delta,1,12);
+  activePicker.viewYear=d.getFullYear();activePicker.viewMonth=d.getMonth();
+  renderDatePickerView();return;
+ }
+ const pYear=ev.target.closest('[data-picker-year]');
+ if(pYear&&activePicker?.kind==='month'){
+  activePicker.viewYear+=Number(pYear.dataset.pickerYear);
+  renderMonthPickerView();return;
+ }
+ const pDate=ev.target.closest('[data-picker-date]');
+ if(pDate&&activePicker?.kind==='date'){
+  const cb=activePicker.onSelect,val=pDate.dataset.pickerDate;
+  closePicker();cb?.(val);return;
+ }
+ const pMonth=ev.target.closest('[data-picker-month]');
+ if(pMonth&&activePicker?.kind==='month'){
+  const cb=activePicker.onSelect,val=pMonth.dataset.pickerMonth;
+  closePicker();cb?.(val);return;
+ }
+ const pOpt=ev.target.closest('[data-picker-opt]');
+ if(pOpt&&activePicker?.kind==='select'){
+  const cb=activePicker.onSelect,val=pOpt.dataset.pickerOpt;
+  closePicker();cb?.(val);return;
+ }
+ const pOpen=ev.target.closest('[data-picker-open]');
+ if(pOpen){
+  const wrap=pOpen.closest('.pickerWrap');
+  const native=wrap?.querySelector('.pickerNative');
+  if(!native)return;
+  const title=pOpen.dataset.pickerTitle||'請選擇';
+  if(native.tagName==='SELECT'){
+   openSelectPicker(native,title,pOpen.dataset.pickerGrid==='1');
+  }else if(native.type==='date'){
+   openDatePicker({
+    title,value:native.value,min:native.min||'',allowClear:pOpen.dataset.pickerClear==='1',
+    onSelect:val=>{
+     native.value=val;
+     syncPickerLabel(native);
+     native.dispatchEvent(new Event('input',{bubbles:true}));
+     native.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+   });
+  }else if(native.type==='month'){
+   openMonthPicker({
+    title,value:native.value,
+    onSelect:val=>{
+     native.value=val;
+     syncPickerLabel(native);
+     native.dispatchEvent(new Event('input',{bubbles:true}));
+     native.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+   });
+  }
+  return;
+ }
  if(ev.target===$('overlay')){closeModal();return}
- const jumpInput=ev.target.closest('[data-calendar-jump]');
- if(jumpInput){if(/Firefox/i.test(navigator.userAgent)&&typeof jumpInput.showPicker==='function'){try{jumpInput.showPicker()}catch{}}return}
  const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
  if(!canEdit()&&editorActions.has(act))return;
+ if(act==='openCalendarDatePicker'){
+  openDatePicker({
+   title:'指定跳轉日期',
+   value:calendarDate,
+   onSelect:val=>{
+    if(!validDate(val))return;
+    calendarDate=val;
+    if(filters.date&&filters.date!==val)filters.date='';
+    renderContent();
+   }
+  });
+  return;
+ }
  if(act==='viewLesson'||act==='inspectLesson'){
   openScheduleDetailModal({kind:'lesson',id:btn.dataset.id});
   return;
@@ -2354,35 +2621,24 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
  const input=ev.target;
- if(input.matches('[data-calendar-jump]')){
-  const nextDate=input.value;
-  input.blur();
-  if(validDate(nextDate)){
-   calendarDate=nextDate;
-   if(filters.date&&filters.date!==nextDate)filters.date='';
-   renderContent();
-  }
-  return;
- }
  if(input.matches('[data-coach-month]')){
   if(validDate(input.value+'-01'))coachHoursMonth=input.value;
   renderContent();
-  $('content').querySelector('[data-coach-month]').focus();
   return;
  }
  if(input.matches('[data-analytics-month]')){
   if(validDate(input.value+'-01')){analyticsMonth=input.value;analyticsPeriod='month'}
   renderStats();
-  $('analytics').querySelector('[data-analytics-month]')?.focus();
   return;
  }
  if(input.name==='date'&&input.form?.dataset.group==='schedules'){
   const time=input.form.elements.namedItem('time');
   const selected=futureLesson(input.value,time.value)?time.value:'';
   time.innerHTML=lessonTimeOptions(input.value,selected);
+  syncPickerLabel(time);
  }
  const key=input.dataset.filter;
- if(key){filters[key]=input.value;if(key==='date'&&validDate(filters.date))calendarDate=filters.date;renderContent();document.querySelector('[data-filter="'+key+'"]').focus()}
+ if(key){filters[key]=input.value;if(key==='date'&&validDate(filters.date))calendarDate=filters.date;renderContent()}
 });
 function readBackup(text){
  const contents=text.trim();
@@ -2408,7 +2664,7 @@ $('file').addEventListener('change',async ev=>{
  }catch{toast('匯入失敗，請選擇排課 JSON 備份或含資料 HTML。')}
 });
 setInterval(()=>{
- if($('workspace').hidden||!$('overlay').hidden)return;
+ if($('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
  if(!$('upcoming').contains(document.activeElement))renderUpcoming();
  if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&calendarView==='day'&&calendarDate===today()&&!$('content').contains(document.activeElement)&&!hasCloudDraft())renderContent();
 },60000);
