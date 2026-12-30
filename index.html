@@ -139,9 +139,10 @@ function toast(msg){const el=document.createElement('div');el.className='toast';
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^([01]\d|2[0-3]):(00|30)$/.test(time);
 const futureLesson=(date,time,now=new Date())=>date+'T'+time>iso(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
-const durationRange={min:60,max:480,step:30};
-const legacyDuration=30;
+const durationRange={min:60,max:240,step:30};
+const legacyDurationRange={min:30,max:480,step:30};
 const validDuration=value=>Number.isInteger(value)&&value>=durationRange.min&&value<=durationRange.max&&value%durationRange.step===0;
+const legacyDuration=value=>Number.isInteger(value)&&value>=legacyDurationRange.min&&value<=legacyDurationRange.max&&value%legacyDurationRange.step===0&&!validDuration(value);
 function durationLabel(value){
  if(value<60)return value+' 分鐘';
  return Math.floor(value/60)+' 小時'+(value%60?' '+value%60+' 分鐘':'');
@@ -175,7 +176,7 @@ function validate(raw){
    if(group==='schedules'){
     if((obj.coachId&&!obj.coachName.trim())||!validDate(obj.date)||(obj.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time)))throw Error();
     if(item.durationMinutes!==undefined){
-     if(!validDuration(item.durationMinutes)&&item.durationMinutes!==legacyDuration)throw Error();
+     if(!validDuration(item.durationMinutes)&&!legacyDuration(item.durationMinutes))throw Error();
      obj.durationMinutes=item.durationMinutes;
     }
     if(item.courseName!==undefined){
@@ -693,7 +694,7 @@ function lessonTimeOptions(date,selected){
 }
 function lessonDurationOptions(selected){
  const {min,max,step}=durationRange;
- let html=selected===legacyDuration?'<option value="'+legacyDuration+'" selected>保留原時數（'+durationLabel(legacyDuration)+'）</option>':'';
+ let html=legacyDuration(selected)?'<option value="'+selected+'" selected>保留原時數（'+durationLabel(selected)+'）</option>':'';
  for(let value=min;value<=max;value+=step){
   html+='<option value="'+value+'"'+(value===selected?' selected':'')+'>'+durationLabel(value)+'</option>';
  }
@@ -1701,7 +1702,7 @@ document.addEventListener('submit',async ev=>{
   }
   const durationInput=form.elements.namedItem('durationMinutes');
   record.durationMinutes=Number(durationInput.value);
-  const keepsLegacyDuration=record.durationMinutes===legacyDuration&&old?.durationMinutes===legacyDuration;
+  const keepsLegacyDuration=legacyDuration(record.durationMinutes)&&old?.durationMinutes===record.durationMinutes;
   if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');durationInput.focus();return}
   record.mode=groupClass?'group':'personal';
   if(old?.seriesId)record.seriesId=old.seriesId;
