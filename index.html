@@ -332,8 +332,8 @@ body.calFullscreenLock{overflow:hidden}
 .aiSendBtn:hover:enabled{filter:brightness(.95)}
 .aiNotice{font-size:12px;color:#52607d;background:#f4f7fd;border:1px solid #dce6f7;border-radius:9px;padding:8px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;line-height:1.5}
 .aiNotice.warn{background:#fff8e6;border-color:#f2dca8;color:#7a5314}
-.aiThread{display:grid;gap:10px;max-height:380px;overflow-y:auto;padding:4px 2px 2px;border-top:1px solid #eaf0fa;padding-top:11px}
-.aiMsg{display:flex;flex-direction:column;gap:4px;min-width:0}
+.aiThread{display:flex;flex-direction:column;gap:10px;max-height:220px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 6px 11px 2px;border-bottom:1px solid #eaf0fa}
+.aiMsg{display:flex;flex-direction:column;gap:4px;min-width:0;flex:none}
 .aiMsg.user{align-items:flex-end}
 .aiMsg.assistant{align-items:flex-start}
 .aiBubble{max-width:min(760px,94%);border-radius:13px;padding:10px 13px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
@@ -366,7 +366,7 @@ body.calFullscreenLock{overflow:hidden}
  .aiForm{gap:6px}
  .aiInput{padding:9px 10px;font-size:13.5px}
  .aiSendBtn{padding:9px 12px;font-size:13px}
- .aiThread{max-height:320px}
+ .aiThread{max-height:190px;padding:2px 2px 9px}
  .aiBubble{max-width:100%;font-size:13px;padding:9px 11px}
 }
 </style></head>
@@ -2290,7 +2290,12 @@ async function askAi(question){
 }
 function scrollAiThread(){
  const thread=$('aiAssistant')?.querySelector('.aiThread');
- if(thread)thread.scrollTop=thread.scrollHeight;
+ if(!thread)return;
+ thread.scrollTop=thread.scrollHeight;
+ requestAnimationFrame(()=>{
+  const current=$('aiAssistant')?.querySelector('.aiThread');
+  if(current)current.scrollTop=current.scrollHeight;
+ });
 }
 function openAiProxyModal(){
  const cfg=getAiConfig();
@@ -2311,6 +2316,9 @@ function openAiProxyModal(){
 function renderAiAssistant(){
  const host=$('aiAssistant');
  if(!host)return;
+ const prevThread=host.querySelector('.aiThread');
+ const wasAtBottom=!prevThread||(prevThread.scrollHeight-prevThread.scrollTop-prevThread.clientHeight<=24);
+ const prevScrollTop=prevThread?prevThread.scrollTop:0;
  const cfg=getAiConfig();
  const isCloudReady=Boolean(cloud&&cloudUser);
  const isReady=isCloudReady&&Boolean(cfg.workerUrl);
@@ -2366,13 +2374,18 @@ function renderAiAssistant(){
   '</div>'+
   '<div class="aiCard">'+
    notice+
+   threadHtml+
    '<div class="aiChips" role="group" aria-label="常用快速提問">'+chips+'</div>'+
    '<form class="aiForm" data-ai-form>'+
     '<input type="text" class="aiInput" name="prompt" data-ai-input value="'+e(aiDraft)+'" placeholder="'+(isCloudReady?'問問 AI，例如：這週王教練有哪些空檔？本月誰上最多課？':'登入雲端排課後即可開始提問…')+'" autocomplete="off"'+(aiLoading||!isCloudReady?' disabled':'')+'>'+
     submitBtn+
    '</form>'+
-   threadHtml+
   '</div>';
+ const nextThread=host.querySelector('.aiThread');
+ if(nextThread){
+  if(wasAtBottom)nextThread.scrollTop=nextThread.scrollHeight;
+  else nextThread.scrollTop=prevScrollTop;
+ }
 }
 function render(){
  $('todayLabel').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
@@ -3586,6 +3599,7 @@ document.addEventListener('click',ev=>{
  if(act==='toggleAiThread'){
   aiThreadExpanded=!aiThreadExpanded;
   renderAiAssistant();
+  if(aiThreadExpanded)scrollAiThread();
   restoreFocus($('aiAssistant').querySelector('[data-act="toggleAiThread"]'),ev);
   return;
  }
