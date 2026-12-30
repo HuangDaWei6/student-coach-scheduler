@@ -1583,18 +1583,19 @@ function render(){
   renderStats();
   return;
  }
- const showEditor=tab!=='overview'&&canEdit();
- $('layout').classList.toggle('overview',!showEditor);
+ const showEditor=canEdit();
+ $('layout').classList.toggle('overview',!showEditor||tab==='overview');
  $('side').hidden=!showEditor;
  if(!showEditor){
   $('side').innerHTML='';
  }else{
-  const collapsible=tab==='students'||tab==='coaches';
-  const label=({students:'學生',coaches:'教練',schedules:'課程'})[tab];
-  const isOpen=!collapsible||sideFormOpen[tab];
+  const formGroup=tab==='overview'?'schedules':tab;
+  const collapsible=formGroup==='students'||formGroup==='coaches';
+  const label=({students:'學生',coaches:'教練',schedules:'課程'})[formGroup];
+  const isOpen=!collapsible||sideFormOpen[formGroup];
   const closeBtn=collapsible&&isOpen?button('closeSideForm','','close','icon','aria-label="收合表單"'):'';
-  const bulkBtn=tab==='students'?button('bulkAddStudents','批次新增學生','plus','btn'):'';
-  const body=isOpen?makeForm(tab):'<div class="form">'+button('openSideForm','新增'+label,'plus','btn primary','aria-expanded="false"')+bulkBtn+'</div>';
+  const bulkBtn=formGroup==='students'?button('bulkAddStudents','批次新增學生','plus','btn'):'';
+  const body=isOpen?makeForm(formGroup):'<div class="form">'+button('openSideForm','新增'+label,'plus','btn primary','aria-expanded="false"')+bulkBtn+'</div>';
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+label+'</h2></div>'+closeBtn+'</div>'+body;
  }
  updateParticipantValidity($('side').querySelector('form'));
@@ -2570,7 +2571,7 @@ document.addEventListener('submit',async ev=>{
  }
  if(id&&group==='coaches')next.schedules=db.schedules.map(s=>s.coachId===id?{...s,coachName:record.name}:s);
  if(!await commit(next,false,form))return;
- const quickAdd=!id&&form.closest('#dialogBody')&&tab==='schedules';
+ const quickAdd=!id&&form.closest('#dialogBody')&&(tab==='schedules'||tab==='overview');
  if(id||quickAdd)closeModal();
  if(quickAdd){
   const scheduleForm=$('side').querySelector('form');
@@ -2779,6 +2780,8 @@ document.addEventListener('click',ev=>{
    const nextMode=act==='groupSchedules';
    if(nextMode!==groupMode){filters.student='';createScheduleType=''}
    groupMode=nextMode;
+  }else if(act==='overview'){
+   createScheduleType='';
   }
   if(act==='gotoStudents')sideFormOpen.students=true;
   tab=act==='groupSchedules'?'schedules':act==='gotoStudents'?'students':act;
