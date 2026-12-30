@@ -121,7 +121,7 @@ function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':
 const e=escapeHtml,KEY='coach_student_scheduler_v1',groups=['schedules','students','coaches'];
 const navigation=[['overview','總行事曆','calendar'],['schedules','個教','calendar'],['groupSchedules','團體課','calendar'],['students','學生名單','student'],['coaches','教練名單','coach'],['analytics','數據分析','chart']];
 const pad=n=>String(n).padStart(2,'0'), iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()), today=()=>iso(new Date());
-let db={students:[],coaches:[],schedules:[]},tab='schedules',view='calendar',calendarView='month',calendarDate=today(),calendarFullscreen=false,filters={student:'',coach:'',date:''},filterOpen=false,previousFocus,modalAction,readFailed=false;
+let db={students:[],coaches:[],schedules:[]},tab='overview',view='calendar',calendarView='month',calendarDate=today(),calendarFullscreen=false,filters={student:'',coach:'',date:''},filterOpen=false,previousFocus,modalAction,readFailed=false;
 let unreadableRaw=null,sessionOnly=false,storageProblem='';
 let groupMode=false;
 let coachHoursMonth=today().slice(0,7);
@@ -244,6 +244,12 @@ function clearCloudWorkspace(){
  cloudCanEdit=false;
  cloudOutdated=false;
  db={students:[],coaches:[],schedules:[]};
+ tab='overview';
+ groupMode=false;
+ view='calendar';
+ calendarView='month';
+ calendarDate=today();
+ filterOpen=false;
  coachHoursMonth=today().slice(0,7);
  filters={student:'',coach:'',date:''};
  rosterExpanded={students:false,coaches:false};
@@ -283,6 +289,7 @@ async function refreshCloud(manual=false,notify=false){
    cloudRevision=data.revision;
    cloudCanEdit=editable;
    cloudOutdated=false;
+   if(notify){tab='overview';groupMode=false;view='calendar'}
    closeModal();
    render();
    setCloudWorkspace(true);
