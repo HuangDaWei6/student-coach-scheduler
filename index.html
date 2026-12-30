@@ -301,6 +301,12 @@ body.calFullscreenLock{overflow:hidden}
  .weekBlock .slotCoachPill{display:block;width:100%;font-size:9px;padding:0.5px 2.5px}
  .weekBlock .slotCoachMore{font-size:8.5px;padding:0 3px}
 }
+.calendar:not(.daily){touch-action:pan-y}
+@keyframes calSlideFromRight{from{opacity:.55;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes calSlideFromLeft{from{opacity:.55;transform:translateX(-22px)}to{opacity:1;transform:none}}
+.calendar.calSlideNext{animation:calSlideFromRight .18s cubic-bezier(.22,.61,.36,1)}
+.calendar.calSlidePrev{animation:calSlideFromLeft .18s cubic-bezier(.22,.61,.36,1)}
+@media(prefers-reduced-motion:reduce){.calendar.calSlideNext,.calendar.calSlidePrev{animation:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -2437,6 +2443,65 @@ function cancelSeriesEdit(){
  modalAction=null;
  form.querySelector('[type="submit"]').focus();
 }
+function stepCalendarPeriod(direction){
+ const date=new Date(calendarDate+'T12:00:00');
+ let next=moveDays(date,direction*(calendarView==='week'?7:1));
+ if(calendarView==='month'){
+  const month=date.getMonth()+direction,y=date.getFullYear();
+  const days=new Date(y,month+1,0).getDate();
+  next=new Date(y,month,Math.min(date.getDate(),days),12);
+ }
+ if(!validDate(iso(next)))return false;
+ calendarDate=iso(next);
+ renderContent();
+ const calEl=$('content').querySelector('.calendar');
+ if(calEl)calEl.classList.add(direction>0?'calSlideNext':'calSlidePrev');
+ return true;
+}
+let calSwipe=null,calSwipeSuppressedUntil=0;
+document.addEventListener('touchstart',ev=>{
+ if(ev.touches.length!==1||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ if(!(tab==='overview'||(tab==='schedules'&&view==='calendar')))return;
+ const calArea=ev.target.closest('#content .scroll');
+ if(!calArea||!calArea.querySelector('.calendar'))return;
+ const hScroll=ev.target.closest('.dayBoardScroll');
+ const t=ev.touches[0];
+ calSwipe={
+  x:t.clientX,y:t.clientY,time:Date.now(),
+  hScroll,
+  startScrollLeft:hScroll?hScroll.scrollLeft:0,
+  canScrollX:hScroll?hScroll.scrollWidth>hScroll.clientWidth+2:false,
+  cancelled:false
+ };
+},{passive:true});
+document.addEventListener('touchmove',ev=>{
+ if(!calSwipe)return;
+ if(ev.touches.length!==1){calSwipe.cancelled=true;return}
+ const t=ev.touches[0],dx=t.clientX-calSwipe.x,dy=t.clientY-calSwipe.y;
+ if(Math.abs(dy)>24&&Math.abs(dy)>=Math.abs(dx))calSwipe.cancelled=true;
+},{passive:true});
+document.addEventListener('touchend',ev=>{
+ const sw=calSwipe;
+ calSwipe=null;
+ if(!sw||sw.cancelled||!ev.changedTouches.length)return;
+ const t=ev.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y,dt=Date.now()-sw.time;
+ if(Math.abs(dx)<56||Math.abs(dx)<=Math.abs(dy)*1.35||Math.abs(dy)>95||dt>900)return;
+ if(sw.hScroll&&sw.canScrollX){
+  const movedX=Math.abs(sw.hScroll.scrollLeft-sw.startScrollLeft)>2;
+  const maxLeft=sw.hScroll.scrollWidth-sw.hScroll.clientWidth;
+  if(movedX)return;
+  if(dx<0&&sw.startScrollLeft<maxLeft-2)return;
+  if(dx>0&&sw.startScrollLeft>2)return;
+ }
+ calSwipeSuppressedUntil=Date.now()+280;
+ stepCalendarPeriod(dx<0?1:-1);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{calSwipe=null},{passive:true});
+document.addEventListener('click',ev=>{
+ if(Date.now()<calSwipeSuppressedUntil&&ev.target.closest('#content .scroll')){
+  ev.preventDefault();ev.stopImmediatePropagation();return;
+ }
+},true);
 document.addEventListener('keydown',ev=>{
  if(!$('pickerOverlay').hidden){
   if(ev.key==='Escape'){ev.preventDefault();closePicker();return}
@@ -2802,18 +2867,8 @@ document.addEventListener('click',ev=>{
   return;
  }
  if(['prev','next','today'].includes(act)){
-  if(act==='today')calendarDate=today();
-  else{
-   const date=new Date(calendarDate+'T12:00:00'),direction=act==='next'?1:-1;
-   let next=moveDays(date,direction*(calendarView==='week'?7:1));
-   if(calendarView==='month'){
-    const month=date.getMonth()+direction,y=date.getFullYear();
-    const days=new Date(y,month+1,0).getDate();
-    next=new Date(y,month,Math.min(date.getDate(),days),12);
-   }
-   if(validDate(iso(next)))calendarDate=iso(next);
-  }
-  renderContent();
+  if(act==='today'){calendarDate=today();renderContent()}
+  else stepCalendarPeriod(act==='next'?1:-1);
   restoreFocus($('content').querySelector('[data-act="'+act+'"]'),ev);
   return;
  }
