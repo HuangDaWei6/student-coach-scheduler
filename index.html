@@ -85,6 +85,9 @@ body.calFullscreenLock{overflow:hidden}
 .deleteLesson{margin-inline-end:auto}
 .rosterToggle{display:flex;justify-content:center;padding:0 18px 18px}
 .coachHours .rosterToggle{padding-top:14px}
+.coachHours .head .row{align-items:flex-end}
+.coachHours .head .pickerTrigger,.coachHours .head .btn{height:40px;border-radius:7px;font-size:13px}
+.coachHours .head .btn{padding:0 12px;white-space:nowrap}
 @media(max-width:420px){.bar{gap:8px}.bar .row{gap:5px;flex-wrap:nowrap}.brand{font-size:19px;gap:8px}.logo{width:35px;height:35px}.pill{padding:4px 7px;white-space:nowrap}.tabs{gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;white-space:nowrap;gap:4px;font-size:12.5px;padding:10px 2px}.tabs button .ico{display:none}}
 .upcomingHeadMain{display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex:1;min-width:0}
 .upcomingHeadMain .analyticsHeadTitle{flex:0 0 auto}
@@ -2504,7 +2507,7 @@ function exportCoachHours(){
  const report=coachHoursReport();
  if(!report.entries.length)return;
  const totalLabel=report.missingRates?'合計（金額僅計已設定時薪）':'合計';
- const rows=[['教練', '時數（小時）', '總金額（新臺幣）'],...report.entries.map(entry=>[entry.name,entry.minutes/60,entry.amount??'未設定時薪']),[totalLabel,report.minutes/60,report.amount]];
+ const rows=[['教練', '時數', '總金額'],...report.entries.map(entry=>[entry.name,entry.minutes/60,entry.amount??'未設定時薪']),[totalLabel,report.minutes/60,report.amount]];
  const xmlText=value=>e(value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
  const sheet=rows.map((row,index)=>'<row r="'+(index+1)+'">'+row.map((value,col)=>{
   const ref='ABC'[col]+(index+1);
