@@ -2070,6 +2070,13 @@ function formatFastScheduleChunk(title,res){
  if(!res||!res.totalMatched)return title+'：0 筆（完全無排課）';
  return title+'（共 '+res.totalMatched+' 筆，格式：日期|時間|類型|教練|課程或學生|備註）：\n'+res.rows.join('\n');
 }
+function detectRequestedMode(q){
+ const hasGroup=/團體課|團體班|團課|團班/.test(q);
+ const hasPersonal=/個教課|個人課|個人班|一對一|1對1|1v1|(?:^|[^哪這那每幾一兩二三四五六七八九十多某])個教(?!練)/i.test(q);
+ if(hasGroup&&!hasPersonal)return 'group';
+ if(hasPersonal&&!hasGroup)return 'personal';
+ return undefined;
+}
 function isAiFollowUpQuestion(q){
  return /^(那|還有|另外|請問[他她]|他|她|這天|那天|改|再|詳細|承上|剛才|剛剛|上面)/.test(q)
   ||/(他|她|那位|這位|剛剛|上面|前面)(的|這|下|明|今|有|是)/.test(q);
@@ -2098,7 +2105,7 @@ function tryLocalInstantAnswer(q){
  const wantsPending=/待確認|未指派|沒教練|缺教練/.test(q);
  const wantsInactive=/未排課|沒排課|沒上課|很久沒|流失/.test(q);
  const wantsStats=/統計|負載|薪資|時數|堂數|排行|最多|幾堂/.test(q);
- const wantsMode=/團體課|團課/.test(q)?'group':/個教|一對一/.test(q)?'personal':undefined;
+ const wantsMode=detectRequestedMode(q);
  const wantsSalary=/薪資|費用|多少錢|時薪/.test(q);
 
  if(wantsPending){
@@ -2287,7 +2294,7 @@ function buildFastAiContext(q){
  const wantsPending=/待確認|未指派|沒教練|缺教練/.test(q);
  const wantsInactive=/未排課|沒排課|沒上課|很久沒|流失/.test(q);
  const wantsSummary=/分析|統計|負載|薪資|營運|總時數|堂數|比例|排行|最多|概況|重點/.test(q);
- const wantsMode=/團體課|團課/.test(q)?'group':/個教|一對一/.test(q)?'personal':undefined;
+ const wantsMode=detectRequestedMode(q);
  const lines=[],tags=[];
 
  if(wantsPending){
