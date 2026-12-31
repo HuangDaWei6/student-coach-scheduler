@@ -226,6 +226,7 @@ body.calFullscreenLock{overflow:hidden}
 .dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:#f7f8fc;border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;border-right:1px solid #e5e7ef;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a1a}
 .dayCoachHead{border:0;border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;border-right:1px solid #eceef6;background:#f7f8fc;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
 .dayCoachHead:last-of-type{border-right:0}
+.dayBoardScroll :is(.dayCorner,.dayCoachHead){top:var(--day-header-top,0px)}
 .dayCoachHead:hover:enabled{filter:none;background:#eff0fa}
 .dayCoachHead.isLiveCol{background:#f1fbf6}
 .dayCoachHead.isLiveCol:hover:enabled{background:#e4f6ec}
@@ -4190,6 +4191,16 @@ function preserveScroll(fn){
 function restoreFocus(el,ev){
  if(el&&(!ev||ev.detail===0))el.focus({preventScroll:true});
 }
+function syncDailyHeader(){
+ if(calendarFullscreen)return;
+ const board=$('content').querySelector('.dayBoardScroll');
+ if(!board)return;
+ // The horizontal scroller owns sticky positioning, even when the page scrolls vertically.
+ const top=Math.max(0,-board.getBoundingClientRect().top);
+ board.style.setProperty('--day-header-top',top+'px');
+}
+window.addEventListener('scroll',syncDailyHeader,{passive:true});
+window.addEventListener('resize',syncDailyHeader);
 function renderContent(){
  preserveScroll(()=>{
  const overview=tab==='overview';
@@ -4223,6 +4234,7 @@ function renderContent(){
  const idleToggleBtn=cal&&calendarView==='day'&&(idleCoachCount>0||dayShowIdleCoaches)
   ?button('toggleIdleCoaches',dayShowIdleCoaches?'隱藏無課教練':'顯示無課教練 (+'+idleCoachCount+')','','btn sm idleToggleBtn','aria-pressed="'+dayShowIdleCoaches+'"'):'';
  $('content').innerHTML='<div class="head between calendarHead"><h2>'+icon(cal?'calendar':'list')+title+'</h2><div class="calendarControls">'+segment+fsBtn+'</div></div><div class="toolbar between"><div class="row">'+(cal?periodControls:'<strong>課程紀錄</strong>')+'</div><div class="row">'+idleToggleBtn+button('filter','篩選'+(active?' ('+active+')':''),'filter','btn sm','aria-expanded="'+filterOpen+'"')+'</div></div>'+(filterOpen?filterBar():'')+(cal?calendar(rows,period,overview,colors):list(rows))+'<div class="legend">'+(cal?legend:'')+'<span class="count">'+(cal?'本'+unit+' ':'符合篩選 ')+rows.length+' 堂</span></div>';
+ syncDailyHeader();
  });
 }
 function filterBar(){
@@ -4287,6 +4299,7 @@ function layoutCoachLaneBlocks(items){
 }
 function renderDailyBoard(rows,dateStr,showType,colors){
  const now=new Date(),todayStr=iso(now),isToday=dateStr===todayStr;
+ const lessonAction=canEdit()?'edit':'inspectLesson';
  const nowMin=now.getHours()*60+now.getMinutes();
  const dayRows=rows.filter(s=>s.date===dateStr);
  const timedRows=dayRows.filter(s=>s.time);
@@ -4313,14 +4326,14 @@ function renderDailyBoard(rows,dateStr,showType,colors){
     const cName=s.coachId?coachName(s):'待確認';
     const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
     const cnt=studentsIn(s).length;
-    return '<button type="button" class="dayNowChip'+(s.coachId?'':' pending')+'" data-act="inspectLesson" data-id="'+e(s.id)+'"'+hueAttr+'>'+e(cName)+'<span>'+(isGroupClass(s)?'團':'個')+' · '+cnt+'人</span></button>';
+    return '<button type="button" class="dayNowChip'+(s.coachId?'':' pending')+'" data-act="'+lessonAction+'" data-group="schedules" data-id="'+e(s.id)+'"'+hueAttr+'>'+e(cName)+'<span>'+(isGroupClass(s)?'團':'個')+' · '+cnt+'人</span></button>';
    }).join('')+
    '</div>'+button('inspectNow','一次看全部 '+liveRows.length+' 位','','btn sm','data-date="'+e(dateStr)+'"')+'</div>':'';
  const untimedBar=untimedRows.length
   ?'<div class="dayUntimedBar"><strong>時間未定（'+untimedRows.length+' 堂）：</strong>'+untimedRows.map(s=>{
     const cName=s.coachId?coachName(s):'待確認';
     const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-    return '<button type="button" class="dayUntimedChip" data-act="inspectLesson" data-id="'+e(s.id)+'"'+hueAttr+'><span>'+e(cName)+'</span><span>'+e(lessonTitle(s))+'</span></button>';
+    return '<button type="button" class="dayUntimedChip" data-act="'+lessonAction+'" data-group="schedules" data-id="'+e(s.id)+'"'+hueAttr+'><span>'+e(cName)+'</span><span>'+e(lessonTitle(s))+'</span></button>';
    }).join('')+'</div>':'';
  let startHour=9,endHour=18;
  if(timedRows.length){
@@ -4392,7 +4405,7 @@ function renderDailyBoard(rows,dateStr,showType,colors){
    const hueStyle=col.pending?'':'--coach-hue:'+col.hue+';';
    const posStyle='top:'+top+'px;height:'+height+'px;left:calc('+leftPct+'% + 4px);width:calc('+widthPct+'% - 8px);';
    const tooltip=[col.name,titleText,lessonTimeLabel(s),studentNames(s)].filter(Boolean).join(' · ');
-   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="'+lessonAction+'" data-group="schedules" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
     '<div class="dayLessonTop"><span class="dayLessonTime">'+e(lessonTimeLabel(s))+'</span>'+(showType||groupMode?'<span class="dayLessonType'+(kind==='personal'?'':' '+kind)+'">'+lessonKindChar(kind)+'</span>':'')+'</div>'+
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
