@@ -4755,6 +4755,7 @@ function openScheduleDetailModal(spec){
   metaLeft='日期：'+item.date;
   const others=tabPool.filter(s=>s.id!==item.id&&lessonsOverlap(s,item)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
   metaRight=others.length?'同時段共 '+(others.length+1)+' 堂':'此時段單獨上課';
+  timelineHtml=others.length?buildDetailTimelineHtml([item,...others],colors,true):'';
   cardsHtml=detailLessonCard(item,colors,now,todayStr,true);
   subTitle='同時段重疊的其他教練（'+others.length+' 堂）';
   subCardsHtml=others.length?others.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">此時段沒有其他教練同時上課。</div>';
