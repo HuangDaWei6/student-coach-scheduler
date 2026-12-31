@@ -429,16 +429,24 @@ body.calFullscreenLock{overflow:hidden}
 .weekBlock.isLive{border-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f66}
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
 .weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
-.weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:10px;line-height:1.15;flex-wrap:nowrap}
+.weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;font-size:10px;line-height:1.15;flex-wrap:nowrap}
 .weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .slotGroupTime .liveDot{margin-right:3px}
-.weekBlock.isOverlap .slotGroupCount{display:none}
+.weekBlock .slotHeadBadges{gap:2px}
+.weekBlock .eventHead .eventTypeChar,.weekBlock .slotGroupHead .eventTypeChar{font-size:9px;padding:0 3.5px;line-height:1.35}
+.weekBlock.isOverlap .eventEnd,.weekBlock.isOverlap .slotGroupCount{display:none}
 .weekBlock .eventCoachBadge{display:inline-flex;align-items:center;align-self:flex-start;width:auto;max-width:100%;padding:1px 5px;margin:0;border-radius:3.5px;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .eventSubName{font-size:10px;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock.compact .eventSubName{display:none}
 #content.calendarFullscreen .calendar.weekTimeline{display:flex;flex-direction:column;flex:1;min-height:0}
 #content.calendarFullscreen .weekBoard{flex:1;min-height:0}
 #content.calendarFullscreen .weekBoardScroll{flex:1;min-height:0}
+@container cal (max-width:960px){
+ .calendar.weekTimeline .weekBlock.slotGroup .eventEnd,.calendar.weekTimeline .weekBlock.slotGroup .slotGroupHead.isMixed .slotGroupCount{display:none}
+ .calendar.weekTimeline .weekBlock.isOverlap{padding:2px 2.5px}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead{font-size:8.5px;gap:1px;letter-spacing:-.04em}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead .eventTypeChar,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead .eventTypeChar{font-size:7.5px;padding:0 2px;line-height:1.3}
+}
 @container cal (max-width:540px){
  .weekBoardHeads,.weekUntimedRow,.weekBoardGrid{grid-template-columns:36px repeat(7,minmax(0,1fr))}
  .weekCorner,.weekUntimedCorner{font-size:9.5px;padding:4px 1px}
@@ -447,17 +455,28 @@ body.calFullscreenLock{overflow:hidden}
  .weekDayHeadLbl{font-size:10px}
  .weekDayHead .num{width:auto;min-width:0;height:20px;padding-inline:4px;font-size:10px}
  .weekBlock{left:1px;right:1px;padding:2px;gap:1px;border-left-width:2.5px;border-radius:4px}
- .weekBlock.isOverlap{--ow:max(62%,calc(100% / var(--cols,2) + 16%));left:calc(1px + var(--col,0) * (100% - 2px - var(--ow)) / max(1,var(--cols,2) - 1));right:auto;width:var(--ow);padding:1.5px 2px;border-left-width:2px;box-shadow:-1px 0 0 1px white,0 2px 6px #1e233a24}
- .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:8.5px;letter-spacing:-.03em}
- .weekBlock.isOverlap .eventHead,.weekBlock.isOverlap .slotGroupHead{font-size:8px;letter-spacing:-.04em}
+ .calendar.weekTimeline .weekBlock.isOverlap{--ow:max(72%,calc(100% / var(--cols,2) + 22%));left:calc(1px + var(--col,0) * (100% - 2px - var(--ow)) / max(1,var(--cols,2) - 1));right:auto;width:var(--ow);padding:1.5px;border-left-width:2px;box-shadow:-1px 0 0 1px white,0 2px 6px #1e233a24}
+ .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:8.5px;gap:1px;letter-spacing:-.03em}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead,.calendar.weekTimeline .weekBlock .slotGroupHead.isMixed{font-size:7.5px;gap:1px;letter-spacing:-.05em}
+ .weekBlock .slotHeadBadges{gap:1px}
+ .calendar.weekTimeline .weekBlock .eventHead .eventTypeChar,.calendar.weekTimeline .weekBlock .slotGroupHead .eventTypeChar{font-size:7.5px;padding:0 2px;border-radius:3px;line-height:1.3}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead .eventTypeChar,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead .eventTypeChar,.calendar.weekTimeline .weekBlock .slotGroupHead.isMixed .eventTypeChar{font-size:7px;padding:0 1.5px;line-height:1.25}
  .calendar.weekTimeline .weekBlock .eventStart{white-space:nowrap}
  .calendar.weekTimeline .weekBlock .eventEnd{display:none}
  .calendar.weekTimeline .weekBlock .eventCoachBadge,.weekBlock .slotCoachPill{display:block;align-self:stretch;width:100%;font-size:9px;padding:0.5px 2.5px;border-radius:3px}
+ .calendar.weekTimeline .weekBlock .slotCoachPill.hasType{display:flex;align-items:center;justify-content:space-between;gap:1.5px}
  .calendar.weekTimeline .weekBlock.isOverlap .eventCoachBadge,.weekBlock.isOverlap .slotCoachPill{font-size:8.5px;padding:0.5px 2px}
  .weekBlock .eventSubName{font-size:9px}
  .weekBlock.isOverlap .eventSubName{font-size:8.5px}
- .weekBlock .slotGroupCount,.weekBlock .slotCoachType{display:none}
+ .weekBlock .slotGroupCount,.weekBlock .slotCoachType:not(.slotCoachTypeKeep){display:none}
+ .calendar.weekTimeline .weekBlock .slotCoachTypeKeep{font-size:7px;padding:0 1.5px;line-height:1.25}
  .weekBlock .slotCoachMore{font-size:8.5px;padding:0 3px}
+}
+@container cal (max-width:380px){
+ .calendar.weekTimeline .weekBlock.isOverlap{--ow:max(76%,calc(100% / var(--cols,2) + 26%));padding:1.5px 1px}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead,.calendar.weekTimeline .weekBlock .slotGroupHead.isMixed{font-size:7px;gap:.5px;letter-spacing:-.06em}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventHead .eventTypeChar,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead .eventTypeChar,.calendar.weekTimeline .weekBlock .slotGroupHead.isMixed .eventTypeChar{font-size:6.5px;padding:0 1px;line-height:1.25}
+ .calendar.weekTimeline .weekBlock .slotHeadBadges{gap:.5px}
 }
 .calendar:not(.daily){touch-action:pan-y}
 @keyframes calSlideFromRight{from{opacity:.55;transform:translateX(22px)}to{opacity:1;transform:none}}
@@ -4184,9 +4203,12 @@ function renderWeekBoard(rows,{first,last},showType,colors){
  const untimedHtml=hasUntimed?'<div class="weekUntimedRow"><div class="weekUntimedCorner">未定</div>'+days.map(date=>{
   const list=untimedByDate.get(iso(date))||[];
   return '<div class="weekUntimedCell">'+list.map(s=>{
+   const groupClass=isGroupClass(s);
+   const typeBadge='<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>';
    const cName=s.coachId?coachName(s):'待確認';
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-   return button('inspectLesson','<b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(cName+' · '+lessonTitle(s))+'"'+hue);
+   const tooltip=[cName,groupClass?'團課':'個教',lessonTitle(s),'時間未定'].filter(Boolean).join(' · ');
+   return button('inspectLesson','<div class="eventHead"><span class="eventTime"><span class="eventStart">未定</span></span>'+typeBadge+'</div><b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }).join('')+'</div>';
  }).join('')+'</div>':'';
  let ticksHtml='';
@@ -4207,24 +4229,30 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const posStyle='top:'+top+'px;height:'+height+'px;'+(isOverlap?'--col:'+cl.col+';--cols:'+cl.cols+';':'');
    if(cl.items.length>=2){
     const hasLive=isToday&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
+    const hasGroup=cl.items.some(isGroupClass),hasPersonal=cl.items.some(s=>!isGroupClass(s));
+    const isMixed=hasGroup&&hasPersonal;
+    const headTypeBadge=isMixed
+     ?'<span class="eventType eventTypeChar group">團</span><span class="eventType eventTypeChar">個</span>'
+     :'<span class="eventType eventTypeChar'+(hasGroup?' group':'')+'">'+(hasGroup?'團':'個')+'</span>';
     const maxPills=height>=76?3:2;
     const shown=cl.items.slice(0,maxPills),extra=cl.items.length-shown.length;
     const pills=shown.map(s=>{
      const cName=s.coachId?coachName(s):'待確認';
      const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-     const typeBadge=showType?'<span class="slotCoachType">'+(isGroupClass(s)?'團':'個')+'</span>':'';
-     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+typeBadge+'</span>';
+     const pillTypeBadge=isMixed?'<span class="slotCoachType slotCoachTypeKeep">'+(isGroupClass(s)?'團':'個')+'</span>':'';
+     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+(isMixed?' hasType':'')+'"'+hueAttr+'><span class="slotCoachName">'+e(cName)+'</span>'+pillTypeBadge+'</span>';
     }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
     const startLbl=pad(Math.floor(cl.start/60)%24)+':'+pad(cl.start%60);
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
     const ids=cl.items.map(s=>s.id).join(',');
-    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
+    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+(isGroupClass(s)?'團課':'個教')+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
     return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
-     '<div class="slotGroupHead"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotGroupCount">'+cl.items.length+'堂</span></div>'+
+     '<div class="slotGroupHead'+(isMixed?' isMixed':'')+'"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+headTypeBadge+'</span></div>'+
      '<div class="slotGroupCoaches">'+pills+'</div></button>';
    }
    const s=cl.items[0];
    const groupClass=isGroupClass(s);
+   const typeBadge='<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>';
    const cName=s.coachId?coachName(s):'待確認';
    const subName=groupClass?(s.courseName||'團體課'):studentNames(s);
    const timeFull=lessonTimeLabel(s);
@@ -4232,9 +4260,9 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const live=isToday&&lessonWindow(s,now,todayStr).state==='ongoing';
    const compact=height<46;
    const hueStyle=s.coachId?'--coach-hue:'+colors.get(s.coachId)+';':'';
-   const tooltip=[cName,subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
+   const tooltip=[cName,groupClass?'團課':'個教',subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
    return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
-    '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span></div>'+
+    '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>'+
     '<b class="eventCoachBadge">'+e(cName)+'</b><span class="eventSubName">'+e(subName)+'</span></button>';
   }).join('');
   const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
