@@ -333,6 +333,19 @@ body.calFullscreenLock{overflow:hidden}
 .dpDay.today{border-color:#9a90ef;color:#5045c8;font-weight:800}
 .dpDay.selected{background:#5548c8;border-color:#5548c8;color:white;font-weight:800}
 .dpDay.selected:hover:enabled{background:#483cb8;color:white}
+.dpDay.rangeEdge{background:#1e9e6f;border-color:#1e9e6f;color:white;font-weight:800}
+.dpDay.rangeEdge:hover:enabled{background:#17875d;color:white}
+.dpDay.inRange{background:#e6f7ef;border-color:#c6ebd9;color:#146a4e;font-weight:700}
+.dpDay.inRange:hover:enabled{background:#d4f2e4;color:#11583f}
+.dpRangeBar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+.dpRangeSlot{border:1.5px solid #dfe2ec;border-radius:9px;padding:7px 9px;background:#f8f9fc;display:grid;gap:1px;min-width:0}
+.dpRangeSlot.active{border-color:#1e9e6f;background:#eefaf4;box-shadow:0 0 0 2px #1e9e6f20}
+.dpRangeSlot small{font-size:10.5px;font-weight:700;color:#6d758a}
+.dpRangeSlot.active small{color:#146a4e}
+.dpRangeSlot strong{font-size:12px;font-weight:800;color:#1e233a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpRangeSlot.muted strong{color:#8a92a6;font-weight:600}
+.dpRangeArrow{color:#8a92a6;font-weight:700;font-size:13px}
+.dpRangeHint{margin:0;font-size:11.5px;color:#5a627b;text-align:center}
 .dpDay:disabled{opacity:.32;cursor:not-allowed}
 .mpGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mpMonth{border:1px solid #e1e4ee;background:white;border-radius:9px;padding:11px 6px;font-size:13.5px;font-weight:700;color:#2b3248;text-align:center;transition:background .12s ease,border-color .12s ease,color .12s ease}
@@ -360,12 +373,6 @@ body.calFullscreenLock{overflow:hidden}
 .modePrompt{padding:14px 12px;border-radius:10px;border:1px dashed #d6d9e8;background:#fafbfe;color:#666e85;font-size:12.5px;text-align:center;line-height:1.55}
 .groupPatternBox{display:grid;gap:12px;padding:12px;border-radius:11px;border:1.5px solid #dfe2ef;background:#f8f8fd;transition:border-color .15s ease,background .15s ease}
 .groupPatternBox.isCamp{border-color:#c4e6d5;background:#f5fbf8}
-.campWeekdayBar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.campWeekdayBtn{border:1px solid #d5dbe8;background:white;color:#626980;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;text-align:center;transition:all .12s ease}
-.campWeekdayBtn:hover:enabled{filter:none;border-color:#8ed4b7;background:#eefaf4;color:#146a4e}
-.campWeekdayBtn.active{background:#1e9e6f;border-color:#1e9e6f;color:white}
-.campWeekdayBtn.active:hover:enabled{background:#17875d;border-color:#17875d;color:white}
-.campWeekdayBtn.wknd:not(.active){background:#f6f7fb;color:#98a0b5}
 .campPreview{display:grid;gap:7px;padding-top:8px;border-top:1px dashed #cde3d7}
 .campPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#186c4f}
 .campPreviewHead small{font-weight:500;color:#5a7a6d}
@@ -743,17 +750,13 @@ let unreadableRaw=null,sessionOnly=false,storageProblem='';
 let groupMode=false;
 let createScheduleType='';
 let createGroupPattern='regular';
-let campWeekdays=[1,2,3,4,5];
 let campDateOverrides=new Map();
 let campExtraDates=new Set();
-let campEndTouched=false;
 const campMaxRangeDays=90;
 function resetGroupCampState(){
  createGroupPattern='regular';
- campWeekdays=[1,2,3,4,5];
  campDateOverrides=new Map();
  campExtraDates=new Set();
- campEndTouched=false;
 }
 let coachHoursMonth=today().slice(0,7);
 const defaultRosterLimit=2;
@@ -857,7 +860,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
 let cloudCanEdit=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','toggleCampWeekday','toggleCampDate','addCampExtraDate']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','openCampRangePicker','toggleCampDate','addCampExtraDate']);
 const dirtyForms=new WeakSet();
 document.addEventListener('input',ev=>{
  const input=ev.target;
@@ -1461,6 +1464,14 @@ function defaultCampMonday(base=today()){
 function defaultCampEndDate(startDate){
  return addDaysIso(startDate,4);
 }
+function formatCampDateRange(startVal,endVal,placeholder='請選擇起始與結束日期'){
+ if(!validDate(startVal))return placeholder;
+ const sDow=weekdays[new Date(startVal+'T12:00:00').getDay()];
+ if(!validDate(endVal)||endVal<=startVal)return startVal.replace(/-/g,'/')+'（'+sDow+'）';
+ const eDow=weekdays[new Date(endVal+'T12:00:00').getDay()];
+ const endPart=endVal.slice(0,4)===startVal.slice(0,4)?endVal.slice(5).replace('-','/'):endVal.replace(/-/g,'/');
+ return startVal.replace(/-/g,'/')+'（'+sDow+'）– '+endPart+'（'+eDow+'）';
+}
 function isWeeklySeries(series){
  if(!Array.isArray(series)||series.length<=1)return true;
  const sorted=series.slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -1470,7 +1481,7 @@ function isWeeklySeries(series){
  }
  return true;
 }
-function campPlanDates(startDate,endDate,weekdaysList=campWeekdays,overrides=campDateOverrides,extraDates=campExtraDates,now=new Date()){
+function campPlanDates(startDate,endDate,overrides=campDateOverrides,extraDates=campExtraDates,now=new Date()){
  if(!validDate(startDate)||!validDate(endDate)||endDate<startDate)return null;
  const startMs=Date.parse(startDate+'T00:00:00Z');
  const endMs=Date.parse(endDate+'T00:00:00Z');
@@ -1479,15 +1490,20 @@ function campPlanDates(startDate,endDate,weekdaysList=campWeekdays,overrides=cam
  if(spanDays>campMaxRangeDays)return {tooLong:true,spanDays,items:[]};
  const todayStr=iso(now);
  const inRange=new Set();
- const items=[];
+ const rangeDays=[];
+ let hasWeekday=false;
  for(let i=0;i<spanDays;i++){
   const date=new Date(startMs+i*dayMs).toISOString().slice(0,10);
   inRange.add(date);
   const dow=new Date(date+'T12:00:00').getDay();
-  const expired=date<todayStr;
-  const selected=overrides.has(date)?overrides.get(date):weekdaysList.includes(dow);
-  items.push({date,dow,expired,active:!expired&&selected,extra:false});
+  if(dow>=1&&dow<=5)hasWeekday=true;
+  rangeDays.push({date,dow,expired:date<todayStr});
  }
+ const items=rangeDays.map(({date,dow,expired})=>{
+  const defaultActive=hasWeekday?(dow>=1&&dow<=5):true;
+  const selected=overrides.has(date)?overrides.get(date):defaultActive;
+  return {date,dow,expired,active:!expired&&selected,extra:false};
+ });
  for(const date of extraDates){
   if(!validDate(date)||inRange.has(date)||date<todayStr)continue;
   const dow=new Date(date+'T12:00:00').getDay();
@@ -1496,8 +1512,8 @@ function campPlanDates(startDate,endDate,weekdaysList=campWeekdays,overrides=cam
  items.sort((a,b)=>a.date.localeCompare(b.date));
  return {tooLong:false,spanDays,items};
 }
-function campClasses(first,endDate,weekdaysList=campWeekdays,overrides=campDateOverrides,extraDates=campExtraDates){
- const plan=campPlanDates(first.date,endDate,weekdaysList,overrides,extraDates);
+function campClasses(first,endDate,overrides=campDateOverrides,extraDates=campExtraDates){
+ const plan=campPlanDates(first.date,endDate,overrides,extraDates);
  if(!plan||plan.tooLong)return null;
  const active=plan.items.filter(item=>item.active);
  if(!active.length)return [];
@@ -1524,7 +1540,14 @@ function refreshCampPreview(form){
  const coachSelect=form.elements.namedItem('coachId');
  const startVal=dateInput?.value||'';
  const endVal=endInput?.value||'';
- const planRes=campPlanDates(startVal,endVal,campWeekdays,campDateOverrides,campExtraDates);
+ const rangeTrigger=form.querySelector('[data-act="openCampRangePicker"]');
+ if(rangeTrigger){
+  const labelText=formatCampDateRange(startVal,endVal);
+  const textEl=rangeTrigger.querySelector('.pickerTriggerText');
+  if(textEl){textEl.textContent=labelText;textEl.classList.toggle('muted',!validDate(startVal))}
+  rangeTrigger.setAttribute('aria-label','選擇上課日期區間：'+labelText);
+ }
+ const planRes=campPlanDates(startVal,endVal,campDateOverrides,campExtraDates);
  const plan=planRes&&!planRes.tooLong?planRes.items:[];
  const active=plan.filter(item=>item.active);
  const firstActiveDate=active[0]?.date||(validDate(startVal)?startVal:today());
@@ -1728,19 +1751,12 @@ function makeForm(group,item,draft=null){
   const durLabel=legacyDuration(durVal)?'保留原時數（'+durationLabel(durVal)+'）':durationLabel(durVal);
   if(isCampCreate){
    const endDate=validDate(s.campEndDate)&&s.campEndDate>=date?s.campEndDate:defaultCampEndDate(date);
-   const endMin=date>=today()?date:today();
-   const initialPlan=campPlanDates(date,endDate,campWeekdays,campDateOverrides,campExtraDates);
+   const initialPlan=campPlanDates(date,endDate,campDateOverrides,campExtraDates);
    const firstActiveDate=initialPlan?.items?.find(p=>p.active)?.date||date;
    const timeLabel=s.time&&selectableLessonTime(firstActiveDate,s.time)?s.time:'請選擇時間';
-   body+='<div class="pair">'+pickerField('起始日期','<input class="pickerNative" name="date" type="date" data-camp-start="1" min="'+today()+'" value="'+e(date)+'" required tabindex="-1" aria-hidden="true">',formatPickerDate(date),'選擇起始日期',true)+pickerField('結束日期','<input class="pickerNative" name="campEndDate" type="date" min="'+e(endMin)+'" value="'+e(endDate)+'" required tabindex="-1" aria-hidden="true">',formatPickerDate(endDate),'選擇結束日期',true)+'</div>';
+   const rangeLabel=formatCampDateRange(date,endDate);
+   body+='<div class="field"><span>起始～結束日期 <em>*</em></span><span class="pickerWrap"><button type="button" class="pickerTrigger" data-act="openCampRangePicker" aria-haspopup="dialog" aria-label="選擇上課日期區間：'+e(rangeLabel)+'"><span class="pickerTriggerText">'+e(rangeLabel)+'</span>'+icon('down')+'</button><input type="hidden" name="date" value="'+e(date)+'"><input type="hidden" name="campEndDate" value="'+e(endDate)+'"></span></div>';
    body+='<div class="pair">'+pickerField('上課時間','<select class="pickerNative" name="time" data-camp-time-date="'+e(firstActiveDate)+'" required tabindex="-1" aria-hidden="true">'+lessonTimeOptions(firstActiveDate,s.time)+'</select>',timeLabel,'選擇上課時間',true,false,{grid:true,placeholder:'請選擇時間',isPlaceholder:timeLabel==='請選擇時間'})+pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true)+'</div>';
-   const dayOrder=[1,2,3,4,5,6,0];
-   body+='<div class="field"><span>上課星期 <small>（預設一～五，快速篩選）</small></span><div class="campWeekdayBar" role="group" aria-label="選擇上課星期">'+
-    dayOrder.map(d=>{
-     const active=campWeekdays.includes(d),wknd=d===0||d===6;
-     return '<button type="button" class="campWeekdayBtn'+(active?' active':'')+(wknd?' wknd':'')+'" data-act="toggleCampWeekday" data-day="'+d+'" aria-pressed="'+active+'">'+weekdays[d]+'</button>';
-    }).join('')+
-   '</div></div>';
    body+='<div class="campPreview" data-camp-preview></div>';
   }else{
    const timeLabel=s.time&&selectableLessonTime(date,s.time)?s.time:'請選擇時間';
@@ -5025,6 +5041,54 @@ function openDatePicker({title,value,min='',allowClear=false,onSelect}){
  activePicker={kind:'date',title:title||'選擇日期',value:validDate(value)?value:'',min,allowClear,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect};
  renderDatePickerView();
 }
+function renderDateRangePickerView(){
+ if(!activePicker||activePicker.kind!=='dateRange')return;
+ const {viewYear,viewMonth,start,end,min,title}=activePicker;
+ const first=new Date(viewYear,viewMonth,1,12);
+ const last=new Date(viewYear,viewMonth+1,0,12);
+ const gridStart=moveDays(first,-first.getDay());
+ const gridEnd=moveDays(last,6-last.getDay());
+ const todayStr=today();
+ const selectingEnd=!!start&&!end;
+ let daysHtml='';
+ for(let d=gridStart;d<=gridEnd;d=moveDays(d,1)){
+  const key=iso(d),outside=d.getMonth()!==viewMonth,disabled=!!min&&key<min;
+  const isEdge=key===start||(!!end&&key===end);
+  const inRange=!!start&&!!end&&key>start&&key<end;
+  const cls='dpDay'+(outside?' outside':'')+(key===todayStr?' today':'')+(isEdge?' rangeEdge':inRange?' inRange':'');
+  daysHtml+='<button type="button" class="'+cls+'" data-picker-range-date="'+key+'"'+(disabled?' disabled':'')+' aria-label="'+dateLabel(d)+'">'+d.getDate()+'</button>';
+ }
+ const fmtSlot=v=>{
+  if(!validDate(v))return '';
+  const d=new Date(v+'T12:00:00');
+  return v.replace(/-/g,'/')+'（'+weekdays[d.getDay()]+'）';
+ };
+ const spanDays=start&&end?Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1:start?1:0;
+ const hint=selectingEnd?'請點選結束日期（或直接按「只選這一天」）':start&&end?'已選 '+spanDays+' 天區間，點其他日期可重選':'請點選起始日期';
+ const applyLabel=selectingEnd?'只選這一天':spanDays?'確認套用（'+spanDays+' 天）':'確認套用';
+ const body='<div class="pickerBody">'+
+  '<div class="dpRangeBar">'+
+   '<div class="dpRangeSlot'+(!selectingEnd?' active':'')+(!start?' muted':'')+'"><small>起始日期</small><strong>'+(start?fmtSlot(start):'請點選')+'</strong></div>'+
+   '<span class="dpRangeArrow" aria-hidden="true">→</span>'+
+   '<div class="dpRangeSlot'+(selectingEnd?' active':'')+(!end?' muted':'')+'"><small>結束日期</small><strong>'+(end?fmtSlot(end):'請點選')+'</strong></div>'+
+  '</div>'+
+  '<p class="dpRangeHint">'+hint+'</p>'+
+  '<div class="dpNav"><div class="dpNavBtns"><button type="button" class="dpNavBtn" data-picker-ym="-12" aria-label="上一年" title="上一年">«</button><button type="button" class="dpNavBtn" data-picker-ym="-1" aria-label="上個月" title="上個月">‹</button></div>'+
+  '<span class="dpTitle">'+viewYear+' 年 '+(viewMonth+1)+' 月</span>'+
+  '<div class="dpNavBtns"><button type="button" class="dpNavBtn" data-picker-ym="1" aria-label="下個月" title="下個月">›</button><button type="button" class="dpNavBtn" data-picker-ym="12" aria-label="下一年" title="下一年">»</button></div></div>'+
+  '<div class="dpWeekdays">'+Array.from(weekdays,w=>'<span>'+w+'</span>').join('')+'</div>'+
+  '<div class="dpGrid">'+daysHtml+'</div>'+
+  '<div class="pickerFooter"><button type="button" class="btn sm" data-picker-close>取消</button><button type="button" class="btn primary sm" data-picker-range-apply'+(!start?' disabled':'')+'>'+applyLabel+'</button></div></div>';
+ showPickerDialog(title,body);
+}
+function openDateRangePicker({title,start,end,min='',onSelect}){
+ const s=validDate(start)?start:'';
+ const en=validDate(end)&&(!s||end>=s)?end:'';
+ const baseStr=s||(min&&today()<min?min:today());
+ const base=new Date(baseStr+'T12:00:00');
+ activePicker={kind:'dateRange',title:title||'選擇起始與結束日期',start:s,end:en,min,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect};
+ renderDateRangePickerView();
+}
 function renderMonthPickerView(){
  if(!activePicker||activePicker.kind!=='month')return;
  const {viewYear,value,title}=activePicker;
@@ -5345,10 +5409,10 @@ document.addEventListener('submit',async ev=>{
   if(isCampSubmit){
    const endInput=form.elements.namedItem('campEndDate');
    const endDate=endInput?.value||'';
-   if(!validDate(endDate)||endDate<record.date){toast('請選擇有效的結束日期（不可早於起始日期）。');focusFieldControl(endInput);return}
-   const planCheck=campPlanDates(record.date,endDate,campWeekdays,campDateOverrides,campExtraDates);
-   if(!planCheck||planCheck.tooLong){toast('單次育樂營區間最多 '+campMaxRangeDays+' 天，請縮短結束日期。');focusFieldControl(endInput);return}
-   additions=campClasses(record,endDate,campWeekdays,campDateOverrides,campExtraDates);
+   if(!validDate(endDate)||endDate<record.date){toast('請選擇有效的起始與結束日期。');form.querySelector('[data-act="openCampRangePicker"]')?.focus();return}
+   const planCheck=campPlanDates(record.date,endDate,campDateOverrides,campExtraDates);
+   if(!planCheck||planCheck.tooLong){toast('單次育樂營區間最多 '+campMaxRangeDays+' 天，請縮短日期區間。');form.querySelector('[data-act="openCampRangePicker"]')?.focus();return}
+   additions=campClasses(record,endDate,campDateOverrides,campExtraDates);
    if(!additions||!additions.length){toast('請至少保留一堂有效的上課日期。');return}
    if(additions.some(lesson=>!selectableLessonTime(lesson.date,lesson.time))){
     toast('所選時間已超過今日可排範圍，請調整上課時間或取消今日。');
@@ -5433,11 +5497,40 @@ document.addEventListener('submit',async ev=>{
 document.addEventListener('click',ev=>{
  if(ev.target===$('pickerOverlay')||ev.target.closest('[data-picker-close]')){closePicker(true);return}
  const pYm=ev.target.closest('[data-picker-ym]');
- if(pYm&&activePicker?.kind==='date'){
+ if(pYm&&(activePicker?.kind==='date'||activePicker?.kind==='dateRange')){
   const delta=Number(pYm.dataset.pickerYm);
   const d=new Date(activePicker.viewYear,activePicker.viewMonth+delta,1,12);
   activePicker.viewYear=d.getFullYear();activePicker.viewMonth=d.getMonth();
-  renderDatePickerView();return;
+  if(activePicker.kind==='dateRange')renderDateRangePickerView();
+  else renderDatePickerView();
+  return;
+ }
+ const pRangeDate=ev.target.closest('[data-picker-range-date]');
+ if(pRangeDate&&activePicker?.kind==='dateRange'){
+  const val=pRangeDate.dataset.pickerRangeDate;
+  if(!validDate(val))return;
+  if(!activePicker.start||(activePicker.start&&activePicker.end)||val<activePicker.start){
+   activePicker.start=val;
+   activePicker.end='';
+  }else{
+   const span=Math.round((Date.parse(val+'T00:00:00Z')-Date.parse(activePicker.start+'T00:00:00Z'))/86400000)+1;
+   if(span>campMaxRangeDays){
+    toast('單次育樂營區間最多 '+campMaxRangeDays+' 天，請重新選擇結束日期。');
+    return;
+   }
+   activePicker.end=val;
+  }
+  renderDateRangePickerView();
+  return;
+ }
+ const pRangeApply=ev.target.closest('[data-picker-range-apply]');
+ if(pRangeApply&&activePicker?.kind==='dateRange'){
+  if(!activePicker.start)return;
+  const start=activePicker.start,end=activePicker.end||activePicker.start;
+  const cb=activePicker.onSelect;
+  closePicker(true);
+  cb?.(start,end);
+  return;
  }
  const pYear=ev.target.closest('[data-picker-year]');
  if(pYear&&activePicker?.kind==='month'){
@@ -5746,7 +5839,6 @@ document.addEventListener('click',ev=>{
   createGroupPattern=nextPattern;
   campDateOverrides=new Map();
   campExtraDates=new Set();
-  campEndTouched=false;
   if(nextPattern==='camp'&&draft){
    if(!validDate(draft.date)||draft.date===today())draft.date=defaultCampMonday();
    draft.campEndDate=defaultCampEndDate(draft.date);
@@ -5758,22 +5850,25 @@ document.addEventListener('click',ev=>{
   refreshCampPreview(nextForm);
   return;
  }
- if(act==='toggleCampWeekday'){
-  const day=Number(btn.dataset.day);
-  if(!Number.isInteger(day)||day<0||day>6)return;
+ if(act==='openCampRangePicker'){
   const form=btn.closest('form');
-  if(campWeekdays.includes(day))campWeekdays=campWeekdays.filter(d=>d!==day);
-  else campWeekdays=[...campWeekdays,day];
-  for(const d of [...campDateOverrides.keys()]){
-   if(new Date(d+'T12:00:00').getDay()===day)campDateOverrides.delete(d);
-  }
-  for(const b of form.querySelectorAll('[data-act="toggleCampWeekday"]')){
-   const active=campWeekdays.includes(Number(b.dataset.day));
-   b.classList.toggle('active',active);
-   b.setAttribute('aria-pressed',String(active));
-  }
-  dirtyForms.add(form);
-  refreshCampPreview(form);
+  const startInput=form?.elements.namedItem('date');
+  const endInput=form?.elements.namedItem('campEndDate');
+  pickerPreviousFocus=btn;
+  openDateRangePicker({
+   title:'選擇起始與結束日期',
+   start:startInput?.value||defaultCampMonday(),
+   end:endInput?.value||defaultCampEndDate(startInput?.value||defaultCampMonday()),
+   min:today(),
+   onSelect:(start,end)=>{
+    if(!form)return;
+    if(startInput)startInput.value=start;
+    if(endInput)endInput.value=end;
+    campDateOverrides=new Map();
+    dirtyForms.add(form);
+    refreshCampPreview(form);
+   }
+  });
   return;
  }
  if(act==='toggleCampDate'){
@@ -5934,32 +6029,11 @@ document.addEventListener('change',ev=>{
   renderStats();
   return;
  }
- if(input.name==='date'&&input.form?.dataset.group==='schedules'){
-  if(input.dataset.campStart==='1'){
-   const endInput=input.form.elements.namedItem('campEndDate');
-   if(endInput&&validDate(input.value)){
-    endInput.min=input.value>=today()?input.value:today();
-    if(!campEndTouched||!validDate(endInput.value)||endInput.value<input.value){
-     endInput.value=defaultCampEndDate(input.value);
-     syncPickerLabel(endInput);
-    }
-   }
-   refreshCampPreview(input.form);
-  }else{
-   const time=input.form.elements.namedItem('time');
-   const selected=selectableLessonTime(input.value,time.value)?time.value:'';
-   time.innerHTML=lessonTimeOptions(input.value,selected);
-   syncPickerLabel(time);
-  }
- }
- if(input.name==='campEndDate'&&input.form?.dataset.group==='schedules'){
-  campEndTouched=true;
-  const startInput=input.form.elements.namedItem('date');
-  if(startInput&&validDate(startInput.value)&&validDate(input.value)&&input.value<startInput.value){
-   input.value=startInput.value;
-   syncPickerLabel(input);
-  }
-  refreshCampPreview(input.form);
+ if(input.name==='date'&&input.form?.dataset.group==='schedules'&&input.type==='date'){
+  const time=input.form.elements.namedItem('time');
+  const selected=selectableLessonTime(input.value,time.value)?time.value:'';
+  time.innerHTML=lessonTimeOptions(input.value,selected);
+  syncPickerLabel(time);
  }
  if(input.form?.dataset.group==='schedules'&&(input.name==='time'||input.name==='durationMinutes'||input.name==='coachId')){
   refreshCampPreview(input.form);
