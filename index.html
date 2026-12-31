@@ -5309,12 +5309,12 @@ function seriesLessons(item){
  return item.seriesId?db.schedules.filter(s=>s.seriesId===item.seriesId):[item];
 }
 const isLaterLesson=(lesson,item)=>lesson.date+lesson.time>item.date+item.time;
-function seriesScopeButtons(item,series,verb,cancel,style){
+function seriesScopeButtons(item,series,verb,cancel,style,editing=false){
  const later=series.filter(s=>isLaterLesson(s,item)).length;
  return '<div class="actions row">'+button(cancel,'取消')+
   button('accept','只'+verb+'這堂','','btn '+style)+
-  (later&&later<series.length-1?button('acceptLater','這堂及後續 '+later+' 堂','','btn '+style):'')+
-  button('acceptSeries','整批 '+series.length+' 堂','','btn '+style)+'</div>';
+  (editing||later&&later<series.length-1?button('acceptLater',editing?'這堂以及後續':'這堂及後續 '+later+' 堂','','btn '+style):'')+
+  button('acceptSeries',editing?'整批':'整批 '+series.length+' 堂','','btn '+style)+'</div>';
 }
 function confirmScheduleDeletion(item,name){
  const series=seriesLessons(item);
@@ -5354,7 +5354,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  const removedMessage=removed.has(item.id)?'目前編輯的這堂也會移除。':'';
  const batchLabel=isCampRecord?'育樂營批次排課（共 '+series.length+' 堂）':weekly?'多週排課':'批次排課（共 '+series.length+' 堂）';
  const scopeMessage=askScope?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於'+batchLabel+'。請選擇要套用變更的範圍。'):'';
- const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary'):
+ const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary',true):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
  form.hidden=true;
  $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
