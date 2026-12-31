@@ -2465,7 +2465,7 @@ const aiToolDeclarations=[{
   },
   {
    name:'query_schedules',
-   description:'篩選排課清單（預設同時包含個教與團體課；除非使用者明確只要單一類型，否則勿填 mode）。',
+   description:'篩選排課清單（預設包含個教、團課與育樂營；除非使用者明確只要單一類型，否則勿填 mode）。',
    parameters:{
     type:'OBJECT',
     properties:{
@@ -2473,7 +2473,7 @@ const aiToolDeclarations=[{
      dateTo:{type:'STRING',description:'YYYY-MM-DD'},
      coachName:{type:'STRING'},
      studentName:{type:'STRING'},
-     mode:{type:'STRING',enum:['personal','group'],description:'僅在明確要求只看個教或只看團體課時填寫'},
+     mode:{type:'STRING',enum:['personal','group','camp'],description:'personal=個教，group=一般團課，camp=育樂營'},
      pendingOnly:{type:'BOOLEAN'},
      limit:{type:'INTEGER'}
     }
@@ -2592,7 +2592,7 @@ function aiCompactRow(s){
  const wd=weekdays[d.getDay()];
  const time=s.time?lessonTimeLabel(s):'時間未定';
  const dur=lessonDuration(s)+'m';
- const kind=isGroupClass(s)?'團課':'個教';
+ const kind=lessonKindShort(lessonKind(s));
  const coach=s.coachId?coachName(s):'待確認';
  const students=studentNames(s);
  const title=s.courseName?s.courseName+'('+students+')':students;
@@ -3049,15 +3049,14 @@ function executeAiTool(name,args={},draftCollector=null){
   const matches=db.schedules.filter(s=>{
    if(args.dateFrom&&validDate(args.dateFrom)&&s.date<args.dateFrom)return false;
    if(args.dateTo&&validDate(args.dateTo)&&s.date>args.dateTo)return false;
-   if(args.mode==='group'&&!isGroupClass(s))return false;
-   if(args.mode==='personal'&&isGroupClass(s))return false;
+   if(args.mode&&lessonKind(s)!==args.mode)return false;
    if(args.pendingOnly&&s.coachId)return false;
    if(args.coachName&&!(s.coachId&&aiMatchName(coachName(s),args.coachName)))return false;
    if(args.studentName&&!studentsIn(s).some(p=>aiMatchName(db.students.find(st=>st.id===p.id)?.name||p.name,args.studentName)))return false;
    return true;
   }).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
   if(!matches.length){
-   return {totalMatched:0,showing:0,message:'查無任何排課資料（此條件共 0 筆，含個教與團體課）',rows:[]};
+   return {totalMatched:0,showing:0,message:'查無符合條件的排課資料',rows:[]};
   }
   return {
    totalMatched:matches.length,
@@ -3211,7 +3210,7 @@ function buildAiSystemInstruction(){
     '規則：',
     '1. 凡涉及排課、教練、學生、空檔、待確認或統計，必須先呼叫查詢工具取得真實資料，嚴禁猜測或捏造。',
     '2. 使用者要求新增／建立排課時，直接呼叫 prepare_schedule_draft（即使缺少日期、時間、學生、課程類型或教練等資訊也照樣呼叫，卡片會讓使用者直接補填，不必先問完才呼叫）；要求刪除／取消排課時，直接呼叫 prepare_delete_schedule_draft（若指「剛剛新增／建立的課」將 lastCreated 設為 true；多堂符合時也會出現卡片選單）；成功後用 1–2 句簡短提醒使用者於下方卡片操作即可。',
-    '3. 查詢某天誰上課／上班時，預設同時包含個教與團體課，除非使用者明確指定單一類型，否則不要填 mode。',
+    '3. 查詢某天誰上課／上班時，預設包含個教、團課與育樂營，除非使用者明確指定單一類型，否則不要填 mode。請照查詢結果的類型欄列出課程，勿依人數推測。',
     '4. 若工具回傳 0 筆，直接用自然簡短的一句話回覆無排課，不要重複語句或猜測教練。',
     '5. 用自然精簡的繁體中文條列作答，直接給重點，不冗長客套。'
    ].join('\n')
