@@ -4770,6 +4770,7 @@ function openScheduleDetailModal(spec){
   title=shortDate(spec.date)+' '+spec.time+' 同時段課程';
   metaLeft='日期：'+spec.date;
   metaRight='共 '+exact.length+' 堂同時間開課';
+  timelineHtml=buildDetailTimelineHtml([...exact,...crossed],colors,true);
   cardsHtml=exact.length?exact.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">此時段沒有排課。</div>';
   if(crossed.length){
    subTitle='此時段進行中的交錯課程（'+crossed.length+' 堂）';
@@ -4787,6 +4788,7 @@ function openScheduleDetailModal(spec){
   title=cName+'・'+shortDate(spec.date)+' 課表';
   metaLeft='日期：'+spec.date;
   metaRight='共 '+matched.length+' 堂';
+  if(calendarView==='week'||calendarView==='month')timelineHtml=buildDetailTimelineHtml(matched,colors,true);
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">這位教練當日尚無排課。</div>';
  }else if(spec.kind==='cluster'){
   const idSet=new Set((spec.ids||'').split(',').filter(Boolean));
@@ -4806,7 +4808,7 @@ function openScheduleDetailModal(spec){
   title=shortDate(spec.date)+(rangeLbl?' '+rangeLbl:'')+' 課程明細';
   metaLeft='日期：'+spec.date;
   metaRight='共 '+matched.length+' 堂'+kindBreakdown;
-  timelineHtml=buildDetailTimelineHtml(matched,colors,calendarView==='week');
+  timelineHtml=buildDetailTimelineHtml(matched,colors,calendarView==='week'||calendarView==='month');
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">此時段沒有排課。</div>';
  }else if(spec.kind==='now'){
   targetDate=todayStr;
