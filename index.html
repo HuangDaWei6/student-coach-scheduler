@@ -236,19 +236,18 @@ body.calFullscreenLock{overflow:hidden}
 .dayUntimedBar{padding:8px 18px;background:#fffaf0;border-bottom:1px solid #f2e2b8;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#7a5314}
 .dayUntimedChip{border:1px solid #ebd295;border-left:3px solid hsl(var(--coach-hue,38) 62% 40%);background:white;border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;color:#20253c;display:inline-flex;align-items:center;gap:6px}
 .dayBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%}
-.dayBoardInner{min-width:calc(58px + var(--cols,1) * 124px)}
-.dayBoardHeads{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;background:#f7f8fc;position:sticky;top:0;z-index:6}
-.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #e5e7ef;padding:9px 4px}
-.dayCoachHead{border:0;border-right:1px solid #eceef6;background:transparent;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;transition:background .12s ease}
-.dayCoachHead:last-child{border-right:0}
+.dayBoardInner{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));grid-template-rows:auto var(--total-h,456px);min-width:calc(58px + var(--cols,1) * 124px);background:white}
+.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:#f7f8fc;border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;border-right:1px solid #e5e7ef;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a1a}
+.dayCoachHead{border:0;border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;border-right:1px solid #eceef6;background:#f7f8fc;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
+.dayCoachHead:last-of-type{border-right:0}
 .dayCoachHead:hover:enabled{filter:none;background:#eff0fa}
 .dayCoachHead.isLiveCol{background:#f1fbf6}
+.dayCoachHead.isLiveCol:hover:enabled{background:#e4f6ec}
 .dayCoachPill{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:800;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayCoachPill.pending{background:#b8760a}
 .dayCoachStatus{font-size:10.5px;font-weight:600;color:#72798e;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dayCoachStatus.live{color:#147a57;font-weight:700}
-.dayBoardGrid{position:relative;display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));height:var(--total-h,456px);background:white}
-.dayTimeAxis{position:relative;border-right:1px solid #e5e7ef;background:#fafbfe}
+.dayTimeAxis{position:sticky;left:0;z-index:6;border-right:1px solid #e5e7ef;background:#fafbfe;box-shadow:4px 0 8px -4px #1e233a1a}
 .dayHourTick{position:absolute;left:0;right:0;height:var(--hour-h,76px);border:0;border-top:1px solid #eceef6;background:transparent;padding:4px 6px 0 0;display:flex;flex-direction:column;align-items:flex-end;color:#6b7388;transition:background .12s ease,color .12s ease}
 .dayHourTick:first-child{border-top:0}
 .dayHourTick:hover:enabled{filter:none;background:#efedfe;color:#5146cc}
@@ -257,8 +256,9 @@ body.calFullscreenLock{overflow:hidden}
 .dayCoachLane{position:relative;border-right:1px solid #eceef6;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,76px) / 2 - 1px),#f5f6fb calc(var(--hour-h,76px) / 2 - 1px),#f5f6fb calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) - 1px),#eceef6 calc(var(--hour-h,76px) - 1px),#eceef6 var(--hour-h,76px))}
 .dayCoachLane:last-child{border-right:0}
 .dayCoachLane.isLiveCol{background-color:#fbfefc}
-.dayNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
-.dayNowTag{position:absolute;left:3px;top:-9px;background:#1e9e6f;color:white;font-size:10px;font-weight:800;padding:0 5px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.55;box-shadow:0 2px 6px #147a5744}
+.dayNowLine{position:absolute;left:0;right:-1px;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
+.dayCoachLane:last-child .dayNowLine{right:0}
+.dayNowTag{position:absolute;left:50%;transform:translate(-50%,-50%);background:#1e9e6f;color:white;font-size:10px;font-weight:800;padding:0 5px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.55;white-space:nowrap;pointer-events:none;z-index:2;box-shadow:0 2px 6px #147a5744}
 .dayLessonBlock{position:absolute;border:1.5px solid hsl(var(--coach-hue) 56% 74%);border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:7px;background:hsl(var(--coach-hue) 74% 95%);padding:5px 7px;text-align:left;color:#1e233a;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.3;transition:box-shadow .14s ease,border-color .14s ease}
 .dayLessonBlock.compact{padding:2px 6px;gap:0;justify-content:center}
 .dayLessonBlock.compact .dayLessonSub{display:none}
@@ -337,8 +337,7 @@ body.calFullscreenLock{overflow:hidden}
 }
 @media(max-width:600px){
  .dayNowBar,.dayUntimedBar{padding-inline:12px}
- .dayBoardInner{min-width:calc(50px + var(--cols,1) * 118px)}
- .dayBoardHeads,.dayBoardGrid{grid-template-columns:50px repeat(var(--cols,1),minmax(118px,1fr))}
+ .dayBoardInner{min-width:calc(50px + var(--cols,1) * 118px);grid-template-columns:50px repeat(var(--cols,1),minmax(118px,1fr))}
  .detailWrap{padding:14px}
 }
 .periodJump{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
@@ -4072,7 +4071,7 @@ function renderDailyBoard(rows,dateStr,showType,colors){
   while(endHour-startHour<6&&startHour>8)startHour--;
  }
  const hourH=76,totalH=(endHour-startHour)*hourH;
- const headsHtml='<div class="dayBoardHeads" style="--cols:'+cols.length+'"><div class="dayCorner">時間</div>'+cols.map(col=>{
+ const headsHtml='<div class="dayCorner">時間</div>'+cols.map(col=>{
   const mine=dayRows.filter(s=>(s.coachId||'')===col.id).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
   const live=isToday?mine.find(s=>lessonWindow(s,now,todayStr).state==='ongoing'):null;
   const next=isToday?mine.find(s=>s.time&&lessonMinutesRange(s).start>nowMin):null;
@@ -4096,7 +4095,11 @@ function renderDailyBoard(rows,dateStr,showType,colors){
   return '<button type="button" class="dayCoachHead'+(live?' isLiveCol':'')+'" data-act="inspectCoach" data-date="'+e(dateStr)+'" data-coach-id="'+e(col.id)+'" title="查看 '+e(col.name)+' 當日課表">'+
    '<span class="dayCoachPill'+(col.pending?' pending':'')+'"'+hueAttr+'>'+e(col.name)+'</span>'+
    '<span class="dayCoachStatus'+statusCls+'">'+e(statusText)+'</span></button>';
- }).join('')+'</div>';
+ }).join('');
+ const hasNowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60;
+ const nowTop=hasNowLine?((nowMin-startHour*60)/60)*hourH:0;
+ const nowLineHtml=hasNowLine?'<div class="dayNowLine" style="top:'+nowTop+'px"></div>':'';
+ const nowTagHtml=hasNowLine?'<span class="dayNowTag" style="top:'+Math.max(8,Math.min(totalH-8,nowTop))+'px">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span>':'';
  let ticksHtml='';
  for(let h=startHour;h<endHour;h++){
   const cnt=timedRows.filter(s=>lessonOverlapsHour(s,h)).length;
@@ -4128,13 +4131,11 @@ function renderDailyBoard(rows,dateStr,showType,colors){
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
   }).join('');
-  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+blocks+'</div>';
+  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+blocks+nowLineHtml+'</div>';
  }).join('');
- const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
-  ?'<div class="dayNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"><span class="dayNowTag">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span></div>':'';
  return '<div class="scroll" tabindex="0" aria-label="課程日檢視"><div class="calendar daily"><div class="dailyBoard">'+nowBar+untimedBar+
-  '<div class="dayBoardScroll"><div class="dayBoardInner" style="--cols:'+cols.length+'">'+headsHtml+
-  '<div class="dayBoardGrid" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="dayTimeAxis">'+ticksHtml+'</div>'+lanesHtml+nowLine+'</div>'+
+  '<div class="dayBoardScroll"><div class="dayBoardInner" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px">'+headsHtml+
+  '<div class="dayTimeAxis">'+ticksHtml+nowTagHtml+'</div>'+lanesHtml+
   '</div></div></div></div></div>';
 }
 function layoutWeekBlocks(items){
