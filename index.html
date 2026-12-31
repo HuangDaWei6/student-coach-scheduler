@@ -831,7 +831,7 @@ function validate(raw){
      }
      if(item.groupType!==undefined){
       if(item.groupType!=='regular'&&item.groupType!=='camp')throw Error();
-      if(item.groupType==='camp')obj.groupType='camp';
+      obj.groupType=item.groupType;
      }
     if(hasParticipants){
      const mode=item.mode===undefined?'group':item.mode;
@@ -866,7 +866,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
 let cloudCanEdit=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','openCampRangePicker','toggleCampDate','addCampExtraDate']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate']);
 const dirtyForms=new WeakSet();
 document.addEventListener('input',ev=>{
  const input=ev.target;
@@ -1657,7 +1657,12 @@ function focusFieldControl(el){
 }
 function options(items,selected,first){return '<option value="">'+first+'</option>'+items.map(p=>'<option value="'+e(p.id)+'" '+(p.id===selected?'selected':'')+'>'+e(p.name)+'</option>').join('')}
 const isGroupClass=s=>Array.isArray(s?.participants)&&s.mode!=='personal';
-const isCampClass=s=>isGroupClass(s)&&s?.groupType==='camp';
+function isCampClass(s){
+ if(!isGroupClass(s))return false;
+ if(s?.groupType==='camp')return true;
+ if(s?.groupType==='regular')return false;
+ return !!s?.seriesId&&!isWeeklySeries(seriesLessons(s));
+}
 const lessonKind=s=>isCampClass(s)?'camp':isGroupClass(s)?'group':'personal';
 const lessonKindChar=k=>k==='camp'?'育':k==='group'?'團':'個';
 const lessonKindLabel=k=>k==='camp'?'育樂營':k==='group'?'團體課':'個教';
@@ -1752,6 +1757,13 @@ function makeForm(group,item,draft=null){
      '<button type="button" class="modeChoice'+(!isCampCreate?' active':'')+'" data-act="selectGroupPattern" data-pattern="regular" aria-pressed="'+(!isCampCreate)+'">常態班<small>每週固定日</small></button>'+
      '<button type="button" class="modeChoice group'+(isCampCreate?' active':'')+'" data-act="selectGroupPattern" data-pattern="camp" aria-pressed="'+isCampCreate+'">育樂營<small>週一～五為一期</small></button>'+
     '</div><input type="hidden" name="groupPattern" value="'+(isCampCreate?'camp':'regular')+'"></div>';
+  }
+  if(groupClass&&item){
+   const editIsCamp=isCampClass(item);
+   body+='<div class="field"><span>班別類型</span><div class="modePicker" role="group" aria-label="選擇團體課班別類型">'+
+    '<button type="button" class="modeChoice'+(!editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="regular" aria-pressed="'+(!editIsCamp)+'">常態班<small>行事曆顯示「團」</small></button>'+
+    '<button type="button" class="modeChoice group'+(editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="camp" aria-pressed="'+editIsCamp+'">育樂營<small>行事曆顯示「育」</small></button>'+
+   '</div><input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'"></div>';
   }
   const date=s.date||(isCampCreate?defaultCampMonday():today());
   const durVal=lessonDuration(s);
@@ -5180,7 +5192,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
   for(const lesson of future.slice(0,-difference))removed.add(lesson.id);
  }
  const patch={};
- for(const key of ['coachId','coachName','notes','courseName','time']){
+ for(const key of ['coachId','coachName','notes','courseName','time','groupType']){
   if((record[key]??'')!==(item[key]??''))patch[key]=record[key];
  }
  if(lessonDuration(record)!==lessonDuration(item))patch.durationMinutes=record.durationMinutes;
@@ -5418,7 +5430,18 @@ document.addEventListener('submit',async ev=>{
   const keepsLegacyDuration=legacyDuration(record.durationMinutes)&&old?.durationMinutes===record.durationMinutes;
   if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');focusFieldControl(durationInput);return}
   record.mode=groupClass?'group':'personal';
-  if(isCampSubmit||old?.groupType==='camp')record.groupType='camp';
+  if(groupClass){
+   if(isCampSubmit)record.groupType='camp';
+   else if(old){
+    const editGt=form.elements.namedItem('groupType')?.value;
+    if(editGt==='camp'||editGt==='regular')record.groupType=editGt;
+    else if(old.groupType==='camp'||old.groupType==='regular')record.groupType=old.groupType;
+   }else{
+    record.groupType='regular';
+   }
+  }else{
+   delete record.groupType;
+  }
   if(old?.seriesId)record.seriesId=old.seriesId;
   record.participants=participants.map(({id,name})=>({id,name}));
   const coach=members('coaches',old).find(person=>person.id===record.coachId);
@@ -5865,6 +5888,21 @@ document.addEventListener('click',ev=>{
   if(wasDirty&&nextForm)dirtyForms.add(nextForm);
   updateParticipantValidity(nextForm);
   refreshCampPreview(nextForm);
+  return;
+ }
+ if(act==='selectEditGroupType'){
+  const nextType=btn.dataset.groupType;
+  if(nextType!=='regular'&&nextType!=='camp')return;
+  const form=btn.closest('form');
+  const hidden=form?.elements.namedItem('groupType');
+  if(!hidden)return;
+  hidden.value=nextType;
+  for(const b of form.querySelectorAll('[data-act="selectEditGroupType"]')){
+   const active=b.dataset.groupType===nextType;
+   b.classList.toggle('active',active);
+   b.setAttribute('aria-pressed',String(active));
+  }
+  dirtyForms.add(form);
   return;
  }
  if(act==='openCampRangePicker'){
