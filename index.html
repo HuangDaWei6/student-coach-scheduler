@@ -56,6 +56,7 @@ body.calFullscreenLock{overflow:hidden}
  .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:10px}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{font-size:10px;padding:1px 4px}
  .calendar:not(.daily) .eventHead .eventType{font-size:9px;padding:0 4px}
+ .calendar:not(.daily) .eventHead .eventTypeChar{font-size:9px;padding:0 3.5px}
 }
 @container cal (max-width:540px){
  .calendar:not(.daily) .wkPrefix{display:none}
@@ -72,7 +73,8 @@ body.calFullscreenLock{overflow:hidden}
  .calendar:not(.daily) .eventTime .liveDot,.calendar:not(.daily) .slotGroupTime .liveDot{width:5px;height:5px;box-shadow:none}
  .calendar:not(.daily) .slotGroupTime{gap:2px}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{display:block;width:100%;justify-self:stretch;padding:1px 3px;margin:0;border-radius:3.5px;font-size:9.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .calendar:not(.daily) .eventType,.calendar:not(.daily) .eventCourse,.calendar:not(.daily) .slotGroupCount,.calendar:not(.daily) .slotCoachType{display:none}
+ .calendar:not(.daily) .eventType:not(.eventTypeChar),.calendar:not(.daily) .eventCourse,.calendar:not(.daily) .slotGroupCount,.calendar:not(.daily) .slotCoachType{display:none}
+ .calendar:not(.daily) .eventHead .eventTypeChar{display:inline-flex;font-size:8px;padding:0 2.5px;border-radius:3px;line-height:1.35}
  .calendar:not(.daily) .slotGroupCoaches{gap:2px}
  .calendar:not(.daily) .slotCoachMore{font-size:9px;padding:0 3px}
  .calendar:not(.daily) .eventStart,.calendar:not(.daily) .eventEnd{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:break-word}
@@ -114,8 +116,8 @@ body.calFullscreenLock{overflow:hidden}
 .event.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2;color:#1e233a}
 .event.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f;box-shadow:none}
 .eventHead,.slotGroupHead{display:flex;align-items:center;justify-content:space-between;gap:2px 4px;min-width:0;font-size:10.5px;font-weight:800;color:#2b3248;font-variant-numeric:tabular-nums;line-height:1.2}
-.eventHead{flex-wrap:wrap}
-.eventTime{display:inline-flex;align-items:baseline;flex-wrap:wrap;min-width:0;max-width:100%;line-height:1.18}
+.eventHead{align-items:flex-start;flex-wrap:nowrap;gap:2px}
+.eventTime{display:inline-flex;align-items:baseline;flex-wrap:wrap;flex:1 1 auto;min-width:0;max-width:100%;line-height:1.18}
 .slotGroupTime{display:inline-flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eventTime .liveDot,.slotGroupTime .liveDot{width:6px;height:6px;flex:none;align-self:center;box-shadow:0 0 0 2px #1e9e6f2b}
 .eventTime .liveDot{margin-right:3px}
@@ -123,7 +125,8 @@ body.calFullscreenLock{overflow:hidden}
 .eventEnd{font-weight:600;color:#555d75}
 .event.pending .eventStart,.weekBlock.pending .eventStart{color:#5a3904}
 .event.pending .eventEnd,.weekBlock.pending .eventEnd{color:#7a5314}
-.eventHead .eventType{display:inline-flex;align-items:center;margin:0;padding:0 5px;border-radius:99px;font-size:9.5px;font-weight:700;line-height:1.45;white-space:nowrap;flex:none}
+.eventHead .eventType{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0 5px;border-radius:99px;font-size:9.5px;font-weight:700;line-height:1.45;white-space:nowrap;flex:none}
+.eventHead .eventTypeChar{padding:0 4px;border-radius:4px;font-weight:800;line-height:1.4}
 .slotGroupCount{font-size:9.5px;font-weight:700;padding:0 5px;border-radius:99px;background:white;border:1px solid #dfe2ef;color:#586077;white-space:nowrap;flex:none}
 .slotGroupCoaches{display:flex;flex-wrap:wrap;gap:2.5px;min-width:0}
 .slotCoachPill{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:1.25;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -201,16 +204,19 @@ body.calFullscreenLock{overflow:hidden}
 .detailFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px}
 @container cal (max-width:540px){
  .calendar:not(.daily) .event,.calendar:not(.daily) .event.slotGroup{padding:2px 3px;gap:2px;border-left-width:2.5px}
- .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:9px;gap:1px 2px;letter-spacing:-.02em}
+ .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:9px;gap:1.5px;letter-spacing:-.02em}
  .calendar:not(.daily) .eventTime .liveDot,.calendar:not(.daily) .slotGroupTime .liveDot{width:5px;height:5px;box-shadow:none}
  .calendar:not(.daily) .slotGroupTime{gap:2px}
- .calendar:not(.daily) .eventType,.calendar:not(.daily) .slotGroupCount,.calendar:not(.daily) .slotCoachType{display:none}
+ .calendar:not(.daily) .eventType:not(.eventTypeChar),.calendar:not(.daily) .slotGroupCount,.calendar:not(.daily) .slotCoachType{display:none}
+ .calendar:not(.daily) .eventHead .eventTypeChar{display:inline-flex;font-size:8px;padding:0 2.5px;border-radius:3px;line-height:1.35}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{display:block;width:100%;font-size:9.5px;padding:1px 3px;border-radius:3.5px}
  .calendar:not(.daily) .slotCoachMore{font-size:9px;padding:0 3px}
 }
 @container cal (max-width:380px){
  .calendar:not(.daily) .event,.calendar:not(.daily) .event.slotGroup{padding:2px;border-left-width:2px}
- .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:8.5px;letter-spacing:-.03em}
+ .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:8px;gap:1px;letter-spacing:-.04em}
+ .calendar:not(.daily) .eventEnd{font-size:7.5px}
+ .calendar:not(.daily) .eventHead .eventTypeChar{font-size:7.5px;padding:0 2px;line-height:1.3}
  .calendar:not(.daily) .eventTime .liveDot,.calendar:not(.daily) .slotGroupTime .liveDot{display:none}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{font-size:9px;padding:1px 2.5px}
 }
@@ -3106,6 +3112,10 @@ function exportCoachHours(){
 function studentNames(s){
  return studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)?.name||person.name).join('、');
 }
+function firstStudentName(s){
+ const first=studentsIn(s)[0];
+ return first?(db.students.find(student=>student.id===first.id)?.name||first.name):'';
+}
 const classesForTab=()=>tab==='overview'?db.schedules:db.schedules.filter(s=>isGroupClass(s)===groupMode);
 const lessonTitle=s=>s.courseName||studentNames(s);
 const calendarLabels={day:'日',week:'週',month:'月'};
@@ -3516,50 +3526,25 @@ function calendar(rows,{first,last},showType,colors){
  if(calendarView==='week')return renderWeekBoard(rows,{first,last},showType,colors);
  const now=new Date(),todayStr=iso(now);
  const byDate=new Map();
- for(const s of [...rows].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||lessonDuration(a)-lessonDuration(b))){
+ for(const s of [...rows].sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||lessonDuration(a)-lessonDuration(b)||(a.coachId?coachName(a):'待確認').localeCompare(b.coachId?coachName(b):'待確認','zh-Hant'))){
   if(!byDate.has(s.date))byDate.set(s.date,[]);
   byDate.get(s.date).push(s);
  }
  const groupsByDate=new Map();
- const maxSlotPills=calendarView==='week'?4:3;
  for(const [dateKey,dayList] of byDate){
-  const byTime=new Map();
-  for(const s of dayList){
-   const tk=s.time||'__untimed__';
-   if(!byTime.has(tk))byTime.set(tk,[]);
-   byTime.get(tk).push(s);
-  }
   let html='';
-  for(const [tk,slotList] of byTime){
-   if(tk!=='__untimed__'&&slotList.length>=2){
-    const hasLive=dateKey===todayStr&&slotList.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
-    const shown=slotList.slice(0,maxSlotPills);
-    const extra=slotList.length-shown.length;
-    const pills=shown.map(s=>{
-     const cName=s.coachId?coachName(s):'待確認';
-     const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-     const typeBadge=showType?'<span class="slotCoachType">'+(isGroupClass(s)?'團':'個')+'</span>':'';
-     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+typeBadge+'</span>';
-    }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
-    const tooltip=tk+' 同時段 '+slotList.length+' 堂：'+slotList.map(s=>(s.coachId?coachName(s):'待確認')+'（'+lessonTitle(s)+'）').join('、');
-    html+=button('inspectSlot','<div class="slotGroupHead"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+e(tk)+'</span><span class="slotGroupCount">'+slotList.length+'堂</span></div><div class="slotGroupCoaches">'+pills+'</div>','','event slotGroup'+(hasLive?' isLive':''),'data-date="'+e(dateKey)+'" data-time="'+e(tk)+'" title="'+e(tooltip)+'"');
-   }else{
-    for(const s of slotList){
-     const groupClass=isGroupClass(s);
-     const type=showType?'<span class="eventType'+(groupClass?' group':'')+'">'+(groupClass?'團體課':'個教')+'</span>':'';
-     const coachText=s.coachId?coachName(s):'待確認';
-     const studentList=studentNames(s);
-     const subName=groupClass?(s.courseName||'團體課'):studentList;
-     const extraCourse=!groupClass&&s.courseName?'<small class="eventCourse">'+e(s.courseName)+'</small>':'';
-     const timeFull=lessonTimeLabel(s);
-     const timeHtml=s.time?'<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(timeFull.slice(s.time.length))+'</span>':'<span class="eventStart">時間未定</span>';
-     const live=dateKey===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
-     const head='<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+type+'</div>';
-     const tooltip=[coachText,subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-     const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-     html+=button('inspectLesson',head+'<b class="eventCoachBadge">'+e(coachText)+'</b><span class="eventSubName">'+e(subName)+'</span>'+extraCourse,'','event '+(s.coachId?'assigned':'pending')+(live?' isLive':''),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
-    }
-   }
+  for(const s of dayList){
+   const groupClass=isGroupClass(s);
+   const typeBadge='<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>';
+   const coachText=s.coachId?coachName(s):'待確認';
+   const subName=groupClass?'團課':(firstStudentName(s)||'個教');
+   const timeFull=lessonTimeLabel(s);
+   const timeHtml=s.time?'<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(timeFull.slice(s.time.length))+'</span>':'<span class="eventStart">時間未定</span>';
+   const live=dateKey===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
+   const head='<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>';
+   const tooltip=[coachText,groupClass?'團課':'個教',lessonTitle(s),timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
+   const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
+   html+=button('inspectLesson',head+'<b class="eventCoachBadge">'+e(coachText)+'</b><span class="eventSubName">'+e(subName)+'</span>','','event '+(s.coachId?'assigned':'pending')+(live?' isLive':''),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }
   groupsByDate.set(dateKey,html);
  }
