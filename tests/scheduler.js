@@ -1,0 +1,143 @@
+/* Browser regression tests. Loaded only by scheduler.html, never by the app. */
+(async()=>{
+ const results=[];
+ const assert=(value,message)=>{if(!value)throw Error(message)};
+ const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+ const fixture=()=>({students:[{id:'s1',name:'測試學生甲',contact:'',notes:''},{id:'s2',name:'測試學生乙',contact:'',notes:''}],coaches:[{id:'c1',name:'測試教練甲',specialty:'',notes:'',hourlyRate:500},{id:'c2',name:'測試教練乙',specialty:'',notes:'',hourlyRate:600}],schedules:[]});
+ const lesson=(id,patch={})=>({id,mode:'personal',participants:[{id:'s1',name:'測試學生甲'}],coachId:'c1',coachName:'測試教練甲',date:addDaysIso(today(),1),time:'10:00',durationMinutes:60,notes:'',...patch});
+ let prompts=[];
+ function reset(){
+  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;
+  sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
+  closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
+  sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
+  aiDraft='';aiMessages=[];prompts=[];window.confirm=message=>{prompts.push(message);return true};
+  $('workspace').hidden=false;render();
+ }
+ async function test(name,fn){
+  try{reset();await fn();results.push('PASS '+name)}catch(err){results.push('FAIL '+name+'：'+err.message)}
+ }
+ const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
+ const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
+ function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
+ await test('教練、學生重疊分別提醒；相接時段不撞課',()=>{
+  const a=lesson('a'),b=lesson('b',{time:'10:30'});
+  assert(findDraftConflicts([b],[a]).length===2,'應分別提醒教練與學生');
+  assert(findDraftConflicts([lesson('c',{time:'11:00'})],[a]).length===0,'結束時間等於開始時間不應撞課');
+  assert(findDraftConflicts([a],[a]).length===0,'編輯不可與自己撞課');
+  assert(findDraftConflicts([a,b],[]).length===2,'整批新增需互相比對且不重複');
+ });
+ await test('跨午夜課程仍可偵測隔日重疊',()=>{
+  const a=lesson('a',{time:'23:30',durationMinutes:480});
+  const b=lesson('b',{date:addDaysIso(a.date,1),time:'07:00'});
+  assert(findDraftConflicts([b],[a]).length===2,'跨日期重疊未偵測');
+ });
+ await test('撞課取消不寫入，確認後仍可儲存',async()=>{
+  db.schedules=[lesson('a')];const next={...db,schedules:[...db.schedules,lesson('b')]};
+  window.confirm=message=>{prompts.push(message);return false};
+  assert(!await commit(next),'取消後不應成功');assert(db.schedules.length===1,'取消後不應新增');
+  window.confirm=()=>true;assert(await commit(next),'確認後應成功');assert(db.schedules.length===2,'確認後未新增');
+  assert(prompts[0].includes('仍要儲存'),'缺少確認文字');
+ });
+ await test('只改備註不重複警告既有撞課',async()=>{
+  db.schedules=[lesson('a'),lesson('b')];
+  assert(await commit({...db,schedules:db.schedules.map(s=>s.id==='a'?{...s,notes:'補記'}:s)}),'備註儲存失敗');
+  assert(prompts.length===0,'只改備註不應再警告');
+ });
+ await test('昨天的課程可保留時間修改備註及教練',async()=>{
+  const old=lesson('old',{date:addDaysIso(today(),-1)});db.schedules=[old];
+  const form=edit(old);assert(form.checkValidity(),'舊日期或舊時間被表單擋住');
+  assert(!form.elements.time.selectedOptions[0].disabled,'原時間仍停用');
+  type(form.elements.notes,'已完成補記');form.elements.coachId.value='c2';
+  form.requestSubmit();await settle();
+  assert(db.schedules[0].notes==='已完成補記','備註未儲存');
+  assert(db.schedules[0].coachId==='c2','教練未更新');
+  assert(db.schedules[0].date===old.date&&db.schedules[0].time===old.time,'原時間被改動');
+ });
+ await test('既有課程仍不可改成另一個已過期時段',async()=>{
+  const old=lesson('old',{date:addDaysIso(today(),-1)});db.schedules=[old];
+  const form=edit(old);form.elements.time.options[8].disabled=false;form.elements.time.value='11:00';
+  form.requestSubmit();await settle();assert(db.schedules[0].time==='10:00','過期改期不應成功');
+ });
+ await test('切換頁籤與重新渲染保留表單、學生及育樂營日期設定',()=>{
+  click('selectCreateMode');
+  let form=$('side').querySelector('form');type(form.elements.notes,'尚未完成');addParticipant(form,db.students[0]);
+  campDateOverrides.set(addDaysIso(today(),2),false);campExtraDates.add(addDaysIso(today(),10));
+  click('students');click('overview');form=$('side').querySelector('form');
+  assert(form.elements.notes.value==='尚未完成','切換頁籤遺失備註');
+  assert(form.querySelectorAll('[name="participantId"]').length===1,'學生遺失');
+  assert(campExtraDates.size===1&&campDateOverrides.size===1,'日期設定遺失');
+  render();assert($('side').querySelector('[name="notes"]').value==='尚未完成','重新渲染遺失輸入');
+ });
+ await test('取消關閉編輯視窗會保留輸入',()=>{
+  const old=lesson('a');db.schedules=[old];const form=edit(old);type(form.elements.notes,'請保留');
+  window.confirm=()=>false;requestCloseModal();assert(!$('overlay').hidden,'取消後仍關閉視窗');
+  assert(form.elements.notes.value==='請保留','關閉取消後輸入遺失');
+ });
+ await test('多人版本衝突會更新資料並保留編輯輸入，重送前提示覆寫',async()=>{
+  const old=lesson('a');db.schedules=[old];const form=edit(old);type(form.elements.notes,'我的修改');
+  const latest={...fixture(),schedules:[{...old,notes:'他人的修改'},lesson('new',{time:'12:00'})]};
+  cloudUser='test';cloudCanEdit=true;cloudRevision=1;
+  cloud={save:async()=>null,read:async()=>({data:{revision:2,records:latest},editable:true})};
+  assert(!await commitCloud({...db,schedules:[{...old,notes:'我的修改'}]}),'衝突不應寫入');
+  assert(cloudRevision===2&&db.schedules.length===2,'未取得最新資料');
+  assert(!$('overlay').hidden&&form.elements.notes.value==='我的修改','衝突更新遺失編輯輸入');
+  assert($('workspace').inert,'編輯視窗開啟時背景不可操作');
+  window.confirm=message=>{prompts.push(message);return false};form.requestSubmit();await settle();
+  assert(prompts.some(p=>p.includes('其他人修改')),'重送前沒有提示同筆修改');
+  assert(db.schedules[0].notes==='他人的修改','取消覆寫仍改變資料');
+ });
+ await test('手動更新保留側欄與編輯視窗；撤銷權限會清除草稿',async()=>{
+  click('selectCreateMode');let side=$('side').querySelector('form');type(side.elements.notes,'側欄草稿');
+  const old=lesson('a');db.schedules=[old];const form=edit(old);type(form.elements.notes,'視窗草稿');
+  cloudUser='test';cloudCanEdit=true;cloudRevision=1;
+  cloud={read:async()=>({data:{revision:2,records:db},editable:true})};
+  await refreshCloud(true);assert(form.elements.notes.value==='視窗草稿'&&!$('overlay').hidden,'手動更新丟失編輯視窗');
+  assert($('side').querySelector('[name="notes"]').value==='側欄草稿','手動更新丟失側欄');
+  cloud.read=async()=>({data:{revision:3,records:db},editable:false});
+  await refreshCloud(true);assert($('overlay').hidden&&sideDrafts.size===0&&!$('side').querySelector('form'),'撤銷編輯權限後仍保留可操作表單');
+ });
+ await test('歷史系列課可修改整批備註',async()=>{
+  const a=lesson('a',{date:addDaysIso(today(),-14),seriesId:'series'}),b=lesson('b',{date:addDaysIso(today(),-7),seriesId:'series'});
+  db.schedules=[a,b];const form=edit(a);type(form.elements.notes,'整批補記');form.requestSubmit();await settle();
+  assert(!!$('seriesEdit'),'未出現系列範圍');modalAction('all');await settle();
+  assert(db.schedules.every(s=>s.notes==='整批補記'),'歷史系列未套用');
+ });
+ await test('手動新增撞課取消保留輸入，確認後成功儲存並清除草稿',async()=>{
+  db.schedules=[lesson('existing')];click('selectCreateMode');
+  const form=$('side').querySelector('form');addParticipant(form,db.students[0]);
+  form.elements.date.value=addDaysIso(today(),1);form.elements.date.dispatchEvent(new Event('change',{bubbles:true}));
+  form.elements.time.value='10:00';form.elements.coachId.value='c1';type(form.elements.notes,'手動撞課測試');
+  window.confirm=()=>false;form.requestSubmit();await settle();
+  assert(db.schedules.length===1&&form.isConnected&&form.elements.notes.value==='手動撞課測試','取消撞課後遺失輸入或仍寫入');
+  window.confirm=()=>true;form.requestSubmit();await settle();
+  assert(db.schedules.length===2,'確認撞課未儲存');assert(!hasUnsavedInput(),'成功儲存後仍殘留草稿');
+ });
+ await test('整批修改撞課取消後返回表單並保留輸入',async()=>{
+  const a=lesson('a',{seriesId:'series'}),b=lesson('b',{date:addDaysIso(today(),8),seriesId:'series'});
+  db.schedules=[a,b,lesson('other',{time:'12:00'})];
+  const form=edit(a);form.elements.time.value='12:00';type(form.elements.notes,'整批改期');
+  form.requestSubmit();await settle();window.confirm=()=>false;await modalAction('all');
+  assert(db.schedules.find(s=>s.id==='a').time==='10:00','取消仍修改課程');
+  assert(form.isConnected&&!form.hidden&&form.elements.notes.value==='整批改期','取消後未保留系列輸入');
+  window.confirm=()=>true;form.requestSubmit();await settle();await modalAction('all');assert(db.schedules.find(s=>s.id==='a').time==='12:00','確認後整批儲存失敗');
+ });
+ await test('AI 排課草稿也使用同一個撞課儲存確認',async()=>{
+  const target=lesson('existing');db.schedules=[target];
+  cloudUser='test';cloudCanEdit=true;cloudRevision=1;let saves=0;
+  cloud={save:async()=>{saves++;return 2}};
+  const draft={id:'draft',status:'pending',mode:'personal',participants:target.participants,coachId:'c1',date:target.date,time:'10:00',durationMinutes:60,repeatWeeks:1,notes:'AI 測試'};
+  aiMessages=[{role:'assistant',text:'排課草稿',drafts:[draft]}];
+  window.confirm=()=>false;await confirmAiScheduleDraft(0,'draft');assert(saves===0&&draft.status==='pending','AI 取消撞課後仍寫入');
+  window.confirm=()=>true;await confirmAiScheduleDraft(0,'draft');assert(saves===1&&draft.status==='saved','AI 確認撞課後未儲存');
+ });
+ await test('離開頁面偵測包含暫存頁籤草稿；帳號清除不留下草稿',()=>{
+  click('selectCreateMode');type($('side').querySelector('[name="notes"]'),'離開提醒');
+  click('students');assert(hasUnsavedInput(),'未偵測暫存頁籤草稿');
+  const ev=new Event('beforeunload',{cancelable:true});window.dispatchEvent(ev);assert(ev.defaultPrevented,'未阻止意外離開');
+  clearCloudWorkspace();assert(!hasUnsavedInput(),'帳號清除後仍殘留草稿');
+ });
+ const ok=results.every(line=>line.startsWith('PASS'));
+ cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
+ parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
+})().catch(err=>parent.postMessage({type:'scheduler-tests',ok:false,text:String(err.stack)},'*'));

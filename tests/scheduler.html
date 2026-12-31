@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>排課回歸測試</title>
+<style>body{font:16px system-ui;margin:24px}pre{white-space:pre-wrap}iframe{width:100%;height:550px;border:1px solid #ccc}</style>
+<h1>排課回歸測試</h1>
+<p>使用虛構資料及模擬雲端，停用正式初始化，不會讀寫 Firebase 或本機排課資料。</p>
+<pre id="results">執行中…</pre>
+<iframe title="測試中的排課介面"></iframe>
+<script>
+const frame=document.querySelector('iframe');
+window.addEventListener('message',ev=>{
+ if(ev.source!==frame.contentWindow||ev.data?.type!=='scheduler-tests')return;
+ document.getElementById('results').textContent=ev.data.text;
+ document.title=ev.data.ok?'PASS 排課回歸測試':'FAIL 排課回歸測試';
+});
+fetch('../index.html').then(res=>res.text()).then(html=>{
+ if(!html.includes('initialize().catch('))throw Error('找不到初始化入口');
+ html=html.replace('initialize().catch(','Promise.resolve().catch(');
+ frame.srcdoc=html.replace('</body>','<script src="scheduler.js"><'+'/script></body>');
+}).catch(err=>{document.getElementById('results').textContent=String(err)});
+</script>
+</html>
