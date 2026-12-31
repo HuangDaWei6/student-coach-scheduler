@@ -1490,20 +1490,15 @@ function campPlanDates(startDate,endDate,overrides=campDateOverrides,extraDates=
  if(spanDays>campMaxRangeDays)return {tooLong:true,spanDays,items:[]};
  const todayStr=iso(now);
  const inRange=new Set();
- const rangeDays=[];
- let hasWeekday=false;
+ const items=[];
  for(let i=0;i<spanDays;i++){
   const date=new Date(startMs+i*dayMs).toISOString().slice(0,10);
   inRange.add(date);
   const dow=new Date(date+'T12:00:00').getDay();
-  if(dow>=1&&dow<=5)hasWeekday=true;
-  rangeDays.push({date,dow,expired:date<todayStr});
+  const expired=date<todayStr;
+  const selected=overrides.has(date)?overrides.get(date):true;
+  items.push({date,dow,expired,active:!expired&&selected,extra:false});
  }
- const items=rangeDays.map(({date,dow,expired})=>{
-  const defaultActive=hasWeekday?(dow>=1&&dow<=5):true;
-  const selected=overrides.has(date)?overrides.get(date):defaultActive;
-  return {date,dow,expired,active:!expired&&selected,extra:false};
- });
  for(const date of extraDates){
   if(!validDate(date)||inRange.has(date)||date<todayStr)continue;
   const dow=new Date(date+'T12:00:00').getDay();
