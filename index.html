@@ -343,19 +343,44 @@ body.calFullscreenLock{overflow:hidden}
 .calendar.calSlidePrev{animation:calSlideFromLeft .18s cubic-bezier(.22,.61,.36,1)}
 @media(prefers-reduced-motion:reduce){.calendar.calSlideNext,.calendar.calSlidePrev{animation:none}}
 .blockAi{background:linear-gradient(180deg,#ebf4ff 0%,#f7faff 100%);border-color:#c6dcfb;border-top-color:#2563eb;box-shadow:0 8px 24px #1d4ed810;min-width:0;overflow:hidden}
-.blockAi.collapsed{padding-top:14px;padding-bottom:14px}
+.blockAi.collapsed,.blockLive.collapsed{padding:9px 16px;border-radius:15px;border-top-width:3px;box-shadow:0 4px 12px #1d4ed80a}
+.blockLive.collapsed{box-shadow:0 4px 12px #167a540a}
 .blockAi.collapsed:hover{border-color:#9dc0f8}
-.blockAi.collapsed .aiBlockHead{cursor:pointer;flex-wrap:nowrap;align-items:center}
-.blockAi.collapsed .blockTitleWrap{flex:1;min-width:0;align-items:center}
-.blockAi .aiHeadTrigger{cursor:pointer}
+.blockLive.collapsed:hover{border-color:#8cd6b6}
+.blockAi.collapsed .aiBlockHead{cursor:pointer;flex-wrap:nowrap;align-items:center;gap:10px}
+.blockAi.collapsed .blockTitleWrap{flex:1;min-width:0;align-items:center;gap:9px}
+.blockAi.collapsed .blockIcon,.blockLive.collapsed .blockIcon{width:30px;height:30px;border-radius:9px}
+.blockAi.collapsed .blockIcon .ico,.blockLive.collapsed .blockIcon .ico{width:16px;height:16px}
+.blockAi.collapsed .blockHead h2,.blockLive.collapsed .blockHead h2{font-size:15.5px;line-height:1.2;letter-spacing:-.2px}
+.blockAi.collapsed .blockTag,.blockLive.collapsed .blockTag{font-size:10px;padding:1px 6px}
+.blockAi.collapsed .blockLabelRow,.blockLive.collapsed .blockLabelRow{gap:6px}
+.blockAi.collapsed .aiStatusPill{font-size:10.5px;padding:1.5px 7px}
+.blockAi.collapsed .aiToggleBtn,.blockLive.collapsed .liveToggleBtn{padding:4px 9px;font-size:12px}
+.blockAi .aiHeadTrigger,.blockLive .liveHeadTrigger{cursor:pointer}
 .aiToggleBtn{border-color:#c6dcfb;color:#1e40af}
 .aiToggleBtn:hover:enabled{filter:none;background:#edf4ff;border-color:#93b8f7}
-.aiToggleBtn[aria-expanded="false"] .ico{transform:rotate(-90deg)}
-.blockLive{margin-top:20px}
+.aiToggleBtn[aria-expanded="false"] .ico,.liveToggleBtn[aria-expanded="false"] .ico{transform:rotate(-90deg)}
+.liveToggleBtn{border-color:#bce3d0;color:#147a57}
+.liveToggleBtn:hover:enabled{filter:none;background:#eaf8f1;border-color:#8cd6b6}
+.blockLive{margin-top:16px}
+.blockAi.collapsed+.blockLive{margin-top:10px}
+.blockLive.collapsed+.blockWork{margin-top:12px}
+.liveHeadActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none}
+.liveJumpShort{display:none}
+.blockLive.collapsed .liveBlockHead{cursor:pointer;flex-wrap:nowrap;align-items:center;gap:10px}
+.blockLive.collapsed .blockTitleWrap{flex:none;align-items:center;gap:9px}
+.blockLive.collapsed .liveCompactSummary{flex:1 1 auto;min-width:0;gap:5px}
+.blockLive.collapsed .liveCompactSummary .analyticsScope,.blockLive.collapsed .liveCompactSummary .upcomingPill{font-size:11px;padding:2px 7.5px}
+.blockLive.collapsed .liveCompactSummary .analyticsScope{background:white;border-color:#cde9dc;color:#485468}
+.blockLive.collapsed .liveJumpBtn{padding:4px 9px;font-size:12px;gap:5px}
+.blockLive.collapsed .liveJumpBtn .ico{width:14px;height:14px}
+.upcomingPanelHead{padding:11px 20px;border-bottom:1px solid #e7e9f0;background:#fafbfe}
+.upcomingPanelHead .upcomingHeadMain{gap:5px}
+.upcomingPanelHead .analyticsHeadTitle{font-size:15.5px}
 .blockIcon.ai{background:#d7e8ff;color:#1d4ed8}
 .blockTag.ai{background:#2563eb;color:white}
 .aiHeadActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.aiStatusPill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e8f0fe;color:#1e40af;border:1px solid #c9ddfc;white-space:nowrap}
+.aiStatusPill{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e8f0fe;color:#1e40af;border:1px solid #c9ddfc;white-space:nowrap}
 .aiStatusPill.ready{background:#e6f7ef;color:#147a57;border-color:#c2ead6}
 .aiStatusPill.warn{background:#fff4de;color:#93610a;border-color:#f2dca8}
 .aiCard{margin-top:12px;background:white;border:1px solid #cfe0fa;border-radius:15px;box-shadow:0 3px 10px #1e3a8a0a;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;min-width:0;max-width:100%;overflow:hidden}
@@ -420,9 +445,32 @@ body.calFullscreenLock{overflow:hidden}
 .aiDots i:nth-child(3){animation-delay:.36s}
 @keyframes aiPulse{0%,80%,100%{opacity:.28;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.aiDots i{animation:none;opacity:.8}}
+@media(max-width:860px){
+ .blockLive.collapsed .liveBlockHead{flex-wrap:wrap;gap:6px 8px}
+ .blockLive.collapsed .blockTitleWrap{order:1;flex:1 1 auto;min-width:0}
+ .blockLive.collapsed .liveHeadActions{order:2}
+ .blockLive.collapsed .liveCompactSummary{order:3;flex:1 0 100%;padding-top:1px}
+}
 @media(max-width:760px){
- .blockAi.collapsed{padding-top:12px;padding-bottom:12px}
- .blockLive{margin-top:16px}
+ .blockAi.collapsed,.blockLive.collapsed{padding:8px 11px;border-radius:13px}
+ .blockAi.collapsed .blockIcon,.blockLive.collapsed .blockIcon{width:28px;height:28px;border-radius:8px}
+ .blockAi.collapsed .blockIcon .ico,.blockLive.collapsed .blockIcon .ico{width:15px;height:15px}
+ .blockAi.collapsed .blockHead h2,.blockLive.collapsed .blockHead h2{font-size:14.5px}
+ .blockAi.collapsed .aiModelSuffix,.blockAi.collapsed .aiStatusLong{display:none}
+ .blockAi.collapsed .aiToggleBtn,.blockLive.collapsed .liveToggleBtn{padding:3.5px 8px;font-size:11.5px;gap:3px}
+ .blockAi.collapsed .aiToggleBtn .ico,.blockLive.collapsed .liveToggleBtn .ico{width:14px;height:14px}
+ .blockLive{margin-top:12px}
+ .blockAi.collapsed+.blockLive{margin-top:8px}
+ .blockLive.collapsed+.blockWork{margin-top:10px}
+ .blockLive.collapsed .blockTitleWrap{gap:7px}
+ .blockLive.collapsed .liveHeadActions{gap:5px}
+ .blockLive.collapsed .liveCompactSummary{gap:4px 5px}
+ .blockLive.collapsed .liveCompactSummary .analyticsScope,.blockLive.collapsed .liveCompactSummary .upcomingPill{font-size:10.5px;padding:1.5px 7px}
+ .blockLive.collapsed .liveJumpFull{display:none}
+ .blockLive.collapsed .liveJumpShort{display:inline}
+ .blockLive.collapsed .liveJumpBtn{padding:3.5px 7px;font-size:11.5px;gap:4px}
+ .upcomingPanelHead{padding:10px 12px}
+ .upcomingPanelHead .analyticsHeadTitle{font-size:14.5px}
  .aiCard{padding:11px 11px;gap:9px;border-radius:13px}
  .aiChips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
  .aiChips::-webkit-scrollbar{display:none}
@@ -435,6 +483,10 @@ body.calFullscreenLock{overflow:hidden}
  .aiDraftCard{padding:10px 11px;gap:7px}
  .aiRetryBtn{padding:4px 8px;font-size:11px}
  .aiMsg.user .aiBubble{max-width:calc(100% - 66px)}
+}
+@media(max-width:380px){
+ .blockLive.collapsed .liveJumpShort{display:none}
+ .blockLive.collapsed .liveJumpBtn{padding:4px 6px}
 }
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
@@ -462,7 +514,7 @@ body.calFullscreenLock{overflow:hidden}
   </form>
  </div>
 </section>
-<main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi collapsed" aria-labelledby="aiBlockTitle"></section><section class="workspaceBlock blockLive" aria-labelledby="liveBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon live" data-icon="clock"></span><div><div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div><p>掌握目前進行中、今天已上完，以及今明後天的課程。</p></div></div><button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline"><i data-icon="calendar"></i><span>在時間軸看今日</span></button></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程"></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
+<main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi collapsed" aria-labelledby="aiBlockTitle"></section><section id="liveSection" class="workspaceBlock blockLive collapsed" aria-labelledby="liveBlockTitle"><div id="liveHead"></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程" hidden></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
 <div id="portableBar" hidden class="between hint" role="region" aria-label="檔案儲存"><span id="portableInfo"></span><button class="btn primary sm" type="button" data-act="saveHtml">儲存含資料 HTML</button></div>
 <p id="startupHelp" class="wrap hint">若畫面沒有顯示名單分頁，請將 index.html 下載到裝置，以啟用 JavaScript 的瀏覽器開啟。</p>
 <input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div hidden class="overlay pickerOverlay" id="pickerOverlay"><section class="dialog pickerDialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" tabindex="-1"><div class="head between"><h2 id="pickerTitle"></h2><button class="icon" aria-label="關閉選單" data-picker-close><i data-icon="close"></i></button></div><div id="pickerBody"></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -686,7 +738,9 @@ function clearCloudWorkspace(){
  $('analyticsView').hidden=true;
  aiPanelExpanded=false;
  resetAiChat(false);
- for(const id of ['aiAssistant','stats','analytics','upcoming','content','side','tabs'])$(id).replaceChildren();
+ $('liveSection')?.classList.add('collapsed');
+ $('upcoming').hidden=true;
+ for(const id of ['aiAssistant','liveHead','stats','analytics','upcoming','content','side','tabs'])$(id).replaceChildren();
  setCloudWorkspace(false);
 }
 async function checkAppUpdate(){
@@ -1745,6 +1799,9 @@ function lessonWindow(s,now,todayStr){
  return {state:'upcoming',startMs:dayEndMs,endMs:dayEndMs,durationMs:0,untimed:true};
 }
 function renderUpcoming(){
+ const liveSection=$('liveSection'),liveHead=$('liveHead'),upcomingEl=$('upcoming');
+ if(!liveSection||!liveHead||!upcomingEl)return;
+ liveSection.classList.toggle('collapsed',!upcomingPanelExpanded);
  const now=new Date(),todayStr=iso(now);
  const todayNoon=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const todayMidnight=todayNoon.getTime(),dayMs=24*60*60*1000;
@@ -1768,8 +1825,33 @@ function renderUpcoming(){
   '<span class="analyticsScope">目前 '+currentEntries.length+' 堂</span>'+
   '<span class="'+(soonEntries.length?'upcomingPill today':'analyticsScope')+'">即將到來 '+soonEntries.length+' 堂</span>'+
   '<span class="analyticsScope">明後天 '+futureEntries.length+' 堂</span>';
- const head='<button type="button" class="analyticsHeadToggle between" data-act="toggleUpcomingPanel" aria-expanded="'+upcomingPanelExpanded+'"><span class="upcomingHeadMain"><span class="analyticsHeadTitle">'+icon('clock')+'<span>目前與接下來的課程</span></span><span class="upcomingHeadSummary">'+summary+'</span></span><span class="analyticsToggleBtn">'+(upcomingPanelExpanded?'收合':'展開')+icon('down')+'</span></button>';
- if(!upcomingPanelExpanded){$('upcoming').innerHTML=head;return}
+ const jumpBtn='<button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline" title="在時間軸看今日" aria-label="在時間軸看今日">'+icon('calendar')+'<span class="liveJumpFull">在時間軸看今日</span><span class="liveJumpShort">今日</span></button>';
+ const toggleBtn='<button type="button" class="analyticsToggleBtn liveToggleBtn" data-act="toggleUpcomingPanel" aria-expanded="'+upcomingPanelExpanded+'" aria-controls="upcoming"><span>'+(upcomingPanelExpanded?'收起':'展開')+'</span>'+icon('down')+'</button>';
+ if(!upcomingPanelExpanded){
+  liveHead.innerHTML=
+   '<div class="blockHead between liveBlockHead" data-act="toggleUpcomingPanel">'+
+    '<div class="blockTitleWrap">'+
+     '<span class="blockIcon live">'+icon('clock')+'</span>'+
+     '<div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div>'+
+    '</div>'+
+    '<div class="upcomingHeadSummary liveCompactSummary">'+summary+'</div>'+
+    '<div class="liveHeadActions">'+jumpBtn+toggleBtn+'</div>'+
+   '</div>';
+  upcomingEl.hidden=true;
+  upcomingEl.innerHTML='';
+  return;
+ }
+ liveHead.innerHTML=
+  '<div class="blockHead between liveBlockHead">'+
+   '<div class="blockTitleWrap liveHeadTrigger" data-act="toggleUpcomingPanel">'+
+    '<span class="blockIcon live">'+icon('clock')+'</span>'+
+    '<div><div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div>'+
+    '<p>掌握目前進行中、今天已上完，以及今明後天的課程。</p></div>'+
+   '</div>'+
+   '<div class="liveHeadActions">'+jumpBtn+toggleBtn+'</div>'+
+  '</div>';
+ upcomingEl.hidden=false;
+ const head='<div class="upcomingPanelHead between"><span class="upcomingHeadMain"><span class="analyticsHeadTitle">'+icon('clock')+'<span>目前與接下來的課程</span></span><span class="upcomingHeadSummary">'+summary+'</span></span></div>';
  const colors=coachColors();
  const act=canEdit()?'edit':'viewLesson';
  function renderRow({s,win}){
@@ -2813,10 +2895,10 @@ function renderAiAssistant(){
  const isCloudReady=Boolean(cloud&&cloudUser);
  const isReady=isCloudReady&&Boolean(cfg.workerUrl);
  const statusPill=!isCloudReady
-  ?'<span class="aiStatusPill warn">需登入雲端帳號</span>'
+  ?'<span class="aiStatusPill warn">需登入<span class="aiStatusLong">雲端帳號</span></span>'
   :isReady
-   ?'<span class="aiStatusPill ready">已連線 · '+e(cfg.model)+'</span>'
-   :'<span class="aiStatusPill warn">待設定代理網址</span>';
+   ?'<span class="aiStatusPill ready">已連線<span class="aiModelSuffix"> · '+e(cfg.model)+'</span></span>'
+   :'<span class="aiStatusPill warn">待設定<span class="aiStatusLong">代理網址</span></span>';
  const toggleBtn='<button type="button" class="analyticsToggleBtn aiToggleBtn" data-act="toggleAiPanel" aria-expanded="'+aiPanelExpanded+'" aria-controls="aiCardBody"><span>'+(aiPanelExpanded?'收起':'展開')+'</span>'+icon('down')+'</button>';
  if(!aiPanelExpanded){
   const activityPill=aiLoading
@@ -2828,8 +2910,7 @@ function renderAiAssistant(){
    '<div class="blockHead between aiBlockHead" data-act="toggleAiPanel">'+
     '<div class="blockTitleWrap">'+
      '<span class="blockIcon ai">'+icon('spark')+'</span>'+
-     '<div><div class="blockLabelRow"><h2 id="aiBlockTitle">AI助理</h2><span class="blockTag ai">AI</span>'+statusPill+activityPill+'</div>'+
-     '<p>直接用中文詢問今日課況、教練空檔、學生進度與排課分析。</p></div>'+
+     '<div class="blockLabelRow"><h2 id="aiBlockTitle">AI助理</h2><span class="blockTag ai">AI</span>'+statusPill+activityPill+'</div>'+
     '</div>'+
     '<div class="aiHeadActions">'+toggleBtn+'</div>'+
    '</div>';
@@ -4400,7 +4481,7 @@ document.addEventListener('click',ev=>{
   return;
  }
  if(act==='toggleAnalytics'){analyticsExpanded=!analyticsExpanded;preserveScroll(()=>renderStats());restoreFocus($('analytics').querySelector('[data-act="toggleAnalytics"]'),ev);return}
- if(act==='toggleUpcomingPanel'){upcomingPanelExpanded=!upcomingPanelExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingPanel"]'),ev);return}
+ if(act==='toggleUpcomingPanel'){upcomingPanelExpanded=!upcomingPanelExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('liveSection').querySelector('button[data-act="toggleUpcomingPanel"]'),ev);return}
  if(act==='toggleUpcomingCurrent'){upcomingCurrentExpanded=!upcomingCurrentExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingCurrent"]'),ev);return}
  if(act==='toggleUpcomingSoon'){upcomingSoonExpanded=!upcomingSoonExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingSoon"]'),ev);return}
  if(act==='toggleUpcomingFuture'){upcomingFutureExpanded=!upcomingFutureExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingFuture"]'),ev);return}
@@ -4483,7 +4564,7 @@ $('file').addEventListener('change',async ev=>{
 });
 setInterval(()=>{
  if($('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
- if(!$('upcoming').contains(document.activeElement))renderUpcoming();
+ if(!$('liveSection').contains(document.activeElement))renderUpcoming();
  if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&calendarView==='day'&&calendarDate===today()&&!$('content').contains(document.activeElement)&&!hasCloudDraft())renderContent();
 },60000);
 initialize().catch(()=>{
