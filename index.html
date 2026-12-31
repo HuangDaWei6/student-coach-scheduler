@@ -2368,72 +2368,58 @@ function workbookZip(files){
  end.setUint32(16,offset,true);
  return new Blob([...parts,...directory,end.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function hslToArgb(h,s,l){
- h=((h%360)+360)%360;s/=100;l/=100;
- const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs(((h/60)%2)-1)),m=l-c/2;
- const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
- return 'FF'+[r,g,b].map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
-}
 function exportCoachHours(){
  const report=coachHoursReport();
  if(!report.entries.length)return;
- const colors=coachColors();
  const totalLabel=report.missingRates?'合計（金額僅計已設定時薪）':'合計';
  const xmlText=value=>e(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
- const fonts=['<font><sz val="11"/><color rgb="FF1E233A"/><name val="Microsoft JhengHei"/></font>'];
+ const fonts=['<font><sz val="11"/><color rgb="FF1E293B"/><name val="Microsoft JhengHei"/></font>'];
  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'];
  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
  const fontMap=new Map(),fillMap=new Map(),borderMap=new Map(),xfMap=new Map();
  const addItem=(list,map,xml)=>{if(map.has(xml))return map.get(xml);const id=list.length;list.push(xml);map.set(xml,id);return id};
- const makeFont=({size=11,color='FF1E233A',bold=false,italic=false}={})=>addItem(fonts,fontMap,'<font>'+(bold?'<b/>':'')+(italic?'<i/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Microsoft JhengHei"/></font>');
+ const makeFont=({size=11,color='FF1E293B',bold=false,italic=false}={})=>addItem(fonts,fontMap,'<font>'+(bold?'<b/>':'')+(italic?'<i/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Microsoft JhengHei"/></font>');
  const makeFill=rgb=>addItem(fills,fillMap,'<fill><patternFill patternType="solid"><fgColor rgb="'+rgb+'"/><bgColor indexed="64"/></patternFill></fill>');
  const sideXml=(tag,spec)=>spec?'<'+tag+' style="'+spec.style+'"><color rgb="'+spec.color+'"/></'+tag+'>':'<'+tag+'/>';
  const makeBorder=({left,right,top,bottom}={})=>addItem(borders,borderMap,'<border>'+sideXml('left',left)+sideXml('right',right)+sideXml('top',top)+sideXml('bottom',bottom)+'<diagonal/></border>');
  const makeXf=({numFmtId=0,fontId=0,fillId=0,borderId=0,h='left',v='center',indent=0}={})=>addItem(xfs,xfMap,'<xf numFmtId="'+numFmtId+'" fontId="'+fontId+'" fillId="'+fillId+'" borderId="'+borderId+'" xfId="0"'+(numFmtId?' applyNumberFormat="1"':'')+' applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+h+'" vertical="'+v+'"'+(indent?' indent="'+indent+'"':'')+'/></xf>');
  const hoursFmtId=val=>{const rem=Math.abs(Math.round(val*100))%100;return rem===0?164:rem%10===0?165:166};
  const moneyFmtId=val=>Math.abs(Math.round(val*100))%100===0?167:168;
- const thinGrid={style:'thin',color:'FFE2E5F0'};
+ const thinGrid={style:'thin',color:'FFE2E8F0'};
  const headFont=makeFont({size:12,color:'FFFFFFFF',bold:true});
- const headFill=makeFill('FF5146CC');
- const headBorder=makeBorder({left:{style:'thin',color:'FF6B62D6'},right:{style:'thin',color:'FF6B62D6'},top:{style:'thin',color:'FF5146CC'},bottom:{style:'medium',color:'FF3B31A3'}});
+ const headFill=makeFill('FF2C3A57');
+ const headBorder=makeBorder({left:{style:'thin',color:'FF3E4E6E'},right:{style:'thin',color:'FF3E4E6E'},top:{style:'thin',color:'FF2C3A57'},bottom:{style:'medium',color:'FF1E293B'}});
  const headCenterXf=makeXf({fontId:headFont,fillId:headFill,borderId:headBorder,h:'center'});
- const hoursActiveFont=makeFont({size:11,color:'FF1E233A',bold:true});
- const hoursZeroFont=makeFont({size:11,color:'FF94A3B8'});
- const moneyActiveFont=makeFont({size:11,color:'FF0F5132',bold:true});
- const moneyZeroFont=makeFont({size:11,color:'FF94A3B8'});
- const missingActiveFont=makeFont({size:11,color:'FF9A5B13',italic:true});
- const missingZeroFont=makeFont({size:11,color:'FF94A3B8',italic:true});
- const totalFill=makeFill('FFEAE8FA');
- const totalBorderLeft=makeBorder({left:{style:'medium',color:'FF5146CC'},right:thinGrid,top:{style:'medium',color:'FF5146CC'},bottom:{style:'double',color:'FF5146CC'}});
- const totalBorderMid=makeBorder({left:thinGrid,right:thinGrid,top:{style:'medium',color:'FF5146CC'},bottom:{style:'double',color:'FF5146CC'}});
- const totalBorderRight=makeBorder({left:thinGrid,right:{style:'thin',color:'FFC7C3EC'},top:{style:'medium',color:'FF5146CC'},bottom:{style:'double',color:'FF5146CC'}});
- const totalLabelXf=makeXf({fontId:makeFont({size:12,color:'FF1E1B4B',bold:true}),fillId:totalFill,borderId:totalBorderLeft,h:'left',indent:1});
+ const nameFont=makeFont({size:11,color:'FF1E293B',bold:true});
+ const activeNumFont=makeFont({size:11,color:'FF0F172A',bold:true});
+ const zeroNumFont=makeFont({size:11,color:'FF94A3B8'});
+ const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
+ const evenFill=makeFill('FFFFFFFF');
+ const oddFill=makeFill('FFF6F8FB');
+ const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
+ const totalFill=makeFill('FFE8EEF6');
+ const totalBorder=makeBorder({left:thinGrid,right:thinGrid,top:{style:'medium',color:'FF2C3A57'},bottom:{style:'double',color:'FF2C3A57'}});
+ const totalFont=makeFont({size:12,color:'FF0F172A',bold:true});
+ const totalLabelXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'left',indent:1});
  const totalHours=report.minutes/60;
- const totalHoursXf=makeXf({numFmtId:hoursFmtId(totalHours),fontId:makeFont({size:12,color:'FF1E1B4B',bold:true}),fillId:totalFill,borderId:totalBorderMid,h:'center'});
- const totalMoneyXf=makeXf({numFmtId:moneyFmtId(report.amount),fontId:makeFont({size:12,color:'FF0F5132',bold:true}),fillId:totalFill,borderId:totalBorderRight,h:'right',indent:1});
+ const totalHoursXf=makeXf({numFmtId:hoursFmtId(totalHours),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
+ const totalMoneyXf=makeXf({numFmtId:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
  const cellStr=(ref,styleId,text)=>'<c r="'+ref+'" s="'+styleId+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(text)+'</t></is></c>';
  const cellNum=(ref,styleId,value,formula='')=>'<c r="'+ref+'" s="'+styleId+'">'+(formula?'<f>'+formula+'</f>':'')+'<v>'+value+'</v></c>';
  const sheetRows=['<row r="1" ht="28" customHeight="1">'+cellStr('A1',headCenterXf,'教練')+cellStr('B1',headCenterXf,'時數')+cellStr('C1',headCenterXf,'總金額')+'</row>'];
  report.entries.forEach((entry,idx)=>{
   const rowNum=idx+2;
-  const hue=colors.get(entry.id)??Math.round((252+idx*137.508)%360);
-  const accentColor=hslToArgb(hue,62,48);
-  const nameFill=makeFill(hslToArgb(hue,72,93));
-  const rowFill=makeFill(hslToArgb(hue,72,97));
-  const nameFont=makeFont({size:11,color:hslToArgb(hue,58,28),bold:true});
-  const nameBorder=makeBorder({left:{style:'medium',color:accentColor},right:thinGrid,top:thinGrid,bottom:thinGrid});
-  const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
-  const nameXf=makeXf({fontId:nameFont,fillId:nameFill,borderId:nameBorder,h:'left',indent:1});
+  const rowFill=idx%2===0?evenFill:oddFill;
+  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:dataBorder,h:'left',indent:1});
   const hours=entry.minutes/60;
-  const hasHours=entry.minutes>0;
-  const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:hasHours?hoursActiveFont:hoursZeroFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+  const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:entry.minutes>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'center'});
   let amountCell;
   if(entry.amount===null){
-   const missingXf=makeXf({fontId:hasHours?missingActiveFont:missingZeroFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+   const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:dataBorder,h:'center'});
    amountCell=cellStr('C'+rowNum,missingXf,'未設定時薪');
   }else{
-   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount>0?moneyActiveFont:moneyZeroFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
+   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
    amountCell=cellNum('C'+rowNum,amountXf,entry.amount);
   }
   sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,hoursXf,hours)+amountCell+'</row>');
