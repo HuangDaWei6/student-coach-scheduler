@@ -358,6 +358,27 @@ body.calFullscreenLock{overflow:hidden}
 .modeChoice.group.active{border-color:#1e9e6f;background:#eaf8f1;color:#146a4e;box-shadow:0 0 0 2px #1e9e6f24}
 .modeChoice.group.active small{color:#1b7e5b}
 .modePrompt{padding:14px 12px;border-radius:10px;border:1px dashed #d6d9e8;background:#fafbfe;color:#666e85;font-size:12.5px;text-align:center;line-height:1.55}
+.groupPatternBox{display:grid;gap:12px;padding:12px;border-radius:11px;border:1.5px solid #dfe2ef;background:#f8f8fd;transition:border-color .15s ease,background .15s ease}
+.groupPatternBox.isCamp{border-color:#c4e6d5;background:#f5fbf8}
+.campWeekdayBar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.campWeekdayBtn{border:1px solid #d5dbe8;background:white;color:#626980;border-radius:7px;padding:6px 0;font-size:12px;font-weight:700;text-align:center;transition:all .12s ease}
+.campWeekdayBtn:hover:enabled{filter:none;border-color:#8ed4b7;background:#eefaf4;color:#146a4e}
+.campWeekdayBtn.active{background:#1e9e6f;border-color:#1e9e6f;color:white}
+.campWeekdayBtn.active:hover:enabled{background:#17875d;border-color:#17875d;color:white}
+.campWeekdayBtn.wknd:not(.active){background:#f6f7fb;color:#98a0b5}
+.campPreview{display:grid;gap:7px;padding-top:8px;border-top:1px dashed #cde3d7}
+.campPreviewHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#186c4f}
+.campPreviewHead small{font-weight:500;color:#5a7a6d}
+.campDateChips{display:flex;flex-wrap:wrap;gap:5px;max-height:132px;overflow-y:auto}
+.campDateChip{border:1px solid #b9e2ce;background:white;color:#146a4e;border-radius:7px;padding:3px 7px;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;gap:3px;transition:all .12s ease}
+.campDateChip:hover:enabled{filter:none;background:#eaf8f1;border-color:#7ccaa6}
+.campDateChip.skipped{background:#f1f3f8;border-color:#d7dce8;color:#8f96aa;text-decoration:line-through}
+.campDateChip.expired{background:#f4f5f9;border-color:#e3e5ef;color:#a3aab9;cursor:not-allowed;opacity:.75}
+.campDateChip.conflict{border-color:#e4a93c;background:#fff6df;color:#8a5607}
+.campConflictBox{font-size:11.5px;color:#8a5607;background:#fff5da;border:1px solid #f0d799;border-radius:8px;padding:7px 9px;display:grid;gap:3px;line-height:1.45}
+.campConflictBox strong{color:#6e4304}
+.seriesInfoNote{padding:10px 12px;border-radius:9px;background:#f4f5fc;border:1px solid #dfe2ef;display:grid;gap:2px;font-size:12px;color:#4f576f}
+.seriesInfoNote strong{color:#23283e;font-size:12.5px}
 .blockWork{min-height:calc(100dvh - 24px)}
 .calendar.weekTimeline{display:block;min-width:0}
 .weekBoard{display:flex;flex-direction:column;min-width:0;background:white}
@@ -716,6 +737,14 @@ let db={students:[],coaches:[],schedules:[]},tab='overview',view='calendar',cale
 let unreadableRaw=null,sessionOnly=false,storageProblem='';
 let groupMode=false;
 let createScheduleType='';
+let createGroupPattern='regular';
+let campWeekdays=[1,2,3,4,5];
+let campSkippedDates=new Set();
+function resetGroupCampState(){
+ createGroupPattern='regular';
+ campWeekdays=[1,2,3,4,5];
+ campSkippedDates=new Set();
+}
 let coachHoursMonth=today().slice(0,7);
 const defaultRosterLimit=2;
 let rosterExpanded={students:false,coaches:false};
@@ -818,7 +847,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
 let cloudCanEdit=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','toggleCampWeekday','toggleCampSkip']);
 const dirtyForms=new WeakSet();
 document.addEventListener('input',ev=>{
  const input=ev.target;
@@ -834,6 +863,7 @@ document.addEventListener('input',ev=>{
  if(!form)return;
  dirtyForms.add(form);
  if(input.matches('[data-participant-search]'))refreshParticipantResults(form);
+ if(form.dataset.group==='schedules'&&input.name==='repeatWeeks')refreshCampPreview(form);
 });
 function hasCloudDraft(){
  return !!modalAction||!!$('dialogBody').querySelector('form')||dirtyForms.has($('side').querySelector('form'));
@@ -857,6 +887,7 @@ function clearCloudWorkspace(){
  tab='overview';
  groupMode=false;
  createScheduleType='';
+ resetGroupCampState();
  view='calendar';
  calendarView='month';
  calendarDate=today();
@@ -1407,6 +1438,142 @@ function weeklyClasses(first,weeks){
   date:new Date(start+index*weekMs).toISOString().slice(0,10)
  }));
 }
+function mondayOfDate(val){
+ if(!validDate(val))return '';
+ const d=new Date(val+'T12:00:00');
+ const diff=d.getDay()===0?-6:1-d.getDay();
+ d.setDate(d.getDate()+diff);
+ return iso(d);
+}
+function defaultCampMonday(base=today()){
+ const d=new Date(base+'T12:00:00');
+ const day=d.getDay();
+ if(day!==1)d.setDate(d.getDate()+(day===0?1:8-day));
+ return iso(d);
+}
+function formatCampWeekRange(val,placeholder='請選擇上課週'){
+ if(!validDate(val))return placeholder;
+ const mon=mondayOfDate(val);
+ const fri=new Date(Date.parse(mon+'T00:00:00Z')+4*86400000).toISOString().slice(0,10);
+ return mon.replace(/-/g,'/')+'（一）– '+fri.slice(5).replace('-','/')+'（五）';
+}
+function isWeeklySeries(series){
+ if(!Array.isArray(series)||series.length<=1)return true;
+ const sorted=series.slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const weekMs=7*86400000;
+ for(let i=1;i<sorted.length;i++){
+  if(Date.parse(sorted[i].date+'T00:00:00Z')-Date.parse(sorted[i-1].date+'T00:00:00Z')!==weekMs)return false;
+ }
+ return true;
+}
+function campPlanDates(startDate,terms,weekdaysList=campWeekdays,skipped=campSkippedDates,now=new Date()){
+ if(!validDate(startDate)||!Number.isSafeInteger(terms)||terms<1)return null;
+ const mon=mondayOfDate(startDate);
+ const monMs=Date.parse(mon+'T00:00:00Z');
+ const dayMs=86400000;
+ const lastYear=new Date(monMs+(terms*7-1)*dayMs).getUTCFullYear();
+ if(!(lastYear<=9999))return null;
+ const order=[1,2,3,4,5,6,0].filter(d=>weekdaysList.includes(d));
+ const todayStr=iso(now);
+ const items=[];
+ for(let t=0;t<terms;t++){
+  for(const dow of order){
+   const offset=dow===0?6:dow-1;
+   const date=new Date(monMs+(t*7+offset)*dayMs).toISOString().slice(0,10);
+   const expired=date<todayStr;
+   const isSkipped=skipped.has(date);
+   items.push({date,dow,term:t+1,expired,skipped:isSkipped,active:!expired&&!isSkipped});
+  }
+ }
+ return items;
+}
+function campClasses(first,terms,weekdaysList=campWeekdays,skipped=campSkippedDates){
+ const plan=campPlanDates(first.date,terms,weekdaysList,skipped);
+ if(!plan)return null;
+ const active=plan.filter(item=>item.active);
+ if(!active.length)return [];
+ const termCounts=new Map();
+ for(const item of active)termCounts.set(item.term,(termCounts.get(item.term)||0)+1);
+ const termSeriesIds=new Map();
+ let usedFirstId=false;
+ return active.map(item=>{
+  const id=usedFirstId?freshId():first.id;
+  usedFirstId=true;
+  const multiInTerm=(termCounts.get(item.term)||0)>1;
+  let seriesId;
+  if(multiInTerm){
+   if(!termSeriesIds.has(item.term))termSeriesIds.set(item.term,id);
+   seriesId=termSeriesIds.get(item.term);
+  }
+  const lesson={...first,id,date:item.date};
+  if(seriesId)lesson.seriesId=seriesId;
+  else delete lesson.seriesId;
+  return lesson;
+ });
+}
+function refreshCampPreview(form){
+ const host=form?.querySelector('[data-camp-preview]');
+ if(!host)return;
+ const dateInput=form.elements.namedItem('date');
+ const timeSelect=form.elements.namedItem('time');
+ const durSelect=form.elements.namedItem('durationMinutes');
+ const termsInput=form.elements.namedItem('repeatWeeks');
+ const coachSelect=form.elements.namedItem('coachId');
+ const dateVal=dateInput?.value||'';
+ const rawTerms=Number(termsInput?.value);
+ const terms=Number.isInteger(rawTerms)&&rawTerms>=1?Math.min(rawTerms,52):1;
+ const plan=campPlanDates(dateVal,terms,campWeekdays,campSkippedDates)||[];
+ const active=plan.filter(item=>item.active);
+ const firstActiveDate=active[0]?.date||(validDate(dateVal)?dateVal:today());
+ if(timeSelect&&timeSelect.dataset.campTimeDate!==firstActiveDate){
+  const curTime=timeSelect.value;
+  const keep=curTime&&selectableLessonTime(firstActiveDate,curTime)?curTime:'';
+  timeSelect.innerHTML=lessonTimeOptions(firstActiveDate,keep);
+  timeSelect.dataset.campTimeDate=firstActiveDate;
+  syncPickerLabel(timeSelect);
+ }
+ const timeVal=timeSelect?.value||'';
+ const durVal=Number(durSelect?.value)||durationRange.min;
+ const coachId=coachSelect?.value||'';
+ const coachObj=db.coaches.find(c=>c.id===coachId);
+ const participantIds=[...new Set(new FormData(form).getAll('participantId'))];
+ const participants=participantIds.map(id=>db.students.find(st=>st.id===id)).filter(Boolean).map(({id,name})=>({id,name}));
+ const conflictDates=new Set();
+ let conflicts=[];
+ if(timeVal&&active.length){
+  const previewRecords=active.map(item=>({
+   date:item.date,time:timeVal,durationMinutes:durVal,coachId,coachName:coachObj?.name||'',participants,mode:'group'
+  }));
+  conflicts=findDraftConflicts(previewRecords);
+  for(const msg of conflicts){
+   const d=msg.slice(0,10);
+   if(validDate(d))conflictDates.add(d);
+  }
+ }
+ const shortMd=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10));
+ const chipsHtml=plan.map(item=>{
+  const label=shortMd(item.date)+'('+weekdays[item.dow]+')';
+  if(item.expired){
+   return '<button type="button" class="campDateChip expired" disabled title="此日期已過期">'+label+' 已過</button>';
+  }
+  const hasConflict=item.active&&conflictDates.has(item.date);
+  const cls='campDateChip'+(item.skipped?' skipped':'')+(hasConflict?' conflict':'');
+  const mark=item.skipped?'略':hasConflict?'⚠':'✓';
+  return '<button type="button" class="'+cls+'" data-act="toggleCampSkip" data-date="'+e(item.date)+'" aria-pressed="'+(!item.skipped)+'" title="'+(item.skipped?'點擊恢復此日排課':'點擊略過此日')+'">'+label+' '+mark+'</button>';
+ }).join('');
+ const conflictHtml=conflicts.length
+  ?'<div class="campConflictBox"><strong>⚠ 偵測到時段重疊（仍可送出或點日期略過）：</strong>'+conflicts.slice(0,4).map(c=>'<span>• '+e(c)+'</span>').join('')+(conflicts.length>4?'<span>…另有 '+(conflicts.length-4)+' 筆重疊</span>':'')+'</div>'
+  :'';
+ host.innerHTML=
+  '<div class="campPreviewHead"><span>排課日期 <small>（點日期可略過單天）</small></span><span>共 '+active.length+' 堂</span></div>'+
+  '<div class="campDateChips" role="group" aria-label="預覽排課日期">'+chipsHtml+'</div>'+
+  conflictHtml;
+ const submitBtn=form.querySelector('[data-camp-submit]');
+ if(submitBtn){
+  submitBtn.disabled=!db.students.length||!active.length;
+  submitBtn.innerHTML=icon('plus')+'新增團體課（共 '+active.length+' 堂）';
+ }
+}
 function button(act,label,ic='',cls='btn',extra=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" '+extra+'>'+ (ic?icon(ic):'')+label+'</button>'}
 function field(label,control,required=false,opt=false){return '<label class="field"><span>'+label+(required?' <em>*</em>':opt?' <small>（選填）</small>':'')+'</span>'+control+'</label>'}
 function formatPickerDate(val,placeholder='請選擇日期'){
@@ -1440,7 +1607,7 @@ function syncPickerLabel(el){
   text=el.selectedOptions[0]?.textContent||el.options[0]?.textContent||placeholder;
   isPlaceholder=!el.value&&text===placeholder;
  }else if(el.type==='date'){
-  text=formatPickerDate(el.value,placeholder||'請選擇日期');
+  text=el.dataset.campWeek==='1'?formatCampWeekRange(el.value,placeholder||'請選擇上課週'):formatPickerDate(el.value,placeholder||'請選擇日期');
   isPlaceholder=!validDate(el.value);
  }else if(el.type==='month'){
   text=formatPickerMonth(el.value,placeholder||'請選擇月份');
@@ -1491,6 +1658,7 @@ function addParticipant(form,person){
  refreshParticipantResults(form);
  updateParticipantValidity(form);
  dirtyForms.add(form);
+ refreshCampPreview(form);
  search.blur();
 }
 function lessonTimeOptions(date,selected){
@@ -1536,15 +1704,49 @@ function makeForm(group,item,draft=null){
  const coachSelectedLabel=coachList.find(c=>c.id===s.coachId)?.name||'（留白：待確認）';
  body+=pickerField('對應教練','<select class="pickerNative" name="coachId" tabindex="-1" aria-hidden="true">'+options(coachList,s.coachId,'（留白：待確認）')+'</select>',coachSelectedLabel,'選擇對應教練',false,true);
  if(!item)body+=button('addCoach','新增教練','plus','btn sm');
-  const date=s.date??today();
-  const timeLabel=s.time&&selectableLessonTime(date,s.time)?s.time:'請選擇時間';
+  const isCampCreate=groupClass&&!item&&createGroupPattern==='camp';
+  if(groupClass&&!item){
+   body+='<div class="groupPatternBox'+(isCampCreate?' isCamp':'')+'">'+
+    '<div class="field"><span>排課方式 <em>*</em></span><div class="modePicker" role="group" aria-label="選擇團體課排課方式">'+
+     '<button type="button" class="modeChoice'+(!isCampCreate?' active':'')+'" data-act="selectGroupPattern" data-pattern="regular" aria-pressed="'+(!isCampCreate)+'">常態班<small>每週固定日</small></button>'+
+     '<button type="button" class="modeChoice group'+(isCampCreate?' active':'')+'" data-act="selectGroupPattern" data-pattern="camp" aria-pressed="'+isCampCreate+'">育樂營<small>週一～五為一期</small></button>'+
+    '</div><input type="hidden" name="groupPattern" value="'+(isCampCreate?'camp':'regular')+'"></div>';
+  }
+  const date=s.date||(isCampCreate?defaultCampMonday():today());
   const durVal=lessonDuration(s);
   const durLabel=legacyDuration(durVal)?'保留原時數（'+durationLabel(durVal)+'）':durationLabel(durVal);
-  body+='<div class="pair">'+pickerField('上課日期','<input class="pickerNative" name="date" type="date" min="'+today()+'" value="'+e(date)+'" required tabindex="-1" aria-hidden="true">',formatPickerDate(date),'選擇上課日期',true)+pickerField('上課時間','<select class="pickerNative" name="time" required tabindex="-1" aria-hidden="true">'+lessonTimeOptions(date,s.time)+'</select>',timeLabel,'選擇上課時間',true,false,{grid:true,placeholder:'請選擇時間',isPlaceholder:timeLabel==='請選擇時間'})+'</div>';
-  body+=pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true);
-  const weeks=item?seriesLessons(item).length:(s.repeatWeeks??1);
-  const weeksHelp=item?'包含整批現有課程。增加會從最後一堂往後排，減少會從最後一堂開始移除未來課程。':'包含第一週。填 1 只排一堂，填 4 共排四堂。';
-  body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="'+weeks+'" required aria-describedby="repeatWeeksHelp'+(item?'Edit':'')+'"><small id="repeatWeeksHelp'+(item?'Edit':'')+'" class="muted">'+weeksHelp+'</small>',true);
+  if(isCampCreate){
+   const terms=s.repeatWeeks??1;
+   const initialPlan=campPlanDates(date,terms,campWeekdays,campSkippedDates)||[];
+   const firstActiveDate=initialPlan.find(p=>p.active)?.date||date;
+   const timeLabel=s.time&&selectableLessonTime(firstActiveDate,s.time)?s.time:'請選擇時間';
+   body+='<div class="pair">'+pickerField('上課週（週一～五）','<input class="pickerNative" name="date" type="date" data-camp-week="1" min="'+today()+'" value="'+e(date)+'" required tabindex="-1" aria-hidden="true">',formatCampWeekRange(date),'選擇上課週（自動對齊週一～五）',true)+pickerField('上課時間','<select class="pickerNative" name="time" data-camp-time-date="'+e(firstActiveDate)+'" required tabindex="-1" aria-hidden="true">'+lessonTimeOptions(firstActiveDate,s.time)+'</select>',timeLabel,'選擇上課時間',true,false,{grid:true,placeholder:'請選擇時間',isPlaceholder:timeLabel==='請選擇時間'})+'</div>';
+   body+=pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true);
+   body+=field('總期數','<input name="repeatWeeks" type="number" min="1" max="52" step="1" value="'+terms+'" required aria-describedby="repeatWeeksHelpCamp"><small id="repeatWeeksHelpCamp" class="muted">每期為週一～五。填 1 排一期（5 堂），填 2 連排兩期。</small>',true);
+   const dayOrder=[1,2,3,4,5,6,0];
+   body+='<div class="field"><span>上課星期 <small>（預設一～五，可微調）</small></span><div class="campWeekdayBar" role="group" aria-label="選擇上課星期">'+
+    dayOrder.map(d=>{
+     const active=campWeekdays.includes(d),wknd=d===0||d===6;
+     return '<button type="button" class="campWeekdayBtn'+(active?' active':'')+(wknd?' wknd':'')+'" data-act="toggleCampWeekday" data-day="'+d+'" aria-pressed="'+active+'">'+weekdays[d]+'</button>';
+    }).join('')+
+   '</div></div>';
+   body+='<div class="campPreview" data-camp-preview></div>';
+  }else{
+   const timeLabel=s.time&&selectableLessonTime(date,s.time)?s.time:'請選擇時間';
+   body+='<div class="pair">'+pickerField('上課日期','<input class="pickerNative" name="date" type="date" min="'+today()+'" value="'+e(date)+'" required tabindex="-1" aria-hidden="true">',formatPickerDate(date),'選擇上課日期',true)+pickerField('上課時間','<select class="pickerNative" name="time" required tabindex="-1" aria-hidden="true">'+lessonTimeOptions(date,s.time)+'</select>',timeLabel,'選擇上課時間',true,false,{grid:true,placeholder:'請選擇時間',isPlaceholder:timeLabel==='請選擇時間'})+'</div>';
+   body+=pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true);
+   const series=item?seriesLessons(item):[];
+   const weeklySeries=!item||isWeeklySeries(series);
+   if(weeklySeries){
+    const weeks=item?series.length:(s.repeatWeeks??1);
+    const weeksHelp=item?'包含整批現有課程。增加會從最後一堂往後排，減少會從最後一堂開始移除未來課程。':'包含第一週。填 1 只排一堂，填 4 共排四堂。';
+    body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="'+weeks+'" required aria-describedby="repeatWeeksHelp'+(item?'Edit':'')+'"><small id="repeatWeeksHelp'+(item?'Edit':'')+'" class="muted">'+weeksHelp+'</small>',true);
+   }else{
+    const sorted=series.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    body+='<div class="seriesInfoNote"><strong>所屬育樂營批次：共 '+series.length+' 堂</strong><span>'+sorted[0].date.replace(/-/g,'/')+' – '+sorted[sorted.length-1].date.replace(/-/g,'/')+'（儲存時可選擇只改這堂、後續或整批）</span></div><input type="hidden" name="repeatWeeks" value="'+series.length+'">';
+   }
+  }
+  if(groupClass&&!item)body+='</div>';
  }else{
   body+=field(name+'姓名',input('name','text',true,'輸入'+name+'姓名'),true)+field(isStudent?'聯絡資訊':'專長項目',input(isStudent?'contact':'specialty','text',false,isStudent?'電話、LINE 或 Email':'輸入專長項目'),false,true);
   if(!isStudent)body+=field('時薪（NT$）','<input name="hourlyRate" type="number" min="0" max="99999999" step="0.01" value="'+e(s.hourlyRate)+'" '+(item?'':'required')+'>',!item);
@@ -1552,7 +1754,8 @@ function makeForm(group,item,draft=null){
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
  const blocked=isSchedule&&!item&&!db.students.length;
  if(blocked)body+='<div class="hint">尚無學生資料，請先至'+button('gotoStudents','學生名單','','link')+'新增學生。</div>';
- const submit='<button type="submit" class="btn primary" '+(blocked?'disabled':'')+'>'+icon(item?'edit':'plus')+(item?'儲存變更':groupClass?'新增團體課':isSchedule?'新增個教課':'新增'+name)+'</button>';
+ const campSubmitAttr=groupClass&&!item&&createGroupPattern==='camp'?' data-camp-submit':'';
+ const submit='<button type="submit" class="btn primary"'+campSubmitAttr+' '+(blocked?'disabled':'')+'>'+icon(item?'edit':'plus')+(item?'儲存變更':groupClass?'新增團體課':isSchedule?'新增個教課':'新增'+name)+'</button>';
  const deleteLesson=item&&isSchedule?button('delete','刪除課程','trash','btn danger deleteLesson','data-id="'+e(s.id)+'"'):'';
  return '<form class="form" data-group="'+group+'" data-id="'+e(s.id)+'">'+body+(item?'<div class="actions row">'+deleteLesson+button('close','取消')+submit+'</div>':submit)+'</form>';
 }
@@ -3172,6 +3375,7 @@ function editAiScheduleDraft(msgIdx,draftId){
  if(!draft||!canEdit())return;
  tab='overview';
  createScheduleType=draft.mode==='group'?'group':'personal';
+ resetGroupCampState();
  render();
  const formDraft={
   ...draft,
@@ -3593,6 +3797,7 @@ function render(){
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增'+label+'</h2></div>'+closeBtn+'</div>'+body;
  }
  updateParticipantValidity($('side').querySelector('form'));
+ refreshCampPreview($('side').querySelector('form'));
  renderContent();
 }
 const coachName=s=>db.coaches.find(person=>person.id===s.coachId)?.name||s.coachName;
@@ -4868,10 +5073,12 @@ function confirmScheduleDeletion(item,name){
   }
  };
  if(series.length===1){ask(title,msg,'確認刪除',remove,true);return}
- openModal(title,'<div class="form"><p class="message">'+e(msg+'\n這堂課屬於多週排課。請選擇刪除範圍。')+'</p>'+seriesScopeButtons(item,series,'刪除','close','danger')+'</div>',remove);
+ const seriesDesc=isWeeklySeries(series)?'多週排課':'育樂營批次排課（共 '+series.length+' 堂）';
+ openModal(title,'<div class="form"><p class="message">'+e(msg+'\n這堂課屬於'+seriesDesc+'。請選擇刪除範圍。')+'</p>'+seriesScopeButtons(item,series,'刪除','close','danger')+'</div>',remove);
 }
 function confirmScheduleEdit(form,item,record,series,weeks){
- const difference=weeks-series.length;
+ const weekly=isWeeklySeries(series);
+ const difference=weekly?weeks-series.length:0;
  const removed=new Set();
  if(difference<0){
   const future=series.filter(s=>futureLesson(s.date,s.time)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
@@ -4889,7 +5096,8 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  const offset=Date.parse(record.date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z');
  const resizeMessage=difference?'總週數由 '+series.length+' 調整為 '+weeks+' 堂，將'+(difference>0?'在最後一堂後新增 '+difference+' 堂。':'移除最後 '+(-difference)+' 堂未來課程。'):'';
  const removedMessage=removed.has(item.id)?'目前編輯的這堂也會移除。':'';
- const scopeMessage=series.length>1?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於多週排課。請選擇要套用變更的範圍。'):'';
+ const batchLabel=weekly?'多週排課':'育樂營批次排課（共 '+series.length+' 堂）';
+ const scopeMessage=series.length>1?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於'+batchLabel+'。請選擇要套用變更的範圍。'):'';
  const controls=series.length>1?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary'):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
  form.hidden=true;
@@ -5092,20 +5300,21 @@ document.addEventListener('submit',async ev=>{
  if(!form.matches('form[data-group]'))return;ev.preventDefault();
  if(!canEdit())return;
  const {group,id}=form.dataset,record={id:id||freshId()};
- for(const control of form.elements){if(control.name&&control.name!=='participantId'&&control.name!=='repeatWeeks')record[control.name]=control.value.trim()}
- let additions=[record];
+ for(const control of form.elements){if(control.name&&control.name!=='participantId'&&control.name!=='repeatWeeks'&&control.name!=='groupPattern')record[control.name]=control.value.trim()}
+ let additions=[record],createdCampTerms=0;
  if(group==='schedules'){
   const old=db.schedules.find(x=>x.id===id);
   const formMode=form.elements.namedItem('mode')?.value||'';
   if(!old&&formMode!=='group'&&formMode!=='personal'){toast('請先選擇團體課或個教課。');return}
   const groupClass=old?isGroupClass(old):formMode==='group';
+  const isCampSubmit=!old&&groupClass&&form.elements.namedItem('groupPattern')?.value==='camp';
   const selected=[...new Set(new FormData(form).getAll('participantId'))];
   const available=new Map(members('students',old).map(person=>[person.id,person]));
   const participants=selected.map(id=>available.get(id));
   if(participants.length<minimumStudents(groupClass)){toast(groupClass?'團體課請至少選擇兩位學生。':'個教請至少選擇一位學生。');form.querySelector('[data-participant-search]').focus();return}
   if(participants.some(person=>!person)||!validDate(record.date)){toast('請選擇學生並填寫有效日期。');return}
   if(!validLessonTime(record.time)){toast('請選擇 07:00 至 23:30 之間的整點或半點上課時間。');focusFieldControl(form.elements.namedItem('time'));return}
-  if(!selectableLessonTime(record.date,record.time)){
+  if(!isCampSubmit&&!selectableLessonTime(record.date,record.time)){
    toast('請選擇當前時間往前 1 小時以內或未來的上課時間。');
    focusFieldControl(form.elements.namedItem(record.date<today()?'date':'time'));
    return;
@@ -5120,11 +5329,21 @@ document.addEventListener('submit',async ev=>{
   const coach=members('coaches',old).find(person=>person.id===record.coachId);
   record.coachName=coach?.name||'';
   const repeatInput=form.elements.namedItem('repeatWeeks');
-  const weeks=repeatInput.valueAsNumber;
-  if(!Number.isSafeInteger(weeks)||weeks<1){toast('請輸入至少 1 週的整數。');repeatInput.focus();return}
+  const weeks=Number(repeatInput.value);
+  if(!Number.isSafeInteger(weeks)||weeks<1||(isCampSubmit&&weeks>52)){toast(isCampSubmit?'請輸入 1 至 52 之間的整數期數。':'請輸入至少 1 週的整數。');repeatInput.focus();return}
   if(old){
    const series=seriesLessons(old);
-   if(series.length>1||weeks!==series.length){confirmScheduleEdit(form,old,record,series,weeks);return}
+   if(series.length>1||(isWeeklySeries(series)&&weeks!==series.length)){confirmScheduleEdit(form,old,record,series,weeks);return}
+  }else if(isCampSubmit){
+   additions=campClasses(record,weeks,campWeekdays,campSkippedDates);
+   if(!additions){toast('請填寫有效的期數，且最後一堂課須在西元 9999 年內。');repeatInput.focus();return}
+   if(!additions.length){toast('請至少保留一堂有效的上課日期。');return}
+   if(additions.some(lesson=>!selectableLessonTime(lesson.date,lesson.time))){
+    toast('所選時間已超過今日可排範圍，請調整上課時間或略過今日。');
+    focusFieldControl(form.elements.namedItem('time'));
+    return;
+   }
+   createdCampTerms=weeks;
   }else{
    additions=weeklyClasses(record,weeks);
    if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput.focus();return}
@@ -5173,20 +5392,23 @@ document.addEventListener('submit',async ev=>{
    select.add(new Option(record.name,record.id));
    select.value=record.id;
    syncPickerLabel(select);
+   refreshCampPreview(scheduleForm);
   }
   dirtyForms.add(scheduleForm);
   renderStats();
  }else{
   if(group==='schedules'){
-   calendarDate=record.date;
+   calendarDate=additions[0]?.date||record.date;
    if(!id){
     createScheduleType='';
+    resetGroupCampState();
     if(tab==='schedules')groupMode=record.mode==='group';
    }
   }
   render();
  }
- const message=additions.length>1?'已新增 '+additions.length+' 堂'+(record.mode==='group'?'團體課':'個教'):
+ const campNote=createdCampTerms>1?'（共 '+createdCampTerms+' 期）':'';
+ const message=additions.length>1?'已新增 '+additions.length+' 堂'+(record.mode==='group'?'團體課':'個教')+campNote:
   id?'已儲存變更':'已儲存'+({students:'學生',coaches:'教練',schedules:'排課'})[group];
  reportChange(message);
 });
@@ -5475,6 +5697,7 @@ document.addEventListener('click',ev=>{
    refreshParticipantResults(form);
    updateParticipantValidity(form);
    dirtyForms.add(form);
+   refreshCampPreview(form);
    form.querySelector('[data-participant-search]').focus();
   }
   return;
@@ -5487,19 +5710,70 @@ document.addEventListener('click',ev=>{
   const draft=hadFields?readScheduleDraft(form):null;
   const wasDirty=form&&dirtyForms.has(form);
   createScheduleType=nextMode;
+  if(nextMode==='personal')resetGroupCampState();
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
   const nextForm=$('side').querySelector('form');
   if(wasDirty&&nextForm)dirtyForms.add(nextForm);
   updateParticipantValidity(nextForm);
+  refreshCampPreview(nextForm);
+  return;
+ }
+ if(act==='selectGroupPattern'){
+  const nextPattern=btn.dataset.pattern;
+  if(nextPattern!=='regular'&&nextPattern!=='camp')return;
+  if(nextPattern===createGroupPattern)return;
+  const form=$('side').querySelector('form[data-group="schedules"]');
+  const draft=form?readScheduleDraft(form):null;
+  const wasDirty=form&&dirtyForms.has(form);
+  createGroupPattern=nextPattern;
+  campSkippedDates=new Set();
+  if(nextPattern==='camp'&&draft&&(!validDate(draft.date)||draft.date===today())){
+   draft.date=defaultCampMonday();
+  }
+  $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
+  const nextForm=$('side').querySelector('form');
+  if(wasDirty&&nextForm)dirtyForms.add(nextForm);
+  updateParticipantValidity(nextForm);
+  refreshCampPreview(nextForm);
+  return;
+ }
+ if(act==='toggleCampWeekday'){
+  const day=Number(btn.dataset.day);
+  if(!Number.isInteger(day)||day<0||day>6)return;
+  const form=btn.closest('form');
+  if(campWeekdays.includes(day)){
+   if(campWeekdays.length<=1){toast('請至少選擇一個上課星期。');return}
+   campWeekdays=campWeekdays.filter(d=>d!==day);
+  }else{
+   campWeekdays=[...campWeekdays,day];
+  }
+  for(const b of form.querySelectorAll('[data-act="toggleCampWeekday"]')){
+   const active=campWeekdays.includes(Number(b.dataset.day));
+   b.classList.toggle('active',active);
+   b.setAttribute('aria-pressed',String(active));
+  }
+  dirtyForms.add(form);
+  refreshCampPreview(form);
+  return;
+ }
+ if(act==='toggleCampSkip'){
+  const date=btn.dataset.date;
+  if(!validDate(date))return;
+  const form=btn.closest('form');
+  if(campSkippedDates.has(date))campSkippedDates.delete(date);
+  else campSkippedDates.add(date);
+  dirtyForms.add(form);
+  refreshCampPreview(form);
   return;
  }
  if(groups.includes(act)||act==='overview'||act==='groupSchedules'||act==='gotoStudents'||act==='analytics'){
   if(act==='schedules'||act==='groupSchedules'){
    const nextMode=act==='groupSchedules';
-   if(nextMode!==groupMode){filters.student='';createScheduleType=''}
+   if(nextMode!==groupMode){filters.student='';createScheduleType='';resetGroupCampState()}
    groupMode=nextMode;
   }else if(act==='overview'){
    createScheduleType='';
+   resetGroupCampState();
   }
   if(act==='gotoStudents')sideFormOpen.students=true;
   tab=act==='groupSchedules'?'schedules':act==='gotoStudents'?'students':act;
@@ -5616,10 +5890,23 @@ document.addEventListener('change',ev=>{
   return;
  }
  if(input.name==='date'&&input.form?.dataset.group==='schedules'){
-  const time=input.form.elements.namedItem('time');
-  const selected=selectableLessonTime(input.value,time.value)?time.value:'';
-  time.innerHTML=lessonTimeOptions(input.value,selected);
-  syncPickerLabel(time);
+  if(input.dataset.campWeek==='1'){
+   if(validDate(input.value)){
+    const mon=mondayOfDate(input.value);
+    if(mon>=today())input.value=mon;
+   }
+   syncPickerLabel(input);
+   campSkippedDates=new Set();
+   refreshCampPreview(input.form);
+  }else{
+   const time=input.form.elements.namedItem('time');
+   const selected=selectableLessonTime(input.value,time.value)?time.value:'';
+   time.innerHTML=lessonTimeOptions(input.value,selected);
+   syncPickerLabel(time);
+  }
+ }
+ if(input.form?.dataset.group==='schedules'&&(input.name==='time'||input.name==='durationMinutes'||input.name==='coachId'||input.name==='repeatWeeks')){
+  refreshCampPreview(input.form);
  }
  const key=input.dataset.filter;
  if(key){filters[key]=input.value;if(key==='date'&&validDate(filters.date))calendarDate=filters.date;renderContent()}
