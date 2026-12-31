@@ -11,7 +11,7 @@
 
 ### 1. 取得 Gemini API Key
 1. 前往 [Google AI Studio](https://aistudio.google.com/apikey) 登入 Google 帳號。
-2. 點選 **Create API key** 建立並複製金鑰（免費方案即可使用 `gemini-3.5-flash-lite`）。
+2. 點選 **Create API key** 建立並複製金鑰（請確認專案具備 `gemini-3.8-flash` 的使用權限與配額）。
 
 ### 2. 建立 Cloudflare Worker
 1. 登入 [Cloudflare Dashboard](https://dash.cloudflare.com/)（免費方案即可，每日 10 萬次請求）。
@@ -27,7 +27,7 @@
 | `GEMINI_API_KEY` | **Secret** | 步驟 1 複製的 Gemini API Key |
 | `FIREBASE_API_KEY` | **Secret**（或 Text） | 與 `index.html` 中 `firebaseConfig.apiKey` 相同的值 |
 | `FIREBASE_PROJECT_ID` | **Text** | `class-scheduling-dashboard`（與 `firebaseConfig.projectId` 相同） |
-| `GEMINI_MODEL` | **Text**（選填） | `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL` | **Text**（選填） | `gemini-3.8-flash` |
 | `ALLOWED_ORIGIN` | **Text**（建議） | 你的 GitHub Pages 網域，例如 `https://你的帳號.github.io`（未設則預設允許所有來源） |
 
 設定完成後點 **Deploy** 套用。
@@ -35,7 +35,7 @@
 ### 4. 驗證 Worker 正常運作
 用瀏覽器開啟 `https://你的worker網址.workers.dev/health`，若看到：
 ```json
-{"ok":true,"service":"scheduler-ai-proxy","model":"gemini-3.5-flash-lite","configured":true}
+{"ok":true,"service":"scheduler-ai-proxy","model":"gemini-3.8-flash","configured":true}
 ```
 代表部署與環境變數皆已就緒。
 
@@ -44,7 +44,7 @@
    ```json
    {
      "workerUrl": "https://你的worker網址.workers.dev",
-     "model": "gemini-3.5-flash-lite"
+     "model": "gemini-3.8-flash"
    }
    ```
 2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。
