@@ -27,6 +27,13 @@
 @media(max-width:760px){.bar{min-height:63px}.layout{grid-template-columns:1fr}#workspace{padding-top:12px;padding-bottom:24px}.workspaceBlock{padding:14px 12px 14px;border-radius:16px}.blockWork{margin-top:16px}.blockTitleWrap{gap:10px}.blockIcon{width:36px;height:36px;border-radius:11px}.blockIcon .ico{width:19px;height:19px}.blockHead h1,.blockHead h2{font-size:20px}.blockHead p{font-size:12px}.stats{gap:8px}.stat{padding:11px}.statTop{gap:8px}.statIcon{width:29px;height:29px;border-radius:8px}.statIcon .ico{width:16px;height:16px}.statHead>strong{font-size:20px}.stat small{font-size:11px}.statBadge{font-size:10px;padding:1px 6px}.statMeta{font-size:11px;margin-top:7px;padding-top:7px}.statMetaRow strong{font-size:11px}.statHint{font-size:10px;margin-top:6px}.analyticsHeadToggle,.analyticsControls,.analyticsNav,.analyticsBody,.upcomingSecHead{padding-inline:12px}.analyticsHeadTitle{font-size:15px}.upcomingRow{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:11px 12px;align-items:start}.upcomingColTime{grid-column:1;grid-row:1}.upcomingColRel{grid-column:2;grid-row:1}.upcomingColMain{grid-column:1/-1;grid-row:2}.upcomingColCoach{grid-column:1/-1;grid-row:3}.upcomingTimeTag{font-size:12px;white-space:normal}.analyticsNav{gap:6px;padding-block:10px}.analyticsTab{padding:6px 10px;font-size:12px}.aCard{padding:12px}.miniGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.miniGrid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.miniStat{padding:7px 8px}.miniStat strong{font-size:12px}.donutWrap{grid-template-columns:1fr;justify-items:center;gap:12px}.donutLegend{width:100%}.hBarRow{grid-template-columns:72px minmax(0,1fr) auto;gap:6px;font-size:11px}.colChart{gap:4px;padding:12px 4px 6px}.colVal{font-size:9.5px;letter-spacing:-.03em}.bar .btn{padding:7px}.bar .btn span,.datepill{display:none}.pill{margin:0;font-size:11px}.tabs{gap:4px 14px;flex-wrap:wrap}.toolbar{gap:9px}.day{min-height:clamp(58px,calc((100dvh - 280px) / var(--weeks,5)),110px)}.pair{grid-template-columns:1fr;gap:13px}.wrap{padding-inline:10px}.head{padding-block:13px}.legend{padding-inline:14px}.tabs button{font-size:13px}}
 #portableBar{max-width:900px;margin:0 auto 20px;padding:12px 16px;border:1px solid #f0dca8;border-radius:12px;background:#fff6de;color:#704e0c}#portableBar button{flex:none}
 #cloudPanel{padding-top:10px}.cloudBar{flex-wrap:wrap;gap:8px}.cloudActions{margin-left:auto}#cloudAccount{max-width:460px;margin:28px auto;padding-top:6px}#cloudStatus{margin:12px auto}#cloudAccount h2{margin:0;font-size:19px}
+#cloudRefresh{position:relative}
+#cloudRefresh.hasUpdate{background:#fff4db;border-color:#e09b28;color:#7c4605;box-shadow:0 2px 10px #d98a1c29}
+#cloudRefresh.hasUpdate:hover:enabled{filter:none;background:#ffebbf;border-color:#cf8514}
+#cloudRefresh.hasUpdate::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#e5483b;border:2px solid #f6f7fb;box-shadow:0 0 0 0 #e5483b7a;animation:updatePulse 2s ease-out infinite}
+.updateBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:99px;background:#e5483b;color:white;font-size:10.5px;font-weight:700;line-height:1.35;letter-spacing:.2px}
+@keyframes updatePulse{0%{box-shadow:0 0 0 0 #e5483b7a}70%{box-shadow:0 0 0 7px #e5483b00}100%{box-shadow:0 0 0 0 #e5483b00}}
+@media(prefers-reduced-motion:reduce){#cloudRefresh.hasUpdate::after{animation:none}}
 .participants{margin:0;padding:0;border:0;min-width:0}.participants legend{font-weight:600;margin-bottom:6px}.participants legend span{color:#cb5353}.participants p{margin:0 0 6px}
 .participantResults{display:grid;gap:3px;max-height:180px;overflow:auto;margin-top:5px;padding:4px;border:1px solid #dfe2eb;border-radius:8px}.participantResults:empty,.selectedStudents:empty{display:none}
 .participantResults button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}.participantResults p{margin:0;padding:6px 8px}
@@ -512,7 +519,7 @@ body.calFullscreenLock{overflow:hidden}
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
  <div class="between cloudBar">
-  <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span></button>
+  <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
   <div class="row cloudActions">
    <button class="btn sm" type="button" id="cloudPassword" hidden>變更密碼</button>
    <button class="btn sm" type="button" id="cloudSignOut" hidden>登出</button>
@@ -542,6 +549,8 @@ body.calFullscreenLock{overflow:hidden}
 'use strict';
 const $=id=>document.getElementById(id);
 const APP_UPDATE_GUARD_KEY='scheduler_reloaded_app_hash';
+const APP_VERSION_CHECK_INTERVAL=3*60*1000;
+const APP_VERSION_VISIBILITY_THROTTLE=60*1000;
 function hashString(str){
  let h1=0x811c9dc5,h2=0x01000193;
  for(let i=0;i<str.length;i++){
@@ -573,7 +582,7 @@ function extractAppFingerprint(doc){
  ]);
 }
 const localAppFingerprint=extractAppFingerprint(document);
-let appJustUpdated=false,lastReloadedAppHash='';
+let appJustUpdated=false,lastReloadedAppHash='',appUpdateAvailable=false,pendingAppUpdateHash='',baselineHeadTag='',lastAppVersionCheckAt=0,appVersionCheckPromise=null,appVersionCheckFull=false;
 try{
  const currentUrl=new URL(location.href);
  if(currentUrl.searchParams.has('_appv')){
@@ -763,44 +772,107 @@ function clearCloudWorkspace(){
  for(const id of ['aiAssistant','liveHead','stats','analytics','upcoming','content','side','tabs'])$(id).replaceChildren();
  setCloudWorkspace(false);
 }
-async function checkAppUpdate(){
- if(filePreview||!localAppFingerprint||typeof fetch!=='function'||typeof DOMParser!=='function')return false;
- const controller=typeof AbortController==='function'?new AbortController():null;
- const timer=controller?setTimeout(()=>controller.abort(),4000):null;
- try{
-  const checkUrl=new URL(location.href);
-  checkUrl.hash='';
-  checkUrl.searchParams.delete('_appv');
-  checkUrl.searchParams.set('_vcheck',String(Date.now()));
-  const res=await fetch(checkUrl.toString(),{
-   cache:'no-store',
-   credentials:'same-origin',
-   headers:{'Cache-Control':'no-cache'},
-   signal:controller?.signal
-  });
-  if(!res.ok)return false;
-  const type=(res.headers.get('content-type')||'').toLowerCase();
-  if(type&&!type.includes('text/html')&&!type.includes('application/xhtml'))return false;
-  const html=await res.text();
-  const remoteDoc=new DOMParser().parseFromString(html,'text/html');
-  const remoteFp=extractAppFingerprint(remoteDoc);
-  if(!remoteFp)return false;
-  if(remoteFp===localAppFingerprint){
-   lastReloadedAppHash='';
-   try{sessionStorage.removeItem(APP_UPDATE_GUARD_KEY)}catch{}
-   return false;
+function responseVersionTag(res){
+ const etag=(res.headers.get('etag')||'').trim();
+ const modified=(res.headers.get('last-modified')||'').trim();
+ if(!etag&&!modified)return '';
+ return etag+'|'+modified;
+}
+function syncAppUpdateButton(){
+ const btn=$('cloudRefresh');
+ const badge=$('cloudUpdateBadge');
+ if(!btn)return;
+ btn.classList.toggle('hasUpdate',appUpdateAvailable);
+ btn.title=appUpdateAvailable?'發現新版本，點選立即更新並重新載入':'同步雲端資料並檢查新版本';
+ if(appUpdateAvailable)btn.setAttribute('aria-label','更新（發現新版本，點選立即更新）');
+ else btn.removeAttribute('aria-label');
+ if(badge)badge.hidden=!appUpdateAvailable;
+}
+function setAppUpdateAvailable(available,hash=''){
+ appUpdateAvailable=!!available;
+ pendingAppUpdateHash=appUpdateAvailable?hash:'';
+ syncAppUpdateButton();
+}
+async function checkAppUpdate({forceFull=false}={}){
+ if(filePreview||!localAppFingerprint||typeof fetch!=='function'||typeof DOMParser!=='function')return {hasUpdate:false,hash:''};
+ if(appVersionCheckPromise&&(!forceFull||appVersionCheckFull))return appVersionCheckPromise;
+ const run=(async()=>{
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),4000):null;
+  try{
+   const checkUrl=new URL(location.href);
+   checkUrl.hash='';
+   checkUrl.searchParams.delete('_appv');
+   checkUrl.searchParams.set('_vcheck',String(Date.now()));
+   const reqInit={
+    cache:'no-store',
+    credentials:'same-origin',
+    headers:{'Cache-Control':'no-cache'},
+    signal:controller?.signal
+   };
+   if(!forceFull&&baselineHeadTag){
+    try{
+     const headRes=await fetch(checkUrl.toString(),{...reqInit,method:'HEAD'});
+     if(headRes.ok){
+      const headTag=responseVersionTag(headRes);
+      if(headTag&&headTag===baselineHeadTag){
+       lastAppVersionCheckAt=Date.now();
+       return {hasUpdate:false,hash:''};
+      }
+     }
+    }catch{ /* Fall back to GET check below. */ }
+   }
+   const res=await fetch(checkUrl.toString(),reqInit);
+   if(!res.ok)return {hasUpdate:false,hash:''};
+   const type=(res.headers.get('content-type')||'').toLowerCase();
+   if(type&&!type.includes('text/html')&&!type.includes('application/xhtml'))return {hasUpdate:false,hash:''};
+   const html=await res.text();
+   const remoteDoc=new DOMParser().parseFromString(html,'text/html');
+   const remoteFp=extractAppFingerprint(remoteDoc);
+   if(!remoteFp)return {hasUpdate:false,hash:''};
+   lastAppVersionCheckAt=Date.now();
+   if(remoteFp===localAppFingerprint){
+    const tag=responseVersionTag(res);
+    if(tag)baselineHeadTag=tag;
+    lastReloadedAppHash='';
+    try{sessionStorage.removeItem(APP_UPDATE_GUARD_KEY)}catch{}
+    setAppUpdateAvailable(false);
+    return {hasUpdate:false,hash:''};
+   }
+   const remoteHash=hashString(remoteFp);
+   if(lastReloadedAppHash&&remoteHash===lastReloadedAppHash){
+    setAppUpdateAvailable(false);
+    return {hasUpdate:false,hash:''};
+   }
+   setAppUpdateAvailable(true,remoteHash);
+   return {hasUpdate:true,hash:remoteHash};
+  }catch{
+   return {hasUpdate:false,hash:''};
+  }finally{
+   if(timer)clearTimeout(timer);
   }
-  const remoteHash=hashString(remoteFp);
-  if(lastReloadedAppHash&&remoteHash===lastReloadedAppHash)return false;
-  try{sessionStorage.setItem(APP_UPDATE_GUARD_KEY,remoteHash)}catch{}
-  return true;
- }catch{
-  return false;
+ })();
+ appVersionCheckPromise=run;
+ appVersionCheckFull=forceFull;
+ try{
+  return await run;
  }finally{
-  if(timer)clearTimeout(timer);
+  if(appVersionCheckPromise===run){
+   appVersionCheckPromise=null;
+   appVersionCheckFull=false;
+  }
  }
 }
-function reloadLatestApp(){
+async function checkAppUpdateInBackground({force=false,minInterval=APP_VERSION_CHECK_INTERVAL}={}){
+ if(!cloudUser||saving||document.hidden||appUpdateAvailable)return;
+ if(!force&&lastAppVersionCheckAt&&Date.now()-lastAppVersionCheckAt<minInterval)return;
+ await checkAppUpdate({forceFull:false});
+}
+function reloadLatestApp(targetHash=''){
+ const guardHash=targetHash||pendingAppUpdateHash;
+ if(guardHash){
+  try{sessionStorage.setItem(APP_UPDATE_GUARD_KEY,guardHash)}catch{}
+ }
  const nextUrl=new URL(location.href);
  nextUrl.searchParams.delete('_vcheck');
  nextUrl.searchParams.set('_appv',String(Date.now()));
@@ -816,16 +888,16 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
  let reloading=false;
  if(manual){$('workspace').inert=true;$('cloudRefresh').disabled=true}
  try{
-  const versionPromise=checkVersion?checkAppUpdate():Promise.resolve(false);
-  const [hasNewVersion,cloudResult]=await Promise.all([
+  const versionPromise=checkVersion?checkAppUpdate({forceFull:true}):Promise.resolve({hasUpdate:false,hash:''});
+  const [versionResult,cloudResult]=await Promise.all([
    versionPromise,
    cloud.read(cloudUser).then(value=>({ok:true,value}),err=>({ok:false,err}))
   ]);
   if(cloudRead!==request||saving)return;
-  if(hasNewVersion){
+  if(versionResult.hasUpdate){
    reloading=true;
    toast('發現新版本，正在更新程式…');
-   reloadLatestApp();
+   reloadLatestApp(versionResult.hash);
    return;
   }
   if(!cloudResult.ok)throw cloudResult.err;
@@ -970,10 +1042,13 @@ async function initializeCloud(config){
   $('cloudLogin').reset();
   $('cloudLogin').hidden=!!account;
   $('cloudRefresh').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
+  syncAppUpdateButton();
   showCloudPassword(false);
   $('cloudAccount').hidden=!!account;
-  if(account)refreshCloud(true);
-  else if(appJustUpdated){appJustUpdated=false;toast('已更新至最新版本')}
+  if(account){
+   refreshCloud(true);
+   checkAppUpdateInBackground({force:true});
+  }else if(appJustUpdated){appJustUpdated=false;toast('已更新至最新版本')}
  });
  $('cloudLogin').addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -1027,7 +1102,15 @@ async function initializeCloud(config){
   refreshCloud(true,true,true);
  });
  setInterval(()=>refreshCloud(),20000);
- document.addEventListener('visibilitychange',()=>refreshCloud());
+ setInterval(()=>checkAppUpdateInBackground(),APP_VERSION_CHECK_INTERVAL);
+ document.addEventListener('visibilitychange',()=>{
+  refreshCloud();
+  checkAppUpdateInBackground({minInterval:APP_VERSION_VISIBILITY_THROTTLE});
+ });
+ window.addEventListener('online',()=>{
+  refreshCloud();
+  checkAppUpdateInBackground({minInterval:APP_VERSION_VISIBILITY_THROTTLE});
+ });
 }
 function openDatabase(){
  return new Promise((resolve,reject)=>{
