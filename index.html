@@ -2381,7 +2381,6 @@ function renderUpcoming(){
  upcomingEl.hidden=false;
  const head='<div class="upcomingPanelHead between"><span class="upcomingHeadMain"><span class="analyticsHeadTitle">'+icon('clock')+'<span>目前與接下來的課程</span></span><span class="upcomingHeadSummary">'+summary+'</span></span></div>';
  const colors=coachColors();
- const act=canEdit()?'edit':'viewLesson';
  function renderRow({s,win}){
   const live=win.state==='ongoing',done=win.state==='past';
   const groupClass=isGroupClass(s);
@@ -2411,7 +2410,7 @@ function renderUpcoming(){
   const styleAttr=!live&&!done&&hue!==null?' style="--row-accent:hsl('+hue+' 62% 45%)"':'';
   const progress=live?'<div class="upcomingProgress" aria-hidden="true"><i style="width:'+win.progress+'%"></i></div>':'';
   const cls=live?' live':done?' done':!s.coachId?' unassigned':'';
-  return '<button type="button" class="upcomingRow'+cls+'" role="listitem" data-act="'+act+'" data-group="schedules" data-id="'+e(s.id)+'"'+styleAttr+'>'+
+  return '<button type="button" class="upcomingRow'+cls+'" role="listitem" data-act="viewLesson" data-id="'+e(s.id)+'"'+styleAttr+'>'+
    '<div class="upcomingColTime"><span class="upcomingTimeTag'+(live?' live':'')+'">'+(live?'<i class="liveDot"></i>':'')+e(timeText)+'</span><span class="upcomingDur">'+durationLabel(lessonDuration(s))+'</span></div>'+
    '<div class="upcomingColMain"><div class="upcomingTitleRow">'+typeTag+'<strong>'+e(lessonTitle(s))+'</strong></div>'+subRow+'</div>'+
    '<div class="upcomingColCoach">'+coachInfo+'</div>'+
@@ -5920,7 +5919,7 @@ document.addEventListener('click',ev=>{
   return;
  }
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
-  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act==='inspectDayLesson'});
+  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
  }
  if(act==='inspectSlot'){
