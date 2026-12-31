@@ -5094,11 +5094,13 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  if(lessonDuration(record)!==lessonDuration(item))patch.durationMinutes=record.durationMinutes;
  if(JSON.stringify(studentsIn(item).map(p=>p.id))!==JSON.stringify(record.participants.map(p=>p.id)))patch.participants=record.participants;
  const offset=Date.parse(record.date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z');
+ const hasOtherChanges=Object.keys(patch).length>0||offset!==0;
+ const askScope=series.length>1&&(!difference||hasOtherChanges);
  const resizeMessage=difference?'總週數由 '+series.length+' 調整為 '+weeks+' 堂，將'+(difference>0?'在最後一堂後新增 '+difference+' 堂。':'移除最後 '+(-difference)+' 堂未來課程。'):'';
  const removedMessage=removed.has(item.id)?'目前編輯的這堂也會移除。':'';
  const batchLabel=weekly?'多週排課':'育樂營批次排課（共 '+series.length+' 堂）';
- const scopeMessage=series.length>1?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於'+batchLabel+'。請選擇要套用變更的範圍。'):'';
- const controls=series.length>1?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary'):
+ const scopeMessage=askScope?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於'+batchLabel+'。請選擇要套用變更的範圍。'):'';
+ const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary'):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
  form.hidden=true;
  $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
