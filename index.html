@@ -337,6 +337,14 @@ body.calFullscreenLock{overflow:hidden}
 .calendar.calSlidePrev{animation:calSlideFromLeft .18s cubic-bezier(.22,.61,.36,1)}
 @media(prefers-reduced-motion:reduce){.calendar.calSlideNext,.calendar.calSlidePrev{animation:none}}
 .blockAi{background:linear-gradient(180deg,#ebf4ff 0%,#f7faff 100%);border-color:#c6dcfb;border-top-color:#2563eb;box-shadow:0 8px 24px #1d4ed810;min-width:0;overflow:hidden}
+.blockAi.collapsed{padding-top:14px;padding-bottom:14px}
+.blockAi.collapsed:hover{border-color:#9dc0f8}
+.blockAi.collapsed .aiBlockHead{cursor:pointer;flex-wrap:nowrap;align-items:center}
+.blockAi.collapsed .blockTitleWrap{flex:1;min-width:0;align-items:center}
+.blockAi .aiHeadTrigger{cursor:pointer}
+.aiToggleBtn{border-color:#c6dcfb;color:#1e40af}
+.aiToggleBtn:hover:enabled{filter:none;background:#edf4ff;border-color:#93b8f7}
+.aiToggleBtn[aria-expanded="false"] .ico{transform:rotate(-90deg)}
 .blockLive{margin-top:20px}
 .blockIcon.ai{background:#d7e8ff;color:#1d4ed8}
 .blockTag.ai{background:#2563eb;color:white}
@@ -407,6 +415,7 @@ body.calFullscreenLock{overflow:hidden}
 @keyframes aiPulse{0%,80%,100%{opacity:.28;transform:scale(.85)}40%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.aiDots i{animation:none;opacity:.8}}
 @media(max-width:760px){
+ .blockAi.collapsed{padding-top:12px;padding-bottom:12px}
  .blockLive{margin-top:16px}
  .aiCard{padding:11px 11px;gap:9px;border-radius:13px}
  .aiChips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
@@ -447,7 +456,7 @@ body.calFullscreenLock{overflow:hidden}
   </form>
  </div>
 </section>
-<main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi" aria-labelledby="aiBlockTitle"></section><section class="workspaceBlock blockLive" aria-labelledby="liveBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon live" data-icon="clock"></span><div><div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div><p>掌握目前進行中、今天已上完，以及今明後天的課程。</p></div></div><button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline"><i data-icon="calendar"></i><span>在時間軸看今日</span></button></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程"></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
+<main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi collapsed" aria-labelledby="aiBlockTitle"></section><section class="workspaceBlock blockLive" aria-labelledby="liveBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon live" data-icon="clock"></span><div><div class="blockLabelRow"><h2 id="liveBlockTitle">課程即時動態</h2><span class="blockTag live">即時</span></div><p>掌握目前進行中、今天已上完，以及今明後天的課程。</p></div></div><button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline"><i data-icon="calendar"></i><span>在時間軸看今日</span></button></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程"></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
 <div id="portableBar" hidden class="between hint" role="region" aria-label="檔案儲存"><span id="portableInfo"></span><button class="btn primary sm" type="button" data-act="saveHtml">儲存含資料 HTML</button></div>
 <p id="startupHelp" class="wrap hint">若畫面沒有顯示名單分頁，請將 index.html 下載到裝置，以啟用 JavaScript 的瀏覽器開啟。</p>
 <input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div hidden class="overlay pickerOverlay" id="pickerOverlay"><section class="dialog pickerDialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" tabindex="-1"><div class="head between"><h2 id="pickerTitle"></h2><button class="icon" aria-label="關閉選單" data-picker-close><i data-icon="close"></i></button></div><div id="pickerBody"></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -669,6 +678,7 @@ function clearCloudWorkspace(){
  closeModal();
  $('dialogBody').replaceChildren();
  $('analyticsView').hidden=true;
+ aiPanelExpanded=false;
  resetAiChat(false);
  for(const id of ['aiAssistant','stats','analytics','upcoming','content','side','tabs'])$(id).replaceChildren();
  setCloudWorkspace(false);
@@ -1807,7 +1817,7 @@ function renderUpcoming(){
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
 const AI_MAX_HISTORY_TURNS=4;
 const AI_MAX_TOOL_ROUNDS=4;
-let aiMessages=[],aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
+let aiMessages=[],aiPanelExpanded=false,aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
 const aiQuickPrompts=[
  ['今日與明日課況','整理今明兩天課程重點'],
  ['本週教練負載','統計本週各教練堂數與時數'],
@@ -2493,6 +2503,7 @@ async function askAi(question,{retryIndex=-1}={}){
  const cfg=getAiConfig();
  if(!cloud||!cloudUser){toast('請先登入雲端排課帳號後再使用 AI 助理。');return}
  if(!cfg.workerUrl){openAiProxyModal();return}
+ aiPanelExpanded=true;
  aiThreadExpanded=true;
  let targetIdx;
  if(isRetry){
@@ -2788,6 +2799,7 @@ function renderAiDraftCard(draft,msgIdx){
 function renderAiAssistant(){
  const host=$('aiAssistant');
  if(!host)return;
+ host.classList.toggle('collapsed',!aiPanelExpanded);
  const prevThread=host.querySelector('.aiThread');
  const wasAtBottom=!prevThread||(prevThread.scrollHeight-prevThread.scrollTop-prevThread.clientHeight<=24);
  const prevScrollTop=prevThread?prevThread.scrollTop:0;
@@ -2799,6 +2811,24 @@ function renderAiAssistant(){
   :isReady
    ?'<span class="aiStatusPill ready">已連線 · '+e(cfg.model)+'</span>'
    :'<span class="aiStatusPill warn">待設定代理網址</span>';
+ const toggleBtn='<button type="button" class="analyticsToggleBtn aiToggleBtn" data-act="toggleAiPanel" aria-expanded="'+aiPanelExpanded+'" aria-controls="aiCardBody"><span>'+(aiPanelExpanded?'收起':'展開')+'</span>'+icon('down')+'</button>';
+ if(!aiPanelExpanded){
+  const activityPill=aiLoading
+   ?'<span class="aiStatusPill">回覆中…</span>'
+   :aiMessages.length
+    ?'<span class="aiStatusPill">對話 '+aiMessages.length+'</span>'
+    :'';
+  host.innerHTML=
+   '<div class="blockHead between aiBlockHead" data-act="toggleAiPanel">'+
+    '<div class="blockTitleWrap">'+
+     '<span class="blockIcon ai">'+icon('spark')+'</span>'+
+     '<div><div class="blockLabelRow"><h2 id="aiBlockTitle">AI助理</h2><span class="blockTag ai">AI</span>'+statusPill+activityPill+'</div>'+
+     '<p>直接用中文詢問今日課況、教練空檔、學生進度與排課分析。</p></div>'+
+    '</div>'+
+    '<div class="aiHeadActions">'+toggleBtn+'</div>'+
+   '</div>';
+  return;
+ }
  const headBtns=[];
  if(aiMessages.length){
   headBtns.push(button('toggleAiThread',aiThreadExpanded?'收合對話':'展開對話（'+aiMessages.length+'）','','btn sm','aria-expanded="'+aiThreadExpanded+'"'));
@@ -2807,12 +2837,13 @@ function renderAiAssistant(){
  if(canEdit()||!cfg.workerUrl){
   headBtns.push(button('configAiProxy','代理設定','settings','btn sm'));
  }
+ headBtns.push(toggleBtn);
  const chips=aiQuickPrompts.map(([label,prompt])=>
   '<button type="button" class="aiChip" data-act="aiPrompt" data-prompt="'+e(prompt)+'"'+(aiLoading||!isCloudReady?' disabled':'')+'>'+e(label)+'</button>'
  ).join('');
  let notice='';
  if(!isCloudReady){
-  notice='<div class="aiNotice"><span>AI 排課助理透過 Cloudflare Workers 驗證雲端身分，登入共用排課帳號後即可提問。</span></div>';
+  notice='<div class="aiNotice"><span>AI助理透過 Cloudflare Workers 驗證雲端身分，登入共用排課帳號後即可提問。</span></div>';
  }else if(!cfg.workerUrl){
   notice='<div class="aiNotice warn"><span>尚未設定 Cloudflare Workers 代理網址。依 <strong>AI_PROXY.md</strong> 完成部署後，填入 <code>index.html</code> 即可讓全部教練直接使用。</span>'+button('configAiProxy','填入測試網址','','btn sm')+'</div>';
  }
@@ -2844,15 +2875,15 @@ function renderAiAssistant(){
   ?button('cancelAiRequest','停止','','btn sm danger')
   :'<button type="submit" class="btn aiSendBtn"'+(!isCloudReady?' disabled':'')+'>'+icon('send')+'<span>詢問</span></button>';
  host.innerHTML=
-  '<div class="blockHead between">'+
-   '<div class="blockTitleWrap">'+
+  '<div class="blockHead between aiBlockHead">'+
+   '<div class="blockTitleWrap aiHeadTrigger" data-act="toggleAiPanel">'+
     '<span class="blockIcon ai">'+icon('spark')+'</span>'+
-    '<div><div class="blockLabelRow"><h2 id="aiBlockTitle">AI 排課助理</h2><span class="blockTag ai">AI</span>'+statusPill+'</div>'+
+    '<div><div class="blockLabelRow"><h2 id="aiBlockTitle">AI助理</h2><span class="blockTag ai">AI</span>'+statusPill+'</div>'+
     '<p>直接用中文詢問今日課況、教練空檔、學生進度與排課分析。</p></div>'+
    '</div>'+
    '<div class="aiHeadActions">'+headBtns.join('')+'</div>'+
   '</div>'+
-  '<div class="aiCard">'+
+  '<div class="aiCard" id="aiCardBody">'+
    notice+
    threadHtml+
    '<div class="aiChips" role="group" aria-label="常用快速提問">'+chips+'</div>'+
@@ -4169,6 +4200,13 @@ document.addEventListener('click',ev=>{
  }
  if(act==='aiDismissDraft'){
   dismissAiScheduleDraft(Number(btn.dataset.msgIdx),btn.dataset.draftId||'');
+  return;
+ }
+ if(act==='toggleAiPanel'){
+  aiPanelExpanded=!aiPanelExpanded;
+  preserveScroll(()=>renderAiAssistant());
+  if(aiPanelExpanded&&aiThreadExpanded&&(aiMessages.length||aiLoading))scrollAiThread();
+  restoreFocus($('aiAssistant').querySelector('button[data-act="toggleAiPanel"]'),ev);
   return;
  }
  if(act==='toggleAiThread'){

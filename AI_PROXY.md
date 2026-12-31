@@ -1,4 +1,4 @@
-# AI 排課助理設定指南（Cloudflare Workers 安全代理）
+# AI助理設定指南（Cloudflare Workers 安全代理）
 
 本系統採用 **方案 A（Cloudflare Workers 代理 + Gemini Flash + 前端本地工具查詢）**：
 - **API Key 安全**：Gemini API Key 僅存在 Cloudflare Workers 後端環境變數，不會暴露在公開的 `index.html`。
@@ -47,6 +47,6 @@
      "model": "gemini-3.5-flash-lite"
    }
    ```
-2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI 排課助理，**無需個別設定任何金鑰**。
+2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。
 
-> **本機搶先測試**：在還未修改 `index.html` 之前，也可在頁面最上方的 AI 排課助理點右上角「**代理設定**」，暫時將 Worker 網址儲存在目前瀏覽器測試。
+> **本機搶先測試**：在還未修改 `index.html` 之前，也可在頁面最上方的 AI助理點右上角「**代理設定**」，暫時將 Worker 網址儲存在目前瀏覽器測試。
