@@ -235,10 +235,10 @@ body.calFullscreenLock{overflow:hidden}
 .dayNowChip span{font-size:10px;padding:0 5px;border-radius:99px;background:#ffffff33}
 .dayUntimedBar{padding:8px 18px;background:#fffaf0;border-bottom:1px solid #f2e2b8;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#7a5314}
 .dayUntimedChip{border:1px solid #ebd295;border-left:3px solid hsl(var(--coach-hue,38) 62% 40%);background:white;border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;color:#20253c;display:inline-flex;align-items:center;gap:6px}
-.dayBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%;max-height:clamp(380px,calc(100dvh - 260px),760px)}
+.dayBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%}
 .dayBoardInner{min-width:calc(58px + var(--cols,1) * 124px)}
-.dayBoardHeads{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;background:#f7f8fc;position:sticky;top:0;z-index:8}
-.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #e5e7ef;padding:9px 4px;position:sticky;left:0;z-index:9;background:#f7f8fc;box-shadow:2px 0 6px #1e233a0d}
+.dayBoardHeads{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;background:#f7f8fc;position:sticky;top:0;z-index:6}
+.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #e5e7ef;padding:9px 4px}
 .dayCoachHead{border:0;border-right:1px solid #eceef6;background:transparent;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;transition:background .12s ease}
 .dayCoachHead:last-child{border-right:0}
 .dayCoachHead:hover:enabled{filter:none;background:#eff0fa}
@@ -248,7 +248,7 @@ body.calFullscreenLock{overflow:hidden}
 .dayCoachStatus{font-size:10.5px;font-weight:600;color:#72798e;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dayCoachStatus.live{color:#147a57;font-weight:700}
 .dayBoardGrid{position:relative;display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));height:var(--total-h,456px);background:white}
-.dayTimeAxis{position:sticky;left:0;z-index:6;border-right:1px solid #e5e7ef;background:#fafbfe;box-shadow:2px 0 6px #1e233a0d}
+.dayTimeAxis{position:relative;border-right:1px solid #e5e7ef;background:#fafbfe}
 .dayHourTick{position:absolute;left:0;right:0;height:var(--hour-h,76px);border:0;border-top:1px solid #eceef6;background:transparent;padding:4px 6px 0 0;display:flex;flex-direction:column;align-items:flex-end;color:#6b7388;transition:background .12s ease,color .12s ease}
 .dayHourTick:first-child{border-top:0}
 .dayHourTick:hover:enabled{filter:none;background:#efedfe;color:#5146cc}
@@ -258,9 +258,9 @@ body.calFullscreenLock{overflow:hidden}
 .dayCoachLane:last-child{border-right:0}
 .dayCoachLane.isLiveCol{background-color:#fbfefc}
 .dayNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
-.dayNowTag{position:absolute;left:3px;transform:translateY(-50%);z-index:7;pointer-events:none;background:#1e9e6f;color:white;font-size:10px;font-weight:800;padding:0 5px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.55;box-shadow:0 2px 6px #147a5744}
+.dayNowTag{position:absolute;left:3px;top:-9px;background:#1e9e6f;color:white;font-size:10px;font-weight:800;padding:0 5px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.55;box-shadow:0 2px 6px #147a5744}
 .dayLessonBlock{position:absolute;border:1.5px solid hsl(var(--coach-hue) 56% 74%);border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:7px;background:hsl(var(--coach-hue) 74% 95%);padding:5px 7px;text-align:left;color:#1e233a;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.3;transition:box-shadow .14s ease,border-color .14s ease}
-.dayLessonBlock.compact{padding:2px 6px;gap:1px;line-height:1.15;justify-content:center}
+.dayLessonBlock.compact{padding:2px 6px;gap:0;justify-content:center}
 .dayLessonBlock.compact .dayLessonSub{display:none}
 .dayLessonBlock.pending{border-color:#e9c97b;border-left-color:#d89b1e;background:#fff7e2}
 .dayLessonBlock:hover:enabled{filter:none;z-index:5;box-shadow:0 4px 14px #1e233a22;border-color:hsl(var(--coach-hue) 64% 46%)}
@@ -274,9 +274,7 @@ body.calFullscreenLock{overflow:hidden}
 .dayLessonSub{font-size:10.5px;color:#525a72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 #content.calendarFullscreen .calendar.daily{display:flex;flex-direction:column;flex:1;min-height:0}
 #content.calendarFullscreen .dailyBoard{flex:1;min-height:0}
-#content.calendarFullscreen .dayBoardScroll{flex:1;min-height:0;max-height:none}
-.dayHead{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0}
-.dayCountPill{font-size:10px;font-weight:700;padding:1px 5px;border-radius:99px;background:#eef0f7;color:#586077;white-space:nowrap;flex:none;line-height:1.3}
+#content.calendarFullscreen .dayBoardScroll{flex:1;min-height:0}
 .detailWrap{padding:16px 18px 18px;display:grid;gap:11px}
 .detailMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#5a627b;padding-bottom:9px;border-bottom:1px solid #eef0f6}
 .detailCard{border:1px solid #e3e6f2;border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:10px;padding:11px 12px;background:white;display:grid;gap:6px}
@@ -319,10 +317,8 @@ body.calFullscreenLock{overflow:hidden}
  .calendar:not(.daily) .monthNestFooter{font-size:8px;gap:3px}
  .calendar:not(.daily) .monthPeekTop,.calendar:not(.daily) .event.monthPeekCard.monthPeekMid{padding-bottom:9px!important}
  .calendar:not(.daily) .event.monthPeekCard{margin:-6px 0 0 3px;padding:2px 1.5px}
- .calendar:not(.daily) .dayCountPill{font-size:8.5px;padding:0 3.5px}
 }
 @container cal (max-width:380px){
- .calendar:not(.daily) .dayCountPill{display:none}
  .calendar:not(.daily) .event,.calendar:not(.daily) .event.slotGroup{padding:2px;border-left-width:2px}
  .calendar:not(.daily) .eventHead,.calendar:not(.daily) .slotGroupHead{font-size:8px;gap:1px;letter-spacing:-.04em}
  .calendar:not(.daily) .eventEnd{font-size:7.5px}
@@ -341,7 +337,6 @@ body.calFullscreenLock{overflow:hidden}
 }
 @media(max-width:600px){
  .dayNowBar,.dayUntimedBar{padding-inline:12px}
- .dayBoardScroll{max-height:clamp(340px,calc(100dvh - 220px),640px)}
  .dayBoardInner{min-width:calc(50px + var(--cols,1) * 118px)}
  .dayBoardHeads,.dayBoardGrid{grid-template-columns:50px repeat(var(--cols,1),minmax(118px,1fr))}
  .detailWrap{padding:14px}
@@ -403,32 +398,30 @@ body.calFullscreenLock{overflow:hidden}
 .modePrompt{padding:14px 12px;border-radius:10px;border:1px dashed #d6d9e8;background:#fafbfe;color:#666e85;font-size:12.5px;text-align:center;line-height:1.55}
 .blockWork{min-height:calc(100dvh - 24px)}
 .calendar.weekTimeline{display:block;min-width:0}
-.weekBoard{display:flex;flex-direction:column;min-width:0;background:white;isolation:isolate}
-.weekBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%;max-height:clamp(400px,calc(100dvh - 260px),760px)}
-.weekBoardInner{min-width:100%}
+.weekBoard{display:flex;flex-direction:column;min-width:0;background:white}
+.weekBoardScroll{overflow-x:hidden;overflow-y:auto;max-width:100%}
 .weekBoardHeads{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-top:1px solid #e5e7ef;border-bottom:1px solid #dfe2ee;background:#f7f8fc;position:sticky;top:0;z-index:8}
-.weekCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #e5e7ef;padding:7px 2px;position:sticky;left:0;z-index:9;background:#f7f8fc;box-shadow:2px 0 6px #1e233a0d}
+.weekCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #e5e7ef;padding:7px 2px}
 .weekDayHead{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-right:1px solid #eceef6;min-width:0}
 .weekDayHead:last-child{border-right:0}
 .weekDayHead.weekend{background:#f5f6fc}
-.weekDayHeadTop{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0}
 .weekDayHeadLbl{font-size:11px;font-weight:600;color:#727a8d;white-space:nowrap}
 .weekUntimedRow{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-bottom:1px solid #e5e7ef;background:#fffaf0}
-.weekUntimedCorner{display:grid;place-items:center;font-size:10px;font-weight:700;color:#8a5d11;border-right:1px solid #f0dfba;padding:4px 2px;position:sticky;left:0;z-index:6;background:#fffaf0;box-shadow:2px 0 6px #1e233a0d}
+.weekUntimedCorner{display:grid;place-items:center;font-size:10px;font-weight:700;color:#8a5d11;border-right:1px solid #f0dfba;padding:4px 2px}
 .weekUntimedCell{padding:3px 2px;border-right:1px solid #f3e6c7;display:flex;flex-direction:column;gap:2px;min-width:0}
 .weekUntimedCell:last-child{border-right:0}
-.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,544px);background:white}
-.weekTimeAxis{position:sticky;left:0;z-index:6;border-right:1px solid #e5e7ef;background:#fafbfe;box-shadow:2px 0 6px #1e233a0d}
-.weekHourTick{position:absolute;left:0;right:0;height:var(--hour-h,68px);border-top:1px solid #eceef6;padding:3px 5px 0 0;text-align:right;font-size:10.5px;font-weight:700;color:#6b7388;font-variant-numeric:tabular-nums;line-height:1.1}
+.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,520px);background:white}
+.weekTimeAxis{position:relative;border-right:1px solid #e5e7ef;background:#fafbfe}
+.weekHourTick{position:absolute;left:0;right:0;height:var(--hour-h,52px);border-top:1px solid #eceef6;padding:3px 5px 0 0;text-align:right;font-size:10.5px;font-weight:700;color:#6b7388;font-variant-numeric:tabular-nums;line-height:1.1}
 .weekHourTick:first-child{border-top:0}
-.weekNowTag{position:absolute;left:2px;transform:translateY(-50%);z-index:7;pointer-events:none;background:#1e9e6f;color:white;font-size:9.5px;font-weight:800;padding:0 4px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.5;box-shadow:0 2px 6px #147a5744}
-.weekDayLane{position:relative;border-right:1px solid #eceef6;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,68px) / 2 - 1px),#f6f7fc calc(var(--hour-h,68px) / 2 - 1px),#f6f7fc calc(var(--hour-h,68px) / 2),transparent calc(var(--hour-h,68px) / 2),transparent calc(var(--hour-h,68px) - 1px),#eceef6 calc(var(--hour-h,68px) - 1px),#eceef6 var(--hour-h,68px))}
+.weekDayLane{position:relative;border-right:1px solid #eceef6;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,52px) / 2 - 1px),#f6f7fc calc(var(--hour-h,52px) / 2 - 1px),#f6f7fc calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) - 1px),#eceef6 calc(var(--hour-h,52px) - 1px),#eceef6 var(--hour-h,52px))}
 .weekDayLane:last-child{border-right:0}
 .weekDayLane.weekend{background-color:#fbfbfe}
 .weekDayLane.isToday{background-color:#f9f8ff}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
-.weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:3px 5px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:2px;font-size:10.5px;line-height:1.2}
+.weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
+.weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(2 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
 .weekBlock.pending{border-color:#e9c97b;border-left-color:#d89b1e;background:#fff7e2}
 .weekBlock.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
 .weekBlock.pending .eventCoachBadge{background:#b8760a;color:white}
@@ -436,53 +429,37 @@ body.calFullscreenLock{overflow:hidden}
 .weekBlock.isLive{border-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f66}
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
 .weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
-.weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;gap:2px;width:100%;font-size:10px;line-height:1.15;flex-wrap:nowrap}
-.weekBlock .eventTime,.weekBlock .slotGroupTime{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:10px;line-height:1.15;flex-wrap:nowrap}
+.weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .slotGroupTime .liveDot{margin-right:3px}
-.weekBlock .slotHeadBadges{gap:2px}
-.weekBlock .eventHead .eventTypeChar,.weekBlock .slotGroupHead .eventTypeChar{font-size:9px;padding:0 3.5px;border-radius:3.5px;line-height:1.35}
+.weekBlock.isOverlap .slotGroupCount{display:none}
 .weekBlock .eventCoachBadge{display:inline-flex;align-items:center;align-self:flex-start;width:auto;max-width:100%;padding:1px 5px;margin:0;border-radius:3.5px;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .eventSubName{font-size:10px;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.weekBlock.compact{flex-direction:row;align-items:center;gap:3px;padding:2px 4px}
-.weekBlock.compact .eventHead,.weekBlock.compact .slotGroupHead{display:contents}
-.weekBlock.compact .eventTime,.weekBlock.compact .slotGroupTime{flex:none}
-.weekBlock.compact .eventHead .eventTypeChar,.weekBlock.compact .slotGroupHead .slotHeadBadges{order:3;margin-left:auto}
-.weekBlock.compact .eventEnd,.weekBlock.compact .eventSubName{display:none}
-.weekBlock.compact .eventCoachBadge{flex:1 1 auto;min-width:0;max-width:none;align-self:center}
-.weekBlock.slotGroup.compact .slotGroupCoaches{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden}
-.weekBlock.compactShort .eventSubName{display:none}
+.weekBlock.compact .eventSubName{display:none}
 #content.calendarFullscreen .calendar.weekTimeline{display:flex;flex-direction:column;flex:1;min-height:0}
 #content.calendarFullscreen .weekBoard{flex:1;min-height:0}
-#content.calendarFullscreen .weekBoardScroll{flex:1;min-height:0;max-height:none}
-@container cal (max-width:960px){
- .calendar.weekTimeline .weekBlock.slotGroup .slotGroupHead.isMixed .eventEnd{display:none}
-}
-@container cal (max-width:640px){
- .weekBoardScroll{max-height:clamp(360px,calc(100dvh - 220px),640px)}
- .weekBoardInner{min-width:calc(46px + 7 * 96px)}
- .weekBoardHeads,.weekUntimedRow,.weekBoardGrid{grid-template-columns:46px repeat(7,minmax(96px,1fr))}
- .weekCorner,.weekUntimedCorner{font-size:10px;padding:5px 2px}
- .weekHourTick{font-size:10px;padding:3px 4px 0 0}
- .weekDayHead{padding:5px 3px}
- .weekDayHeadLbl{font-size:10.5px}
- .weekDayHead .num{width:auto;min-width:0;height:22px;padding-inline:5px;font-size:10.5px}
- .calendar.weekTimeline .dayCountPill{display:inline-flex;font-size:9px;padding:0 4px}
- .calendar.weekTimeline .weekBlock{left:2px;right:2px;padding:3px 4px;gap:1.5px;border-left-width:3px;border-radius:4.5px}
- .calendar.weekTimeline .weekBlock .eventHead,.calendar.weekTimeline .weekBlock .slotGroupHead{font-size:9.5px;gap:2px;letter-spacing:0}
- .calendar.weekTimeline .weekBlock .eventHead .eventTypeChar,.calendar.weekTimeline .weekBlock .slotGroupHead .eventTypeChar{font-size:8.5px;padding:0 3px;line-height:1.35}
- .calendar.weekTimeline .weekBlock .eventTime .liveDot,.calendar.weekTimeline .weekBlock .slotGroupTime .liveDot{display:inline-block;width:5px;height:5px}
+#content.calendarFullscreen .weekBoardScroll{flex:1;min-height:0}
+@container cal (max-width:540px){
+ .weekBoardHeads,.weekUntimedRow,.weekBoardGrid{grid-template-columns:36px repeat(7,minmax(0,1fr))}
+ .weekCorner,.weekUntimedCorner{font-size:9.5px;padding:4px 1px}
+ .weekHourTick{font-size:9.5px;padding:2px 3px 0 0}
+ .weekDayHead{padding:4px 1px}
+ .weekDayHeadLbl{font-size:10px}
+ .weekDayHead .num{width:auto;min-width:0;height:20px;padding-inline:4px;font-size:10px}
+ .weekBlock{left:1px;right:1px;padding:2px;gap:1px;border-left-width:2.5px;border-radius:4px}
+ .weekBlock.isOverlap{--ow:max(62%,calc(100% / var(--cols,2) + 16%));left:calc(1px + var(--col,0) * (100% - 2px - var(--ow)) / max(1,var(--cols,2) - 1));right:auto;width:var(--ow);padding:1.5px 2px;border-left-width:2px;box-shadow:-1px 0 0 1px white,0 2px 6px #1e233a24}
+ .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:8.5px;letter-spacing:-.03em}
+ .weekBlock.isOverlap .eventHead,.weekBlock.isOverlap .slotGroupHead{font-size:8px;letter-spacing:-.04em}
  .calendar.weekTimeline .weekBlock .eventStart{white-space:nowrap}
- .calendar.weekTimeline .weekBlock .eventEnd{font-size:9px}
- .calendar.weekTimeline .weekBlock.slotGroup .eventEnd,.calendar.weekTimeline .weekBlock.slotGroup .slotGroupHead.isMixed .slotGroupCount{display:none}
- .calendar.weekTimeline .weekBlock .eventCoachBadge,.calendar.weekTimeline .weekBlock .slotCoachPill{display:inline-flex;align-self:flex-start;width:auto;max-width:100%;font-size:9.5px;padding:1px 4px;border-radius:3.5px}
- .calendar.weekTimeline .weekBlock.compact .eventCoachBadge{align-self:center;flex:1 1 auto;min-width:0;max-width:none}
- .calendar.weekTimeline .weekBlock .slotCoachPill.hasType{display:inline-flex;align-items:center;gap:2px}
- .calendar.weekTimeline .weekBlock .eventSubName{font-size:9.5px}
- .calendar.weekTimeline .weekBlock .slotGroupCount{display:inline-flex;font-size:9px;padding:0 4px}
- .calendar.weekTimeline .weekBlock .slotCoachTypeKeep{display:inline-flex;font-size:8px;padding:0 2.5px;line-height:1.3}
- .calendar.weekTimeline .weekBlock .slotCoachMore{font-size:9px;padding:0 4px}
+ .calendar.weekTimeline .weekBlock .eventEnd{display:none}
+ .calendar.weekTimeline .weekBlock .eventCoachBadge,.weekBlock .slotCoachPill{display:block;align-self:stretch;width:100%;font-size:9px;padding:0.5px 2.5px;border-radius:3px}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventCoachBadge,.weekBlock.isOverlap .slotCoachPill{font-size:8.5px;padding:0.5px 2px}
+ .weekBlock .eventSubName{font-size:9px}
+ .weekBlock.isOverlap .eventSubName{font-size:8.5px}
+ .weekBlock .slotGroupCount,.weekBlock .slotCoachType{display:none}
+ .weekBlock .slotCoachMore{font-size:8.5px;padding:0 3px}
 }
-.calendar:not(.daily):not(.weekTimeline){touch-action:pan-y}
+.calendar:not(.daily){touch-action:pan-y}
 @keyframes calSlideFromRight{from{opacity:.55;transform:translateX(22px)}to{opacity:1;transform:none}}
 @keyframes calSlideFromLeft{from{opacity:.55;transform:translateX(-22px)}to{opacity:1;transform:none}}
 .calendar.calSlideNext{animation:calSlideFromRight .18s cubic-bezier(.22,.61,.36,1)}
@@ -3932,9 +3909,6 @@ function restoreFocus(el,ev){
 }
 function renderContent(){
  preserveScroll(()=>{
- const prevBoard=$('content').querySelector('.dayBoardScroll,.weekBoardScroll');
- const boardKey=tab+'|'+view+'|'+calendarView+'|'+calendarDate;
- const savedBoard=prevBoard&&prevBoard.dataset.boardKey===boardKey?{top:prevBoard.scrollTop,left:prevBoard.scrollLeft}:null;
  const overview=tab==='overview';
  if(tab!=='schedules'&&!overview){
  syncCalendarFullscreen();
@@ -3966,11 +3940,6 @@ function renderContent(){
  const idleToggleBtn=cal&&calendarView==='day'&&(idleCoachCount>0||dayShowIdleCoaches)
   ?button('toggleIdleCoaches',dayShowIdleCoaches?'隱藏無課教練':'顯示無課教練 (+'+idleCoachCount+')','','btn sm idleToggleBtn','aria-pressed="'+dayShowIdleCoaches+'"'):'';
  $('content').innerHTML='<div class="head between calendarHead"><h2>'+icon(cal?'calendar':'list')+title+'</h2><div class="calendarControls">'+segment+fsBtn+'</div></div><div class="toolbar between"><div class="row">'+(cal?periodControls:'<strong>課程紀錄</strong>')+'</div><div class="row">'+idleToggleBtn+button('filter','篩選'+(active?' ('+active+')':''),'filter','btn sm','aria-expanded="'+filterOpen+'"')+'</div></div>'+(filterOpen?filterBar():'')+(cal?calendar(rows,period,overview,colors):list(rows))+'<div class="legend">'+(cal?legend:'')+'<span class="count">'+(cal?'本'+unit+' ':'符合篩選 ')+rows.length+' 堂</span></div>';
- const nextBoard=$('content').querySelector('.dayBoardScroll,.weekBoardScroll');
- if(nextBoard){
-  nextBoard.dataset.boardKey=boardKey;
-  if(savedBoard){nextBoard.scrollTop=savedBoard.top;nextBoard.scrollLeft=savedBoard.left}
- }
  });
 }
 function filterBar(){
@@ -4142,33 +4111,48 @@ function renderDailyBoard(rows,dateStr,showType,colors){
   }).join('');
   return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+blocks+'</div>';
  }).join('');
- const showNow=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60;
- const nowTop=showNow?((nowMin-startHour*60)/60)*hourH:0;
- const nowTag=showNow?'<span class="dayNowTag" style="top:'+nowTop+'px">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span>':'';
- const nowLine=showNow?'<div class="dayNowLine" style="top:'+nowTop+'px"></div>':'';
+ const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
+  ?'<div class="dayNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"><span class="dayNowTag">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span></div>':'';
  return '<div class="scroll" tabindex="0" aria-label="課程日檢視"><div class="calendar daily"><div class="dailyBoard">'+nowBar+untimedBar+
   '<div class="dayBoardScroll"><div class="dayBoardInner" style="--cols:'+cols.length+'">'+headsHtml+
-  '<div class="dayBoardGrid" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="dayTimeAxis">'+ticksHtml+nowTag+'</div>'+lanesHtml+nowLine+'</div>'+
+  '<div class="dayBoardGrid" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="dayTimeAxis">'+ticksHtml+'</div>'+lanesHtml+nowLine+'</div>'+
   '</div></div></div></div></div>';
 }
 function layoutWeekBlocks(items){
- const timed=[];
+ const byWindow=new Map();
  for(const s of items){
   const r=lessonMinutesRange(s);
-  if(r)timed.push({s,start:r.start,end:r.end});
+  if(!r)continue;
+  const wk=r.start+'-'+r.end;
+  if(!byWindow.has(wk))byWindow.set(wk,{start:r.start,end:r.end,items:[]});
+  byWindow.get(wk).items.push(s);
  }
- timed.sort((a,b)=>a.start-b.start||a.end-b.end||(a.s.coachId?coachName(a.s):'待確認').localeCompare(b.s.coachId?coachName(b.s):'待確認','zh-Hant'));
- const clusters=[];
- for(const item of timed){
-  const last=clusters[clusters.length-1];
-  if(last&&item.start<last.end){
-   last.items.push(item.s);
-   last.end=Math.max(last.end,item.end);
-  }else{
-   clusters.push({start:item.start,end:item.end,items:[item.s]});
+ const blocks=[...byWindow.values()].map(b=>{
+  b.items.sort((a,b)=>(a.coachId?coachName(a):'待確認').localeCompare(b.coachId?coachName(b):'待確認','zh-Hant'));
+  return b;
+ }).sort((a,b)=>a.start-b.start||b.end-a.end);
+ const placed=[];
+ let cluster=[],clusterEnd=-1;
+ function flush(){
+  if(!cluster.length)return;
+  const colEnds=[];
+  for(const b of cluster){
+   let col=colEnds.findIndex(end=>end<=b.start);
+   if(col===-1){col=colEnds.length;colEnds.push(b.end)}
+   else colEnds[col]=b.end;
+   b.col=col;
   }
+  const cols=colEnds.length;
+  for(const b of cluster)placed.push({...b,cols});
+  cluster=[];clusterEnd=-1;
  }
- return clusters;
+ for(const b of blocks){
+  if(cluster.length&&b.start>=clusterEnd)flush();
+  cluster.push(b);
+  clusterEnd=Math.max(clusterEnd,b.end);
+ }
+ flush();
+ return placed;
 }
 function renderWeekBoard(rows,{first,last},showType,colors){
  const now=new Date(),todayStr=iso(now),nowMin=now.getHours()*60+now.getMinutes();
@@ -4177,13 +4161,9 @@ function renderWeekBoard(rows,{first,last},showType,colors){
  for(let d=start;d<=end;d=moveDays(d,1))days.push(new Date(d.getTime()));
  const timedRows=rows.filter(s=>s.time);
  const untimedByDate=new Map();
- const dayCounts=new Map();
- for(const s of rows){
-  dayCounts.set(s.date,(dayCounts.get(s.date)||0)+1);
-  if(!s.time){
-   if(!untimedByDate.has(s.date))untimedByDate.set(s.date,[]);
-   untimedByDate.get(s.date).push(s);
-  }
+ for(const s of rows.filter(s=>!s.time)){
+  if(!untimedByDate.has(s.date))untimedByDate.set(s.date,[]);
+  untimedByDate.get(s.date).push(s);
  }
  let startHour=9,endHour=21;
  if(timedRows.length){
@@ -4194,32 +4174,25 @@ function renderWeekBoard(rows,{first,last},showType,colors){
   while(endHour-startHour<6&&endHour<22)endHour++;
   while(endHour-startHour<6&&startHour>7)startHour--;
  }
- const hourH=68,totalH=(endHour-startHour)*hourH;
+ const hourH=50,totalH=(endHour-startHour)*hourH;
  const headsHtml='<div class="weekBoardHeads"><div class="weekCorner">時間</div>'+days.map(date=>{
   const key=iso(date),weekend=date.getDay()===0||date.getDay()===6;
   const label=(date.getMonth()+1)+'/'+date.getDate();
-  const cnt=dayCounts.get(key)||0;
-  return '<div class="weekDayHead'+(weekend?' weekend':'')+'"><div class="weekDayHeadTop"><span class="weekDayHeadLbl"><span class="wkPrefix">週</span>'+weekdays[date.getDay()]+'</span>'+(cnt?'<span class="dayCountPill">'+cnt+'堂</span>':'')+'</div><button type="button" class="num numBtn '+(key===todayStr?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button></div>';
+  return '<div class="weekDayHead'+(weekend?' weekend':'')+'"><span class="weekDayHeadLbl"><span class="wkPrefix">週</span>'+weekdays[date.getDay()]+'</span><button type="button" class="num numBtn '+(key===todayStr?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button></div>';
  }).join('')+'</div>';
  const hasUntimed=untimedByDate.size>0;
  const untimedHtml=hasUntimed?'<div class="weekUntimedRow"><div class="weekUntimedCorner">未定</div>'+days.map(date=>{
   const list=untimedByDate.get(iso(date))||[];
   return '<div class="weekUntimedCell">'+list.map(s=>{
-   const groupClass=isGroupClass(s);
-   const typeBadge=showType?'<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>':'';
    const cName=s.coachId?coachName(s):'待確認';
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-   return button('inspectLesson','<div class="eventHead"><span class="eventTime"><span class="eventStart">未定</span></span>'+typeBadge+'</div><b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e([cName,groupClass?'團課':'個教',lessonTitle(s)].filter(Boolean).join(' · '))+'"'+hue);
+   return button('inspectLesson','<b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(cName+' · '+lessonTitle(s))+'"'+hue);
   }).join('')+'</div>';
  }).join('')+'</div>':'';
  let ticksHtml='';
  for(let h=startHour;h<endHour;h++){
   ticksHtml+='<div class="weekHourTick" style="top:'+((h-startHour)*hourH)+'px">'+pad(h)+':00</div>';
  }
- const weekHasToday=days.some(d=>iso(d)===todayStr);
- const showWeekNow=weekHasToday&&nowMin>=startHour*60&&nowMin<=endHour*60;
- const weekNowTop=showWeekNow?((nowMin-startHour*60)/60)*hourH:0;
- const weekNowTag=showWeekNow?'<span class="weekNowTag" style="top:'+weekNowTop+'px">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span>':'';
  const lanesHtml=days.map(date=>{
   const key=iso(date),weekend=date.getDay()===0||date.getDay()===6,isToday=key===todayStr;
   const dayTimed=timedRows.filter(s=>s.date===key);
@@ -4228,57 +4201,49 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const visStart=Math.max(startHour*60,cl.start);
    const visEnd=Math.min(endHour*60,cl.end);
    const top=((visStart-startHour*60)/60)*hourH+2;
-   const height=Math.max(24,((visEnd-visStart)/60)*hourH-4);
-   const compact=height<42;
-   const compactShort=!compact&&height<56;
-   const posStyle='top:'+top+'px;height:'+height+'px;';
+   const height=Math.max(36,((visEnd-visStart)/60)*hourH-4);
+   const isOverlap=cl.cols>1;
+   const overlapCls=isOverlap?' isOverlap':'';
+   const posStyle='top:'+top+'px;height:'+height+'px;'+(isOverlap?'--col:'+cl.col+';--cols:'+cl.cols+';':'');
    if(cl.items.length>=2){
     const hasLive=isToday&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
-    const hasGroup=cl.items.some(s=>isGroupClass(s));
-    const hasPersonal=cl.items.some(s=>!isGroupClass(s));
-    const isMixed=hasGroup&&hasPersonal;
-    const typeBadge=showType
-     ?(isMixed
-      ?'<span class="eventType eventTypeChar group">團</span><span class="eventType eventTypeChar">個</span>'
-      :'<span class="eventType eventTypeChar'+(hasGroup?' group':'')+'">'+(hasGroup?'團':'個')+'</span>')
-     :'';
-    const maxPills=compact?2:height>=120?5:height>=84?4:height>=56?3:2;
+    const maxPills=height>=76?3:2;
     const shown=cl.items.slice(0,maxPills),extra=cl.items.length-shown.length;
     const pills=shown.map(s=>{
      const cName=s.coachId?coachName(s):'待確認';
      const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-     const pillType=showType&&isMixed?'<span class="slotCoachType slotCoachTypeKeep">'+(isGroupClass(s)?'團':'個')+'</span>':'';
-     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+(showType&&isMixed?' hasType':'')+'"'+hueAttr+'><span class="slotCoachName">'+e(cName)+'</span>'+pillType+'</span>';
+     const typeBadge=showType?'<span class="slotCoachType">'+(isGroupClass(s)?'團':'個')+'</span>':'';
+     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+typeBadge+'</span>';
     }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
     const startLbl=pad(Math.floor(cl.start/60)%24)+':'+pad(cl.start%60);
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
     const ids=cl.items.map(s=>s.id).join(',');
-    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+(isGroupClass(s)?'團課':'個教')+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
-    return '<button type="button" class="weekBlock slotGroup'+(hasLive?' isLive':'')+(compact?' compact':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
-     '<div class="slotGroupHead'+(showType&&isMixed?' isMixed':'')+'"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+typeBadge+'</span></div>'+
+    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
+    return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
+     '<div class="slotGroupHead"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotGroupCount">'+cl.items.length+'堂</span></div>'+
      '<div class="slotGroupCoaches">'+pills+'</div></button>';
    }
    const s=cl.items[0];
    const groupClass=isGroupClass(s);
-   const typeBadge=showType?'<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>':'';
    const cName=s.coachId?coachName(s):'待確認';
    const subName=groupClass?(s.courseName||'團體課'):studentNames(s);
    const timeFull=lessonTimeLabel(s);
    const timeHtml=s.time?'<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(timeFull.slice(s.time.length))+'</span>':'<span class="eventStart">時間未定</span>';
    const live=isToday&&lessonWindow(s,now,todayStr).state==='ongoing';
+   const compact=height<46;
    const hueStyle=s.coachId?'--coach-hue:'+colors.get(s.coachId)+';':'';
-   const tooltip=[cName,groupClass?'團課':'個教',subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+(live?' isLive':'')+(compact?' compact':compactShort?' compactShort':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
-    '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>'+
+   const tooltip=[cName,subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
+   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+    '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span></div>'+
     '<b class="eventCoachBadge">'+e(cName)+'</b><span class="eventSubName">'+e(subName)+'</span></button>';
   }).join('');
-  const nowLine=isToday&&showWeekNow
-   ?'<div class="weekNowLine" style="top:'+weekNowTop+'px"></div>':'';
+  const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
+   ?'<div class="weekNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"></div>':'';
   return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'">'+blocksHtml+nowLine+'</div>';
  }).join('');
- return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll"><div class="weekBoardInner">'+headsHtml+untimedHtml+
-  '<div class="weekBoardGrid" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+weekNowTag+'</div>'+lanesHtml+'</div>'+
-  '</div></div></div></div></div>';
+ return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll">'+headsHtml+untimedHtml+
+  '<div class="weekBoardGrid" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
+  '</div></div></div></div>';
 }
 function clusterMonthDayLessons(dayList){
  const timed=[],untimed=[];
@@ -4293,7 +4258,7 @@ function clusterMonthDayLessons(dayList){
   let target=null;
   for(let i=clusters.length-1;i>=0;i--){
    const cl=clusters[i];
-   if(cl.isGroup===item.isGroup&&item.start<cl.end){target=cl;break}
+   if(cl.isGroup===item.isGroup&&item.start<=cl.end){target=cl;break}
   }
   if(target){
    target.items.push(item.s);
@@ -4334,7 +4299,7 @@ function calendar(rows,{first,last},showType,colors){
  for(const [dateKey,dayList] of byDate){
   const {clusters,untimed}=clusterMonthDayLessons(dayList);
   const buildCard=(cl,hideEnd)=>{
-   const typeBadge=showType?'<span class="eventType eventTypeChar'+(cl.isGroup?' group':'')+'">'+(cl.isGroup?'團':'個')+'</span>':'';
+   const typeBadge='<span class="eventType eventTypeChar'+(cl.isGroup?' group':'')+'">'+(cl.isGroup?'團':'個')+'</span>';
    if(cl.items.length>=2){
     const hasLive=dateKey===todayStr&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
     const startLbl=fmtMin(cl.start),endLbl='–'+fmtMin(cl.end);
@@ -4343,12 +4308,10 @@ function calendar(rows,{first,last},showType,colors){
     const byCoach=new Map();
     for(const s of cl.items){
      const ck=s.coachId||'__pending__';
-     if(!byCoach.has(ck))byCoach.set(ck,{coachId:s.coachId||'',name:s.coachId?coachName(s):'待確認',students:[],courses:[]});
-     const entry=byCoach.get(ck);
-     if(cl.isGroup){
-      if(s.courseName&&!entry.courses.includes(s.courseName))entry.courses.push(s.courseName);
-     }else{
+     if(!byCoach.has(ck))byCoach.set(ck,{coachId:s.coachId||'',name:s.coachId?coachName(s):'待確認',students:[]});
+     if(!cl.isGroup){
       const stu=firstStudentName(s);
+      const entry=byCoach.get(ck);
       if(stu&&!entry.students.includes(stu))entry.students.push(stu);
      }
     }
@@ -4359,8 +4322,7 @@ function calendar(rows,{first,last},showType,colors){
     let bodyHtml='';
     if(cl.isGroup){
      if(singleCoach){
-      const courseHtml=singleCoach.courses.length?'<span class="eventSubName">'+e(singleCoach.courses[0])+(singleCoach.courses.length>1?'<span class="eventMoreStu">、'+e(singleCoach.courses.slice(1).join('、'))+'</span>':'')+'</span>':'';
-      bodyHtml='<b class="eventCoachBadge">'+e(singleCoach.name)+'</b>'+courseHtml;
+      bodyHtml='<b class="eventCoachBadge">'+e(singleCoach.name)+'</b>';
      }else{
       const pills=shown.map(c=>{
        const hueAttr=c.coachId?' style="--coach-hue:'+colors.get(c.coachId)+'"':'';
@@ -4388,13 +4350,13 @@ function calendar(rows,{first,last},showType,colors){
      ?((singleCoach.coachId?'assigned':'pending')+(hasLive?' isLive':''))
      :('slotGroup'+(hasLive?' isLive':''));
     const hueAttr=singleCoach&&singleCoach.coachId?' style="--coach-hue:'+colors.get(singleCoach.coachId)+'"':'';
-    const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(isGroupClass(s)?(s.courseName||'團課'):'個教：'+(firstStudentName(s)||''))+'）').join('、');
+    const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(isGroupClass(s)?'團課':'個教：'+(firstStudentName(s)||''))+'）').join('、');
     return {act:'inspectCluster',headHtml,bodyHtml,themeCls,hueAttr,endLbl,attrs:'data-date="'+e(dateKey)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'"'};
    }
    const s=cl.items[0];
    const groupClass=cl.isGroup;
    const coachText=s.coachId?coachName(s):'待確認';
-   const subHtml=groupClass?(s.courseName?'<span class="eventSubName">'+e(s.courseName)+'</span>':''):'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
+   const subHtml=groupClass?'':'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
    const timeFull=lessonTimeLabel(s);
    const endLbl=timeFull.slice(s.time.length);
    const timeHtml='<span class="eventStart">'+e(s.time)+'</span>'+(hideEnd?'':'<span class="eventEnd">'+e(endLbl)+'</span>');
@@ -4443,9 +4405,9 @@ function calendar(rows,{first,last},showType,colors){
   }
   for(const s of untimed){
    const groupClass=isGroupClass(s);
-   const typeBadge=showType?'<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>':'';
+   const typeBadge='<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>';
    const coachText=s.coachId?coachName(s):'待確認';
-   const subHtml=groupClass?(s.courseName?'<span class="eventSubName">'+e(s.courseName)+'</span>':''):'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
+   const subHtml=groupClass?'':'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
    const head='<div class="eventHead"><span class="eventTime"><span class="eventStart">時間未定</span></span>'+typeBadge+'</div>';
    const tooltip=[coachText,groupClass?'團課':'個教',lessonTitle(s),'時間未定'].filter(Boolean).join(' · ');
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
@@ -4460,8 +4422,7 @@ function calendar(rows,{first,last},showType,colors){
  for(let date=start;date<=end;date=moveDays(date,1)){
   const key=iso(date),outside=date<first||date>last,weekend=date.getDay()===0||date.getDay()===6;
   const label=calendarView==='week'?(date.getMonth()+1)+'/'+date.getDate():date.getDate();
-  const dayCount=byDate.get(key)?.length||0;
-  html+='<div class="day '+(outside?'outside':weekend?'weekend':'')+'"><div class="dayHead"><button type="button" class="num numBtn '+(key===currentDay?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button>'+(dayCount?'<span class="dayCountPill">'+dayCount+'堂</span>':'')+'</div><div class="dayEvents">'+(groupsByDate.get(key)||'')+'</div></div>';
+  html+='<div class="day '+(outside?'outside':weekend?'weekend':'')+'"><button type="button" class="num numBtn '+(key===currentDay?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button><div class="dayEvents">'+(groupsByDate.get(key)||'')+'</div></div>';
  }
  return '<div class="scroll" tabindex="0" aria-label="課程'+calendarLabels[calendarView]+'檢視"><div class="calendar'+(calendarView==='week'?' week':'')+'" style="--weeks:'+weeks+'">'+html+'</div></div>';
 }
@@ -5060,7 +5021,7 @@ document.addEventListener('touchstart',ev=>{
  if(!(tab==='overview'||(tab==='schedules'&&view==='calendar')))return;
  const calArea=ev.target.closest('#content .scroll');
  if(!calArea||!calArea.querySelector('.calendar'))return;
- const hScroll=ev.target.closest('.dayBoardScroll,.weekBoardScroll');
+ const hScroll=ev.target.closest('.dayBoardScroll');
  const t=ev.touches[0];
  calSwipe={
   x:t.clientX,y:t.clientY,time:Date.now(),
@@ -5762,10 +5723,7 @@ $('file').addEventListener('change',async ev=>{
 setInterval(()=>{
  if($('workspace').hidden||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
  if(!$('liveSection').contains(document.activeElement))renderUpcoming();
- if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&!$('content').contains(document.activeElement)&&!hasCloudDraft()){
-  const period=calendarPeriod(),todayStr=today();
-  if(todayStr>=iso(period.first)&&todayStr<=iso(period.last))renderContent();
- }
+ if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&calendarView==='day'&&calendarDate===today()&&!$('content').contains(document.activeElement)&&!hasCloudDraft())renderContent();
 },60000);
 initialize().catch(()=>{
  $('startupHelp').textContent=$('cloudPanel').hidden
