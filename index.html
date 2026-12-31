@@ -444,7 +444,9 @@ body.calFullscreenLock{overflow:hidden}
 .weekBlock .eventCoachBadge{display:inline-flex;align-items:center;align-self:flex-start;width:auto;max-width:100%;padding:1px 5px;margin:0;border-radius:3.5px;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .eventSubName{font-size:10px;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock.compact{flex-direction:row;align-items:center;gap:3px;padding:2px 4px}
-.weekBlock.compact .eventHead,.weekBlock.compact .slotGroupHead{width:auto;flex:none}
+.weekBlock.compact .eventHead,.weekBlock.compact .slotGroupHead{display:contents}
+.weekBlock.compact .eventTime,.weekBlock.compact .slotGroupTime{flex:none}
+.weekBlock.compact .eventHead .eventTypeChar,.weekBlock.compact .slotGroupHead .slotHeadBadges{order:3;margin-left:auto}
 .weekBlock.compact .eventEnd,.weekBlock.compact .eventSubName{display:none}
 .weekBlock.compact .eventCoachBadge{flex:1 1 auto;min-width:0;max-width:none;align-self:center}
 .weekBlock.slotGroup.compact .slotGroupCoaches{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden}
@@ -452,6 +454,9 @@ body.calFullscreenLock{overflow:hidden}
 #content.calendarFullscreen .calendar.weekTimeline{display:flex;flex-direction:column;flex:1;min-height:0}
 #content.calendarFullscreen .weekBoard{flex:1;min-height:0}
 #content.calendarFullscreen .weekBoardScroll{flex:1;min-height:0;max-height:none}
+@container cal (max-width:960px){
+ .calendar.weekTimeline .weekBlock.slotGroup .slotGroupHead.isMixed .eventEnd{display:none}
+}
 @container cal (max-width:640px){
  .weekBoardScroll{max-height:clamp(360px,calc(100dvh - 220px),640px)}
  .weekBoardInner{min-width:calc(46px + 7 * 96px)}
@@ -468,6 +473,7 @@ body.calFullscreenLock{overflow:hidden}
  .calendar.weekTimeline .weekBlock .eventTime .liveDot,.calendar.weekTimeline .weekBlock .slotGroupTime .liveDot{display:inline-block;width:5px;height:5px}
  .calendar.weekTimeline .weekBlock .eventStart{white-space:nowrap}
  .calendar.weekTimeline .weekBlock .eventEnd{font-size:9px}
+ .calendar.weekTimeline .weekBlock.slotGroup .eventEnd,.calendar.weekTimeline .weekBlock.slotGroup .slotGroupHead.isMixed .slotGroupCount{display:none}
  .calendar.weekTimeline .weekBlock .eventCoachBadge,.calendar.weekTimeline .weekBlock .slotCoachPill{display:inline-flex;align-self:flex-start;width:auto;max-width:100%;font-size:9.5px;padding:1px 4px;border-radius:3.5px}
  .calendar.weekTimeline .weekBlock.compact .eventCoachBadge{align-self:center;flex:1 1 auto;min-width:0;max-width:none}
  .calendar.weekTimeline .weekBlock .slotCoachPill.hasType{display:inline-flex;align-items:center;gap:2px}
