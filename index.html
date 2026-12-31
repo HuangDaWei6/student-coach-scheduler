@@ -2541,6 +2541,7 @@ const aiToolDeclarations=[{
     type:'OBJECT',
     properties:{
      lastCreated:{type:'BOOLEAN',description:'使用者要刪除剛剛透過 AI 新增的課時設為 true'},
+     mode:{type:'STRING',enum:['personal','group','camp'],description:'指定課程類型時填寫 personal=個教，group=一般團課，camp=育樂營。類型勿填入 courseName。'},
      date:{type:'STRING',description:'上課日期 YYYY-MM-DD（選填）'},
      time:{type:'STRING',description:'開始時間 HH:MM（選填）'},
      coachName:{type:'STRING',description:'教練姓名（選填）'},
@@ -2856,7 +2857,7 @@ function buildDeleteCandidate(target){
  const allIds=series.map(s=>s.id);
  return {
   lessonId:target.id,
-  mode:isGroupClass(target)?'group':'personal',
+  mode:lessonKind(target),
   courseName:target.courseName||'',
   participants:studentsIn(target).map(p=>({id:p.id,name:db.students.find(st=>st.id===p.id)?.name||p.name})),
   coachName:target.coachId?coachName(target):'',
@@ -2886,16 +2887,26 @@ function applyDeleteCandidateToDraft(draft,lessonId){
  });
  return true;
 }
+function deleteFilters(args,question){
+ const labels={'育樂營':'camp','團體課':'group','團課':'group','個教':'personal'};
+ const course=String(args.courseName||'').trim();
+ const alias=Object.hasOwn(labels,course)?labels[course]:'';
+ const explicit=Object.keys(labels).filter(label=>question.includes(label));
+ const mode=explicit.length===1&&/育樂營(?:課程|課)?[。！!？?\s]*$/.test(question)&&!/(?:除了|以外|不要|保留|課名|名稱)/.test(question)
+  ?'camp':args.mode||alias;
+ return {...args,mode,courseName:alias===mode?'':course};
+}
 function prepareDeleteScheduleDraft(args={},draftCollector=null){
  if(!canEdit()){
   return {ok:false,error:'目前登入的帳號為唯讀權限，無法刪除排課。'};
  }
+ const pool=args.mode?db.schedules.filter(s=>lessonKind(s)===args.mode):db.schedules;
  let matches=[];
  let fromLastCreated=false;
  let pickPrompt='';
  if(args.lastCreated){
   const recentSet=new Set(aiLastCreatedLessonIds);
-  matches=db.schedules.filter(s=>recentSet.has(s.id)).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
+  matches=pool.filter(s=>recentSet.has(s.id)).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
   if(!matches.length){
    return {ok:false,error:'找不到剛剛透過 AI 新增的排課（可能尚未建立或已刪除），請直接提供要刪除的日期、時間、教練或學生。'};
   }
@@ -2909,17 +2920,17 @@ function prepareDeleteScheduleDraft(args={},draftCollector=null){
   const courseQ=String(args.courseName||'').trim();
   if(!date&&!normTime&&!coachQ&&!studentQ&&!courseQ){
    const now=new Date(),todayStr=iso(now);
-   const upcoming=db.schedules
+   const upcoming=pool
     .filter(s=>lessonTimeState(s,now,todayStr)!=='past')
     .sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
-   matches=upcoming.length?upcoming.slice(0,8):db.schedules.slice().sort((a,b)=>(b.date+(b.time||'00:00')).localeCompare(a.date+(a.time||'00:00'))).slice(0,8);
+   matches=upcoming.length?upcoming.slice(0,8):pool.slice().sort((a,b)=>(b.date+(b.time||'00:00')).localeCompare(a.date+(a.time||'00:00'))).slice(0,8);
    if(!matches.length){
-    return {ok:false,error:'目前系統內尚無任何排課可供刪除。'};
+    return {ok:false,error:'找不到符合條件的排課。'};
    }
-   pickPrompt=upcoming.length?'未指定條件，以下列出近期排課，請直接在卡片點選要刪除的課程：':'未指定條件，以下列出最近排課，請直接在卡片點選要刪除的課程：';
+   pickPrompt=upcoming.length?'以下列出近期排課，請直接在卡片點選要刪除的課程：':'以下列出最近排課，請直接在卡片點選要刪除的課程：';
   }else{
    if(date&&!validDate(date))return {ok:false,error:'無效的日期格式：'+date+'（須為 YYYY-MM-DD）。'};
-   matches=db.schedules.filter(s=>{
+   matches=pool.filter(s=>{
     if(date&&s.date!==date)return false;
     if(normTime&&s.time!==normTime)return false;
     if(coachQ&&!(s.coachId&&aiMatchName(coachName(s),coachQ)))return false;
@@ -2978,12 +2989,12 @@ function prepareDeleteScheduleDraft(args={},draftCollector=null){
  return {
   ok:true,
   status:'delete_draft_ready',
-  summary:(draft.mode==='group'?'團體課':'個教')+'｜'+draft.date+' '+lessonTimeLabel(matches[0])+'｜教練：'+(draft.coachName||'待確認')+'｜學生：'+draft.participants.map(p=>p.name).join('、')+(base.seriesIds.length>1?'（此為 '+base.seriesIds.length+' 堂連排課程之一）':''),
+  summary:lessonKindLabel(draft.mode)+'｜'+draft.date+' '+lessonTimeLabel(matches[0])+'｜教練：'+(draft.coachName||'待確認')+'｜學生：'+draft.participants.map(p=>p.name).join('、')+(base.seriesIds.length>1?'（此為 '+base.seriesIds.length+' 堂連排課程之一）':''),
   seriesCount:base.seriesIds.length,
   instruction:'已在對話下方顯示「刪除排課確認卡」，請用一句簡短自然的話提醒使用者核對後點擊「確認刪除」即可執行。'
  };
 }
-function executeAiTool(name,args={},draftCollector=null){
+function executeAiTool(name,args={},draftCollector=null,question=''){
  const now=new Date(),todayStr=iso(now);
  const todayNoon=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const thisMonth=todayStr.slice(0,7);
@@ -3182,7 +3193,7 @@ function executeAiTool(name,args={},draftCollector=null){
   };
  }
  if(name==='prepare_schedule_draft')return prepareScheduleDraft(args,draftCollector);
- if(name==='prepare_delete_schedule_draft')return prepareDeleteScheduleDraft(args,draftCollector);
+ if(name==='prepare_delete_schedule_draft')return prepareDeleteScheduleDraft(deleteFilters(args,question),draftCollector);
  return {error:'未知的查詢工具：'+name};
 }
 function isAiFollowUpQuestion(q){
@@ -3325,7 +3336,7 @@ async function askAi(question,{retryIndex=-1}={}){
      const fn=part.functionCall;
      const label=aiToolLabels[fn.name]||fn.name;
      if(!usedTools.includes(label))usedTools.push(label);
-     const output=executeAiTool(fn.name,fn.args||{},drafts);
+     const output=executeAiTool(fn.name,fn.args||{},drafts,q);
      return {functionResponse:{name:fn.name,response:output}};
     });
     contents.push({role:'user',parts:responses});
@@ -3453,6 +3464,10 @@ async function confirmAiDeleteDraft(msgIdx,draftId,scope='single'){
   toast('該排課已不存在或已被刪除。');
   return;
  }
+ if(!existing.some(s=>s.id===draft.lessonId)||existing.some(s=>lessonKind(s)!==draft.mode)){
+  toast('課程已變更或批次包含不同類型，請重新查詢或只刪這堂。');
+  return;
+ }
  draft.status='saving';
  renderAiAssistant();
  const ok=await commit({...db,schedules:db.schedules.filter(s=>!idSet.has(s.id))},false);
@@ -3466,7 +3481,7 @@ async function confirmAiDeleteDraft(msgIdx,draftId,scope='single'){
  draft.deletedCount=existing.length;
  render();
  renderAiAssistant();
- reportChange('已刪除 '+existing.length+' 堂'+(draft.mode==='group'?'團體課':'個教'));
+ reportChange('已刪除 '+existing.length+' 堂'+lessonKindLabel(draft.mode));
 }
 function editAiScheduleDraft(msgIdx,draftId){
  const draft=findAiDraft(msgIdx,draftId);
@@ -3579,7 +3594,7 @@ function renderAiDraftCard(draft,msgIdx){
   if(draft.status==='pending'&&hasCandidates){
    const pickItems=draft.candidates.map(c=>{
     const selected=c.lessonId===draft.lessonId;
-    const cIsGroup=c.mode==='group';
+    const typeBadge=lessonTypeBadgeHtml(c.mode);
     const subParts=[
      '教練：'+(c.coachName||'待確認'),
      '學生：'+c.participants.map(p=>p.name).join('、'),
@@ -3587,7 +3602,7 @@ function renderAiDraftCard(draft,msgIdx){
      c.seriesIds?.length>1?'連排 '+c.seriesIds.length+' 堂':''
     ].filter(Boolean).join('｜');
     return '<button type="button" class="aiDraftPickBtn'+(selected?' active':'')+'" data-act="aiPickDeleteCandidate" data-lesson-id="'+e(c.lessonId)+'" '+dataAttrs+' aria-pressed="'+selected+'">'+
-     '<span class="aiDraftPickMain"><span class="eventType'+(cIsGroup?' group':'')+'">'+(cIsGroup?'團體課':'個教')+'</span>'+e(formatDraftDateTime(c))+'</span>'+
+     '<span class="aiDraftPickMain">'+typeBadge+e(formatDraftDateTime(c))+'</span>'+
      '<span class="aiDraftPickSub">'+e(subParts)+'</span>'+
     '</button>';
    }).join('');
@@ -3596,7 +3611,7 @@ function renderAiDraftCard(draft,msgIdx){
   }else if(hasTarget){
    const rows=[
     '<div class="aiDraftRow"><span>時間</span><strong>'+e(formatDraftDateTime(draft))+'</strong></div>',
-    seriesLen>1?'<div class="aiDraftRow"><span>連排</span><strong>屬於 '+seriesLen+' 堂多週排課</strong></div>':'',
+    seriesLen>1?'<div class="aiDraftRow"><span>連排</span><strong>屬於 '+seriesLen+' 堂'+(draft.mode==='camp'?'育樂營批次排課':'多週排課')+'</strong></div>':'',
     '<div class="aiDraftRow"><span>教練</span><strong>'+e(draft.coachName||'待確認教練')+'</strong></div>',
     '<div class="aiDraftRow"><span>學生</span><strong>'+e(draft.participants.map(p=>p.name).join('、'))+(draft.participants.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
     draft.courseName?'<div class="aiDraftRow"><span>課程</span><strong>'+e(draft.courseName)+'</strong></div>':'',
@@ -3630,7 +3645,7 @@ function renderAiDraftCard(draft,msgIdx){
   }else if(draft.status==='saving'){
    actions='<div class="aiDraftActions"><button type="button" class="btn sm dangerSolid" disabled>正在刪除…</button></div>';
   }
-  const titleBadge=hasTarget?'<span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>':'';
+  const titleBadge=hasTarget?lessonTypeBadgeHtml(draft.mode):'';
   return '<div class="aiDraftCard'+statusCls+'" '+cardAttr+'>'+
    '<div class="aiDraftHead"><span class="aiDraftTitle">'+titleBadge+'刪除排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
    bodyHtml+actions+
