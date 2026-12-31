@@ -66,6 +66,23 @@ function jsonResponse(request, env, status, payload) {
   });
 }
 
+// Bound both response headers and body reads so an upstream stall returns an error.
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const stage = String(url).includes('generativelanguage') ? 'Google AI' : 'Firebase 登入驗證';
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const body = await response.arrayBuffer();
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(stage + ' 服務逾時，請稍後重試。');
+    throw new Error(stage + ' 連線失敗，請稍後重試。');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function hashToken(token) {
   const data = new TextEncoder().encode(token);
   const buf = await crypto.subtle.digest('SHA-256', data);
@@ -82,7 +99,7 @@ async function verifyFirebaseMember(idToken, env) {
   if (cached) memberCache.delete(cacheKey);
 
   const lookupUrl = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_API_KEY)}`;
-  const lookupRes = await fetch(lookupUrl, {
+  const lookupRes = await fetchWithTimeout(lookupUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken })
@@ -98,7 +115,7 @@ async function verifyFirebaseMember(idToken, env) {
   }
 
   const memberUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)/documents/schedulerMembers/${encodeURIComponent(uid)}`;
-  const memberRes = await fetch(memberUrl, {
+  const memberRes = await fetchWithTimeout(memberUrl, {
     headers: { Authorization: `Bearer ${idToken}` }
   });
   if (!memberRes.ok) {
@@ -115,7 +132,7 @@ async function verifyFirebaseMember(idToken, env) {
 
 async function callGemini(model, payload, apiKey) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -139,6 +156,7 @@ function supportsThinkingDisable(model) {
 
 export default {
   async fetch(request, env) {
+    try {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
@@ -268,5 +286,8 @@ export default {
       candidates: result.data?.candidates || [],
       usageMetadata: result.data?.usageMetadata || null
     });
+    } catch (error) {
+      return jsonResponse(request, env, 502, { error: error.message || 'AI 代理服務暫時無法回應。' });
+    }
   }
 };

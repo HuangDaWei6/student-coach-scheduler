@@ -3316,7 +3316,23 @@ function formatAiText(text){
  closeList();
  return html||'<p>（無回覆內容）</p>';
 }
-async function callAiProxy(payload,signal,retried=false){
+async function callAiProxy(payload,signal){
+ const controller=new AbortController();
+ let timer;
+ const cancelled=new Promise((_,reject)=>{
+  const abort=()=>{controller.abort();reject(new DOMException('Cancelled','AbortError'))};
+  if(signal?.aborted)abort();
+  else signal?.addEventListener('abort',abort,{once:true});
+  controller.signal.addEventListener('abort',()=>signal?.removeEventListener('abort',abort),{once:true});
+ });
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{
+  reject(Error('AI 請求超過 45 秒未完成，可能是登入驗證或 Google AI 服務無回應，請稍後重試。'));
+  controller.abort();
+ },45000)});
+ try{return await Promise.race([callAiProxyOnce(payload,controller.signal),cancelled,timeout])}
+ finally{clearTimeout(timer);controller.abort()}
+}
+async function callAiProxyOnce(payload,signal,retried=false){
  const cfg=getAiConfig();
  if(!cfg.workerUrl)throw Error('尚未設定 Cloudflare Workers 代理網址。');
  if(!cloud||!cloudUser||!cloud.getIdToken)throw Error('請先登入共用排課帳號後再使用 AI 助理。');
@@ -3328,7 +3344,7 @@ async function callAiProxy(payload,signal,retried=false){
   body:JSON.stringify({...payload,model:cfg.model}),
   signal
  });
- if(res.status===401&&!retried)return callAiProxy(payload,signal,true);
+ if(res.status===401&&!retried)return callAiProxyOnce(payload,signal,true);
  const data=await res.json().catch(()=>({}));
  if(!res.ok)throw Error(data?.error||'AI 代理回應錯誤（HTTP '+res.status+'）。');
  return data;
