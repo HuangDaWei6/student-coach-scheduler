@@ -1655,7 +1655,7 @@ function renderUpcoming(){
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
 const AI_MAX_HISTORY_TURNS=4;
 const AI_MAX_TOOL_ROUNDS=4;
-let aiMessages=[],aiThreadExpanded=true,aiLoading=false,aiDraft='',aiAbortController=null;
+let aiMessages=[],aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null;
 const aiQuickPrompts=[
  ['今日與明日課況','整理今明兩天課程重點'],
  ['本週教練負載','統計本週各教練堂數與時數'],
@@ -1769,6 +1769,7 @@ function resetAiChat(shouldRender=true){
  if(aiAbortController){aiAbortController.abort();aiAbortController=null}
  aiMessages=[];
  aiLoading=false;
+ aiLoadingAfterIdx=-1;
  aiDraft='';
  aiThreadExpanded=true;
  if(shouldRender)renderAiAssistant();
@@ -2078,19 +2079,30 @@ async function callAiProxy(payload,signal,retried=false){
  if(!res.ok)throw Error(data?.error||'AI 代理回應錯誤（HTTP '+res.status+'）。');
  return data;
 }
-async function askAi(question){
- const q=String(question||'').trim();
+async function askAi(question,{retryIndex=-1}={}){
+ const isRetry=Number.isInteger(retryIndex)&&retryIndex>=0&&retryIndex<aiMessages.length&&aiMessages[retryIndex]?.role==='user';
+ const q=String(isRetry?aiMessages[retryIndex].text:question||'').trim();
  if(!q||aiLoading)return;
  const cfg=getAiConfig();
  if(!cloud||!cloudUser){toast('請先登入雲端排課帳號後再使用 AI 助理。');return}
  if(!cfg.workerUrl){openAiProxyModal();return}
  aiThreadExpanded=true;
- aiDraft='';
- aiMessages.push({role:'user',text:q});
+ let targetIdx;
+ if(isRetry){
+  targetIdx=retryIndex;
+  if(aiMessages[targetIdx+1]?.role==='assistant')aiMessages.splice(targetIdx+1,1);
+ }else{
+  aiDraft='';
+  aiMessages.push({role:'user',text:q});
+  targetIdx=aiMessages.length-1;
+ }
  aiLoading=true;
+ aiLoadingAfterIdx=targetIdx;
  aiAbortController=new AbortController();
  renderAiAssistant();
- scrollAiThread();
+ const isLastTurn=targetIdx===aiMessages.length-1;
+ if(isLastTurn)scrollAiThread();
+ else $('aiAssistant')?.querySelector('.aiMsg.loading')?.scrollIntoView({block:'nearest'});
 
  const startedAt=performance.now();
  let totalTokens=0;
@@ -2101,7 +2113,7 @@ async function askAi(question){
    await Promise.race([refreshCloud(false,false),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
   }
   const recentHistory=isAiFollowUpQuestion(q)
-   ?aiMessages.slice(0,-1).filter(m=>!m.error).slice(-AI_MAX_HISTORY_TURNS).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.text}]}))
+   ?aiMessages.slice(0,targetIdx).filter(m=>!m.error).slice(-AI_MAX_HISTORY_TURNS).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.text}]}))
    :[];
   const contents=[...recentHistory,{role:'user',parts:[{text:q}]}];
   const systemInstruction=buildAiSystemInstruction();
@@ -2134,22 +2146,24 @@ async function askAi(question){
   }
   if(!finalText)finalText='查詢完成，但模型未回傳文字內容，請換個方式再問一次。';
   const elapsedSec=Number(((performance.now()-startedAt)/1000).toFixed(1));
-  aiMessages.push({role:'assistant',text:finalText,tools:usedTools,tokens:totalTokens,elapsedSec});
+  aiMessages.splice(targetIdx+1,0,{role:'assistant',text:finalText,tools:usedTools,tokens:totalTokens,elapsedSec});
  }catch(err){
   if(err?.name==='AbortError'){
-   aiMessages.push({role:'assistant',text:'已取消本次查詢。',error:true});
+   aiMessages.splice(targetIdx+1,0,{role:'assistant',text:'已取消本次查詢。',error:true});
   }else{
    const rawErr=String(err?.message||'');
    const friendly=/load failed|failed to fetch|networkerror|network request failed/i.test(rawErr)
     ?'連線中斷（可能是切換 App 或網路不穩），請點提問旁的「重試」。'
     :(rawErr||'連線 AI 代理失敗，請確認網路與代理網址設定。');
-   aiMessages.push({role:'assistant',text:friendly,error:true});
+   aiMessages.splice(targetIdx+1,0,{role:'assistant',text:friendly,error:true});
   }
  }finally{
   aiLoading=false;
+  aiLoadingAfterIdx=-1;
   aiAbortController=null;
   renderAiAssistant();
-  scrollAiThread();
+  if(targetIdx+1===aiMessages.length-1)scrollAiThread();
+  else $('aiAssistant')?.querySelector('[data-ai-idx="'+(targetIdx+1)+'"]')?.scrollIntoView({block:'nearest'});
  }
 }
 function scrollAiThread(){
@@ -2210,23 +2224,26 @@ function renderAiAssistant(){
  }
  let threadHtml='';
  if((aiMessages.length||aiLoading)&&aiThreadExpanded){
+  const loadingRow='<div class="aiMsg assistant loading"><div class="aiBubble"><span class="aiTyping"><span class="aiDots"><i></i><i></i><i></i></span>正在查詢排課並整理回覆…</span></div></div>';
+  let loadingRendered=false;
   const items=aiMessages.map((m,idx)=>{
    const body=m.role==='user'?e(m.text):formatAiText(m.text);
+   let html='';
    if(m.role==='user'){
     const retryBtn='<button type="button" class="aiRetryBtn" data-act="aiRetry" data-idx="'+idx+'" title="重新提問" aria-label="重新提問"'+(aiLoading||!isCloudReady?' disabled':'')+'>'+icon('refresh')+'<span>重試</span></button>';
-    return '<div class="aiMsg user"><div class="aiUserRow">'+retryBtn+'<div class="aiBubble">'+body+'</div></div></div>';
+    html='<div class="aiMsg user" data-ai-idx="'+idx+'"><div class="aiUserRow">'+retryBtn+'<div class="aiBubble">'+body+'</div></div></div>';
+   }else{
+    const metaParts=[];
+    if(m.tools?.length)metaParts.push('AI 查詢：'+m.tools.join('、'));
+    if(m.elapsedSec)metaParts.push(m.elapsedSec+'s');
+    if(m.tokens)metaParts.push(m.tokens.toLocaleString('zh-TW')+' tokens');
+    const meta=metaParts.length?'<div class="aiMsgMeta"><span>'+e(metaParts.join(' · '))+'</span></div>':'';
+    html='<div class="aiMsg '+m.role+(m.error?' error':'')+'" data-ai-idx="'+idx+'"><div class="aiBubble">'+body+'</div>'+meta+'</div>';
    }
-   const metaParts=[];
-   if(m.tools?.length)metaParts.push('AI 查詢：'+m.tools.join('、'));
-   if(m.elapsedSec)metaParts.push(m.elapsedSec+'s');
-   if(m.tokens)metaParts.push(m.tokens.toLocaleString('zh-TW')+' tokens');
-   const meta=metaParts.length?'<div class="aiMsgMeta"><span>'+e(metaParts.join(' · '))+'</span></div>':'';
-   return '<div class="aiMsg '+m.role+(m.error?' error':'')+'"><div class="aiBubble">'+body+'</div>'+meta+'</div>';
-  }).join('');
-  const loadingRow=aiLoading
-   ?'<div class="aiMsg assistant"><div class="aiBubble"><span class="aiTyping"><span class="aiDots"><i></i><i></i><i></i></span>正在查詢排課並整理回覆…</span></div></div>'
-   :'';
-  threadHtml='<div class="aiThread" role="log" aria-live="polite" aria-label="AI 對話紀錄">'+items+loadingRow+'</div>';
+   if(aiLoading&&aiLoadingAfterIdx===idx){loadingRendered=true;html+=loadingRow}
+   return html;
+  }).join('')+(aiLoading&&!loadingRendered?loadingRow:'');
+  threadHtml='<div class="aiThread" role="log" aria-live="polite" aria-label="AI 對話紀錄">'+items+'</div>';
  }
  const submitBtn=aiLoading
   ?button('cancelAiRequest','停止','','btn sm danger')
@@ -3537,13 +3554,8 @@ document.addEventListener('click',ev=>{
  if(act==='aiRetry'){
   if(aiLoading)return;
   const idx=Number(btn.dataset.idx);
-  const msg=aiMessages[idx];
-  if(!msg||msg.role!=='user')return;
-  const prompt=msg.text;
-  if(aiMessages[idx+1]?.role==='assistant'&&aiMessages[idx+1]?.error){
-   aiMessages.splice(idx,2);
-  }
-  askAi(prompt);
+  if(!Number.isInteger(idx)||aiMessages[idx]?.role!=='user')return;
+  askAi(aiMessages[idx].text,{retryIndex:idx});
   return;
  }
  if(act==='toggleAiThread'){
