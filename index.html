@@ -318,15 +318,18 @@ body.calFullscreenLock{overflow:hidden}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
 .weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
+.weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(2 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
 .weekBlock.pending{border-color:#e9c97b;border-left-color:#d89b1e;background:#fff7e2}
 .weekBlock.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
 .weekBlock.pending .eventCoachBadge{background:#b8760a;color:white}
 .weekBlock.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2}
 .weekBlock.isLive{border-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f66}
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
-.weekBlock:hover:enabled{filter:none;z-index:6;box-shadow:0 3px 10px #1e233a22}
+.weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
 .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:10px;line-height:1.15;flex-wrap:nowrap}
-.weekBlock .eventTime{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weekBlock .slotGroupTime .liveDot{margin-right:3px}
+.weekBlock.isOverlap .slotGroupCount{display:none}
 .weekBlock .eventCoachBadge{display:inline-flex;align-items:center;align-self:flex-start;width:auto;max-width:100%;padding:1px 5px;margin:0;border-radius:3.5px;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .eventSubName{font-size:10px;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock.compact .eventSubName{display:none}
@@ -341,10 +344,15 @@ body.calFullscreenLock{overflow:hidden}
  .weekDayHeadLbl{font-size:10px}
  .weekDayHead .num{width:auto;min-width:0;height:20px;padding-inline:4px;font-size:10px}
  .weekBlock{left:1px;right:1px;padding:2px;gap:1px;border-left-width:2.5px;border-radius:4px}
+ .weekBlock.isOverlap{--ow:max(62%,calc(100% / var(--cols,2) + 16%));left:calc(1px + var(--col,0) * (100% - 2px - var(--ow)) / max(1,var(--cols,2) - 1));right:auto;width:var(--ow);padding:1.5px 2px;border-left-width:2px;box-shadow:-1px 0 0 1px white,0 2px 6px #1e233a24}
  .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:8.5px;letter-spacing:-.03em}
+ .weekBlock.isOverlap .eventHead,.weekBlock.isOverlap .slotGroupHead{font-size:8px;letter-spacing:-.04em}
+ .calendar.weekTimeline .weekBlock .eventStart{white-space:nowrap}
  .calendar.weekTimeline .weekBlock .eventEnd{display:none}
  .calendar.weekTimeline .weekBlock .eventCoachBadge,.weekBlock .slotCoachPill{display:block;align-self:stretch;width:100%;font-size:9px;padding:0.5px 2.5px;border-radius:3px}
+ .calendar.weekTimeline .weekBlock.isOverlap .eventCoachBadge,.weekBlock.isOverlap .slotCoachPill{font-size:8.5px;padding:0.5px 2px}
  .weekBlock .eventSubName{font-size:9px}
+ .weekBlock.isOverlap .eventSubName{font-size:8.5px}
  .weekBlock .slotGroupCount,.weekBlock .slotCoachType{display:none}
  .weekBlock .slotCoachMore{font-size:8.5px;padding:0 3px}
 }
@@ -3509,21 +3517,41 @@ function renderDailyBoard(rows,dateStr,showType,colors){
   '<div class="dayBoardGrid" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="dayTimeAxis">'+ticksHtml+'</div>'+lanesHtml+nowLine+'</div>'+
   '</div></div></div></div></div>';
 }
-function clusterDayLessons(items){
- const sorted=[...items].map(s=>({s,range:lessonMinutesRange(s)})).filter(x=>x.range)
-  .sort((a,b)=>a.range.start-b.range.start||a.range.end-b.range.end||(a.s.coachId?coachName(a.s):'待確認').localeCompare(b.s.coachId?coachName(b.s):'待確認','zh-Hant'));
- const clusters=[];
- let cur=null;
- for(const item of sorted){
-  if(!cur||item.range.start>=cur.end){
-   cur={start:item.range.start,end:item.range.end,items:[item.s]};
-   clusters.push(cur);
-  }else{
-   cur.items.push(item.s);
-   cur.end=Math.max(cur.end,item.range.end);
-  }
+function layoutWeekBlocks(items){
+ const byWindow=new Map();
+ for(const s of items){
+  const r=lessonMinutesRange(s);
+  if(!r)continue;
+  const wk=r.start+'-'+r.end;
+  if(!byWindow.has(wk))byWindow.set(wk,{start:r.start,end:r.end,items:[]});
+  byWindow.get(wk).items.push(s);
  }
- return clusters;
+ const blocks=[...byWindow.values()].map(b=>{
+  b.items.sort((a,b)=>(a.coachId?coachName(a):'待確認').localeCompare(b.coachId?coachName(b):'待確認','zh-Hant'));
+  return b;
+ }).sort((a,b)=>a.start-b.start||b.end-a.end);
+ const placed=[];
+ let cluster=[],clusterEnd=-1;
+ function flush(){
+  if(!cluster.length)return;
+  const colEnds=[];
+  for(const b of cluster){
+   let col=colEnds.findIndex(end=>end<=b.start);
+   if(col===-1){col=colEnds.length;colEnds.push(b.end)}
+   else colEnds[col]=b.end;
+   b.col=col;
+  }
+  const cols=colEnds.length;
+  for(const b of cluster)placed.push({...b,cols});
+  cluster=[];clusterEnd=-1;
+ }
+ for(const b of blocks){
+  if(cluster.length&&b.start>=clusterEnd)flush();
+  cluster.push(b);
+  clusterEnd=Math.max(clusterEnd,b.end);
+ }
+ flush();
+ return placed;
 }
 function renderWeekBoard(rows,{first,last},showType,colors){
  const now=new Date(),todayStr=iso(now),nowMin=now.getHours()*60+now.getMinutes();
@@ -3567,13 +3595,15 @@ function renderWeekBoard(rows,{first,last},showType,colors){
  const lanesHtml=days.map(date=>{
   const key=iso(date),weekend=date.getDay()===0||date.getDay()===6,isToday=key===todayStr;
   const dayTimed=timedRows.filter(s=>s.date===key);
-  const clusters=clusterDayLessons(dayTimed);
-  const blocksHtml=clusters.map(cl=>{
+  const blocks=layoutWeekBlocks(dayTimed);
+  const blocksHtml=blocks.map(cl=>{
    const visStart=Math.max(startHour*60,cl.start);
    const visEnd=Math.min(endHour*60,cl.end);
    const top=((visStart-startHour*60)/60)*hourH+2;
    const height=Math.max(36,((visEnd-visStart)/60)*hourH-4);
-   const posStyle='top:'+top+'px;height:'+height+'px;';
+   const isOverlap=cl.cols>1;
+   const overlapCls=isOverlap?' isOverlap':'';
+   const posStyle='top:'+top+'px;height:'+height+'px;'+(isOverlap?'--col:'+cl.col+';--cols:'+cl.cols+';':'');
    if(cl.items.length>=2){
     const hasLive=isToday&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
     const maxPills=height>=76?3:2;
@@ -3588,8 +3618,8 @@ function renderWeekBoard(rows,{first,last},showType,colors){
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
     const ids=cl.items.map(s=>s.id).join(',');
     const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
-    return '<button type="button" class="weekBlock slotGroup'+(hasLive?' isLive':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
-     '<div class="slotGroupHead"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+e(startLbl)+'</span><span class="slotGroupCount">'+cl.items.length+'堂</span></div>'+
+    return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
+     '<div class="slotGroupHead"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotGroupCount">'+cl.items.length+'堂</span></div>'+
      '<div class="slotGroupCoaches">'+pills+'</div></button>';
    }
    const s=cl.items[0];
@@ -3602,7 +3632,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const compact=height<46;
    const hueStyle=s.coachId?'--coach-hue:'+colors.get(s.coachId)+';':'';
    const tooltip=[cName,subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
     '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span></div>'+
     '<b class="eventCoachBadge">'+e(cName)+'</b><span class="eventSubName">'+e(subName)+'</span></button>';
   }).join('');
