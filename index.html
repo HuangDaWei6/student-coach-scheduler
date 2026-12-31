@@ -1794,11 +1794,11 @@ function makeForm(group,item,draft=null){
      '<button type="button" class="modeChoice group'+(isCampCreate?' active':'')+'" data-act="selectGroupPattern" data-pattern="camp" aria-pressed="'+isCampCreate+'">育樂營<small>週一～五為一期</small></button>'+
     '</div><input type="hidden" name="groupPattern" value="'+(isCampCreate?'camp':'regular')+'"></div>';
   }
+  const editIsCamp=groupClass&&!!item&&isCampClass(item);
   if(groupClass&&item){
-   const editIsCamp=isCampClass(item);
    body+='<div class="field"><span>班別類型</span><div class="modePicker" role="group" aria-label="選擇團體課班別類型">'+
-    '<button type="button" class="modeChoice'+(!editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="regular" aria-pressed="'+(!editIsCamp)+'">常態班<small>行事曆顯示「團」</small></button>'+
-    '<button type="button" class="modeChoice group'+(editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="camp" aria-pressed="'+editIsCamp+'">育樂營<small>行事曆顯示「育」</small></button>'+
+    '<button type="button" class="modeChoice'+(!editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="regular" aria-pressed="'+(!editIsCamp)+'">常態班</button>'+
+    '<button type="button" class="modeChoice group'+(editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="camp" aria-pressed="'+editIsCamp+'">育樂營</button>'+
    '</div><input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'"></div>';
   }
   const date=s.date||(isCampCreate?defaultCampMonday():today());
@@ -1819,13 +1819,17 @@ function makeForm(group,item,draft=null){
    body+=pickerField('課程時數','<select class="pickerNative" name="durationMinutes" required tabindex="-1" aria-hidden="true">'+lessonDurationOptions(durVal)+'</select>',durLabel,'選擇課程時數',true);
    const series=item?seriesLessons(item):[];
    const weeklySeries=!item||isWeeklySeries(series);
+   const showWeeks=weeklySeries&&!editIsCamp;
    if(weeklySeries){
     const weeks=item?series.length:(s.repeatWeeks??1);
     const weeksHelp=item?'包含整批現有課程。增加會從最後一堂往後排，減少會從最後一堂開始移除未來課程。':'包含第一週。填 1 只排一堂，填 4 共排四堂。';
-    body+=field('總週數','<input name="repeatWeeks" type="number" min="1" step="1" value="'+weeks+'" required aria-describedby="repeatWeeksHelp'+(item?'Edit':'')+'"><small id="repeatWeeksHelp'+(item?'Edit':'')+'" class="muted">'+weeksHelp+'</small>',true);
-   }else{
+    const weeksCtrl='<input name="repeatWeeks" type="number" min="1" step="1" value="'+weeks+'" required'+(showWeeks?'':' disabled')+' aria-describedby="repeatWeeksHelp'+(item?'Edit':'')+'"><small id="repeatWeeksHelp'+(item?'Edit':'')+'" class="muted">'+weeksHelp+'</small>';
+    body+='<label class="field" data-edit-weeks-field'+(showWeeks?'':' hidden')+'><span>總週數 <em>*</em></span>'+weeksCtrl+'</label>';
+   }
+   if(item&&series.length>1){
     const sorted=series.slice().sort((a,b)=>a.date.localeCompare(b.date));
-    body+='<div class="seriesInfoNote"><strong>所屬育樂營批次：共 '+series.length+' 堂</strong><span>'+sorted[0].date.replace(/-/g,'/')+' – '+sorted[sorted.length-1].date.replace(/-/g,'/')+'（儲存時可選擇只改這堂、後續或整批）</span></div><input type="hidden" name="repeatWeeks" value="'+series.length+'">';
+    const noteTitle=(editIsCamp?'所屬育樂營批次':'所屬批次排課')+'：共 '+series.length+' 堂';
+    body+='<div class="seriesInfoNote" data-edit-series-note data-series-len="'+series.length+'"'+(showWeeks?' hidden':'')+'><strong data-edit-series-title>'+noteTitle+'</strong><span>'+sorted[0].date.replace(/-/g,'/')+' – '+sorted[sorted.length-1].date.replace(/-/g,'/')+'（儲存時可選擇只改這堂、後續或整批）</span></div>';
    }
   }
   if(groupClass&&!item)body+='</div>';
@@ -3602,7 +3606,7 @@ function renderAiDraftCard(draft,msgIdx){
    }else if(seriesLen>1){
     actions='<div class="aiDraftActions">'+
      '<button type="button" class="btn sm dangerSolid" data-act="aiConfirmDeleteDraft" data-scope="single" '+dataAttrs+'>只刪這堂</button>'+
-     (laterLen>1&&laterLen<seriesLen?'<button type="button" class="btn sm danger" data-act="aiConfirmDeleteDraft" data-scope="later" '+dataAttrs+'>這堂及後續 '+laterLen+' 堂</button>':'')+
+     (laterLen>1&&laterLen<seriesLen?'<button type="button" class="btn sm danger" data-act="aiConfirmDeleteDraft" data-scope="later" '+dataAttrs+'>這堂及後續 '+(laterLen-1)+' 堂</button>':'')+
      '<button type="button" class="btn sm danger" data-act="aiConfirmDeleteDraft" data-scope="all" '+dataAttrs+'>整批 '+seriesLen+' 堂</button>'+
      '<button type="button" class="btn sm" data-act="aiDismissDraft" '+dataAttrs+'>取消</button>'+
     '</div>';
@@ -5267,7 +5271,7 @@ function seriesScopeButtons(item,series,verb,cancel,style){
  const later=series.filter(s=>isLaterLesson(s,item)).length;
  return '<div class="actions row">'+button(cancel,'取消')+
   button('accept','只'+verb+'這堂','','btn '+style)+
-  (later&&later<series.length-1?button('acceptLater','這堂及後續 '+(later+1)+' 堂','','btn '+style):'')+
+  (later&&later<series.length-1?button('acceptLater','這堂及後續 '+later+' 堂','','btn '+style):'')+
   button('acceptSeries','整批 '+series.length+' 堂','','btn '+style)+'</div>';
 }
 function confirmScheduleDeletion(item,name){
@@ -5280,12 +5284,13 @@ function confirmScheduleDeletion(item,name){
   }
  };
  if(series.length===1){ask(title,msg,'確認刪除',remove,true);return}
- const seriesDesc=isWeeklySeries(series)?'多週排課':'育樂營批次排課（共 '+series.length+' 堂）';
+ const seriesDesc=isCampClass(item)?'育樂營批次排課（共 '+series.length+' 堂）':isWeeklySeries(series)?'多週排課':'批次排課（共 '+series.length+' 堂）';
  openModal(title,'<div class="form"><p class="message">'+e(msg+'\n這堂課屬於'+seriesDesc+'。請選擇刪除範圍。')+'</p>'+seriesScopeButtons(item,series,'刪除','close','danger')+'</div>',remove);
 }
 function confirmScheduleEdit(form,item,record,series,weeks){
  const weekly=isWeeklySeries(series);
- const difference=weekly?weeks-series.length:0;
+ const isCampRecord=isCampClass(record);
+ const difference=weekly&&!isCampRecord?weeks-series.length:0;
  const removed=new Set();
  if(difference<0){
   const future=series.filter(s=>futureLesson(s.date,s.time)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
@@ -5305,7 +5310,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  const askScope=series.length>1&&(!difference||hasOtherChanges);
  const resizeMessage=difference?'總週數由 '+series.length+' 調整為 '+weeks+' 堂，將'+(difference>0?'在最後一堂後新增 '+difference+' 堂。':'移除最後 '+(-difference)+' 堂未來課程。'):'';
  const removedMessage=removed.has(item.id)?'目前編輯的這堂也會移除。':'';
- const batchLabel=weekly?'多週排課':'育樂營批次排課（共 '+series.length+' 堂）';
+ const batchLabel=isCampRecord?'育樂營批次排課（共 '+series.length+' 堂）':weekly?'多週排課':'批次排課（共 '+series.length+' 堂）';
  const scopeMessage=askScope?(difference?'總週數會套用整批。請選擇其餘變更的範圍。':'這堂課屬於'+batchLabel+'。請選擇要套用變更的範圍。'):'';
  const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary'):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
@@ -5563,15 +5568,16 @@ document.addEventListener('submit',async ev=>{
     return;
    }
   }else{
+   const series=old?seriesLessons(old):[];
+   const canResize=!old||(!isCampClass(record)&&isWeeklySeries(series));
    const repeatInput=form.elements.namedItem('repeatWeeks');
-   const weeks=Number(repeatInput.value);
-   if(!Number.isSafeInteger(weeks)||weeks<1){toast('請輸入至少 1 週的整數。');repeatInput.focus();return}
+   const weeks=canResize?Number(repeatInput?.value):series.length;
+   if(canResize&&(!Number.isSafeInteger(weeks)||weeks<1)){toast('請輸入至少 1 週的整數。');repeatInput?.focus();return}
    if(old){
-    const series=seriesLessons(old);
-    if(series.length>1||(isWeeklySeries(series)&&weeks!==series.length)){confirmScheduleEdit(form,old,record,series,weeks);return}
+    if(series.length>1||(canResize&&weeks!==series.length)){confirmScheduleEdit(form,old,record,series,weeks);return}
    }else{
     additions=weeklyClasses(record,weeks);
-    if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput.focus();return}
+    if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput?.focus();return}
    }
   }
  }else{
@@ -6022,6 +6028,18 @@ document.addEventListener('click',ev=>{
    const active=b.dataset.groupType===nextType;
    b.classList.toggle('active',active);
    b.setAttribute('aria-pressed',String(active));
+  }
+  const isCamp=nextType==='camp';
+  const weeksField=form.querySelector('[data-edit-weeks-field]');
+  const repeatInput=weeksField?.querySelector('input[name="repeatWeeks"]');
+  const showWeeks=!!weeksField&&!isCamp;
+  if(weeksField)weeksField.hidden=!showWeeks;
+  if(repeatInput)repeatInput.disabled=!showWeeks;
+  const seriesNote=form.querySelector('[data-edit-series-note]');
+  if(seriesNote){
+   seriesNote.hidden=showWeeks;
+   const titleEl=seriesNote.querySelector('[data-edit-series-title]');
+   if(titleEl)titleEl.textContent=(isCamp?'所屬育樂營批次':'所屬批次排課')+'：共 '+(seriesNote.dataset.seriesLen||'')+' 堂';
   }
   dirtyForms.add(form);
   return;
