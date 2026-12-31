@@ -3619,9 +3619,10 @@ function exportCoachHours(){
  const evenFill=makeFill('FFFFFFFF');
  const oddFill=makeFill('FFF6F8FB');
  const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
- const totalFill=makeFill('FFE8EEF6');
- const totalBorder=makeBorder({left:thinGrid,right:thinGrid,top:{style:'medium',color:'FF2C3A57'},bottom:{style:'double',color:'FF2C3A57'}});
- const totalFont=makeFont({size:12,color:'FF0F172A',bold:true});
+ const totalFill=makeFill('FF1E293B');
+ const totalDivider={style:'thin',color:'FF334155'};
+ const totalBorder=makeBorder({left:totalDivider,right:totalDivider,top:{style:'thick',color:'FF0F172A'},bottom:{style:'double',color:'FF0F172A'}});
+ const totalFont=makeFont({size:13,color:'FFFFFFFF',bold:true});
  const totalLabelXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'left',indent:1});
  const totalHours=report.minutes/60;
  const totalHoursXf=makeXf({numFmtId:hoursFmtId(totalHours),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
@@ -3646,8 +3647,10 @@ function exportCoachHours(){
   sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,hoursXf,hours)+amountCell+'</row>');
  });
  const lastDataRow=report.entries.length+1;
- const totalRowNum=lastDataRow+1;
- sheetRows.push('<row r="'+totalRowNum+'" ht="28" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+cellNum('B'+totalRowNum,totalHoursXf,totalHours,'SUM(B2:B'+lastDataRow+')')+cellNum('C'+totalRowNum,totalMoneyXf,report.amount,'SUM(C2:C'+lastDataRow+')')+'</row>');
+ const spacerRowNum=lastDataRow+1;
+ const totalRowNum=lastDataRow+2;
+ sheetRows.push('<row r="'+spacerRowNum+'" ht="10" customHeight="1"/>');
+ sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+cellNum('B'+totalRowNum,totalHoursXf,totalHours,'SUM(B2:B'+lastDataRow+')')+cellNum('C'+totalRowNum,totalMoneyXf,report.amount,'SUM(C2:C'+lastDataRow+')')+'</row>');
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const rels='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
@@ -3666,7 +3669,7 @@ function exportCoachHours(){
   '<cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs>'+
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
  '</styleSheet>';
- const colAWidth=Math.min(42,Math.max(report.missingRates?30:22,...report.entries.map(x=>x.name.length*2+6)));
+ const colAWidth=Math.min(44,Math.max(report.missingRates?34:22,...report.entries.map(x=>x.name.length*2+6)));
  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+main+'">'+
   '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'+
   '<cols><col min="1" max="1" width="'+colAWidth+'" customWidth="1"/><col min="2" max="2" width="16" customWidth="1"/><col min="3" max="3" width="20" customWidth="1"/></cols>'+
@@ -4407,6 +4410,7 @@ function renderMonthPickerView(){
  if(!activePicker||activePicker.kind!=='month')return;
  const {viewYear,value,title}=activePicker;
  const thisMonth=today().slice(0,7);
+ const prevMonth=shiftMonthKey(thisMonth,-1);
  let gridHtml='';
  for(let m=1;m<=12;m++){
   const ym=viewYear+'-'+pad(m);
@@ -4415,7 +4419,7 @@ function renderMonthPickerView(){
  const body='<div class="pickerBody">'+
   '<div class="dpNav"><button type="button" class="dpNavBtn" data-picker-year="-1" aria-label="上一年">‹</button><span class="dpTitle">'+viewYear+' 年</span><button type="button" class="dpNavBtn" data-picker-year="1" aria-label="下一年">›</button></div>'+
   '<div class="mpGrid">'+gridHtml+'</div>'+
-  '<div class="pickerFooter"><button type="button" class="btn sm" data-picker-month="'+thisMonth+'">本月</button><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
+  '<div class="pickerFooter"><div class="row"><button type="button" class="btn sm" data-picker-month="'+prevMonth+'">上個月</button><button type="button" class="btn sm" data-picker-month="'+thisMonth+'">本月</button></div><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
  showPickerDialog(title,body);
 }
 function openMonthPicker({title,value,onSelect}){
