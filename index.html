@@ -421,7 +421,7 @@ body.calFullscreenLock{overflow:hidden}
 .aiSendBtn:hover:enabled{filter:brightness(.95)}
 .aiNotice{font-size:12px;color:#52607d;background:#f4f7fd;border:1px solid #dce6f7;border-radius:9px;padding:8px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;line-height:1.5;min-width:0;max-width:100%}
 .aiNotice.warn{background:#fff8e6;border-color:#f2dca8;color:#7a5314}
-.aiThread{display:flex;flex-direction:column;gap:10px;max-height:340px;min-width:0;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 6px 11px 2px;border-bottom:1px solid #eaf0fa}
+.aiThread{display:flex;flex-direction:column;gap:10px;max-height:460px;min-width:0;width:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 6px 11px 2px;border-bottom:1px solid #eaf0fa}
 .aiMsg{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%;flex:none}
 .aiMsg.user{align-items:flex-end}
 .aiMsg.assistant{align-items:flex-start}
@@ -443,8 +443,9 @@ body.calFullscreenLock{overflow:hidden}
 .aiBubble h4:first-child{margin-top:0}
 .aiBubble code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#e8f0fe;color:#1e3a8a;padding:1px 5px;border-radius:4px}
 .aiMsgMeta{font-size:11px;color:#727d96;padding:0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.aiDraftCard{width:min(460px,100%);margin-top:4px;background:white;border:1.5px solid #c9d9fb;border-left:4px solid #5548c8;border-radius:12px;padding:11px 13px;display:grid;gap:8px;box-shadow:0 3px 10px #1e3a8a0c}
+.aiDraftCard{width:min(490px,100%);margin-top:4px;background:white;border:1.5px solid #c9d9fb;border-left:4px solid #5548c8;border-radius:12px;padding:11px 13px;display:grid;gap:8px;box-shadow:0 3px 10px #1e3a8a0c}
 .aiDraftCard.group{border-left-color:#1e9e6f}
+.aiDraftCard.incomplete{border-color:#f2d79c;border-left-color:#d97706;background:#fffdf7}
 .aiDraftCard.saved{border-color:#b9e6d0;border-left-color:#1e9e6f;background:#f4fcf8}
 .aiDraftCard.delete{border-color:#f2c9cf;border-left-color:#cb5353;background:#fffafb}
 .aiDraftCard.deleted{border-color:#d8dce8;border-left-color:#6b7388;background:#f7f8fc}
@@ -452,6 +453,7 @@ body.calFullscreenLock{overflow:hidden}
 .aiDraftHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .aiDraftTitle{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#1e233a}
 .aiDraftBadge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eeecff;color:#4f43c2}
+.aiDraftBadge.incomplete{background:#fef3c7;color:#92400e}
 .aiDraftBadge.delete{background:#fdecee;color:#b43b4e}
 .aiDraftBadge.saved{background:#dcf5e8;color:#147a57}
 .aiDraftBadge.deleted{background:#eaedf5;color:#4a5168}
@@ -460,6 +462,35 @@ body.calFullscreenLock{overflow:hidden}
 .aiDraftRow{display:flex;align-items:baseline;gap:8px;min-width:0}
 .aiDraftRow span{flex:none;width:54px;color:#6b7388;font-size:12px;font-weight:600}
 .aiDraftRow strong{min-width:0;overflow-wrap:anywhere;color:#1e233a;font-weight:700}
+.aiDraftForm{display:grid;gap:8px;min-width:0}
+.aiDraftPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.aiDraftField{display:grid;gap:3px;min-width:0}
+.aiDraftField>label,.aiDraftFieldLabel{font-size:11.5px;font-weight:700;color:#52607d;display:flex;align-items:center;gap:4px}
+.aiDraftField.missing>label,.aiDraftField.missing>.aiDraftFieldLabel{color:#b45309}
+.aiDraftField>label em,.aiDraftFieldLabel em{font-style:normal;color:#cb5353;font-weight:800}
+.aiDraftControl{width:100%;min-width:0;border:1px solid #cfd8ea;background:white;color:#1e233a;border-radius:8px;padding:6px 8px;font-size:13px;line-height:1.35;font-family:inherit}
+.aiDraftControl:focus{outline:2px solid #93c5fd;outline-offset:1px;border-color:#3b82f6}
+.aiDraftField.missing .aiDraftControl,.aiDraftField.missing .aiDraftChipsBox{border-color:#f59e0b;background:#fffbeb}
+.aiDraftModeToggle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.aiDraftModeBtn{border:1px solid #cfd8ea;background:white;color:#3d4663;border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:700;text-align:center;transition:all .14s ease}
+.aiDraftModeBtn.active{background:#eeecff;border-color:#5548c8;color:#4f43c2}
+.aiDraftModeBtn.group.active{background:#e6f7ef;border-color:#1e9e6f;color:#147a57}
+.aiDraftChipsBox{display:grid;gap:6px;border:1px solid #d8e1f2;background:#fbfcff;border-radius:8px;padding:6px 7px;min-width:0}
+.aiDraftChips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.aiDraftChip{display:inline-flex;align-items:center;gap:4px;background:#eef3ff;color:#1e3a8a;border:1px solid #c9d9fb;border-radius:99px;padding:2px 8px 2px 9px;font-size:12px;font-weight:700}
+.aiDraftChip button{border:0;background:none;color:#4f5d7a;font-size:14px;line-height:1;padding:0 2px;cursor:pointer;font-weight:800}
+.aiDraftChip button:hover{color:#b43b4e}
+.aiDraftQuickRow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11.5px;color:#6b7388}
+.aiDraftQuickBtn{border:1px dashed #93b4f5;background:#f4f8ff;color:#1d4ed8;border-radius:99px;padding:2px 8px;font-size:11.5px;font-weight:700;cursor:pointer}
+.aiDraftQuickBtn:hover{background:#e4efff;border-style:solid}
+.aiDraftHint{font-size:11.5px;color:#b45309;line-height:1.4}
+.aiDraftMissingBox{font-size:11.5px;color:#92400e;background:#fef3c7;border:1px solid #f5d08a;border-radius:7px;padding:6px 9px;display:grid;gap:2px;line-height:1.45}
+.aiDraftPickList{display:grid;gap:5px}
+.aiDraftPickBtn{width:100%;text-align:left;border:1px solid #e6cfd4;background:white;color:#1e233a;border-radius:9px;padding:7px 9px;display:grid;gap:2px;font-size:12px;line-height:1.4;cursor:pointer;transition:border-color .14s ease,background .14s ease}
+.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
+.aiDraftPickBtn.active{border-color:#cb5353;background:#fdecee;box-shadow:0 0 0 1px #cb5353 inset}
+.aiDraftPickMain{font-weight:700;color:#1e233a;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.aiDraftPickSub{font-size:11.5px;color:#5a647e}
 .aiDraftOk{font-size:11.5px;font-weight:600;color:#147a57;background:#eaf8f1;border:1px solid #c7ead8;border-radius:7px;padding:5px 8px}
 .aiDraftWarn{font-size:11.5px;color:#85570b;background:#fff7e3;border:1px solid #f4dfb0;border-radius:7px;padding:6px 9px;display:grid;gap:2px;line-height:1.45}
 .aiDraftActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:2px}
@@ -505,9 +536,10 @@ body.calFullscreenLock{overflow:hidden}
  .aiForm{gap:6px}
  .aiInput{padding:9px 10px;font-size:13.5px}
  .aiSendBtn{padding:9px 12px;font-size:13px}
- .aiThread{max-height:280px;padding:2px 2px 9px}
+ .aiThread{max-height:380px;padding:2px 2px 9px}
  .aiBubble{max-width:100%;font-size:13px;padding:9px 11px}
  .aiDraftCard{padding:10px 11px;gap:7px}
+ .aiDraftPair{grid-template-columns:1fr}
  .aiRetryBtn{padding:4px 8px;font-size:11px}
  .aiMsg.user .aiBubble{max-width:calc(100% - 66px)}
 }
@@ -711,6 +743,13 @@ const dirtyForms=new WeakSet();
 document.addEventListener('input',ev=>{
  const input=ev.target;
  if(input.matches('[data-ai-input]')){aiDraft=input.value;return}
+ if(input.matches('[data-ai-draft-field]')){
+  const fieldName=input.dataset.aiDraftField;
+  if(fieldName==='courseName'||fieldName==='notes'||fieldName==='repeatWeeks'){
+   updateAiDraftField(Number(input.dataset.msgIdx),input.dataset.draftId||'',fieldName,input.value,{rerender:false});
+  }
+  return;
+ }
  const form=input.closest('form[data-group]');
  if(!form)return;
  dirtyForms.add(form);
@@ -2093,26 +2132,25 @@ const aiToolDeclarations=[{
   },
   {
    name:'prepare_schedule_draft',
-   description:'建立新排課草稿並顯示「一鍵確認卡」（工具會自動檢查編輯權限、學生與教練名單、時間規則及撞課，無需另外先查空檔或課表）。使用者要求新增／建立排課時直接呼叫此工具。',
+   description:'建立新排課草稿並顯示「排課確認卡」（工具會自動檢查權限、名單、時間規則及撞課）。即使使用者缺少日期、時間、學生、課程類型或教練等資訊，仍應直接呼叫此工具帶入已知欄位，系統會產生可直接在卡片內補填的確認卡。',
    parameters:{
     type:'OBJECT',
     properties:{
-     mode:{type:'STRING',enum:['personal','group'],description:'personal=個教(至少1位學生), group=團體課(至少2位學生)'},
-     studentNames:{type:'ARRAY',items:{type:'STRING'},description:'參加學生姓名陣列'},
+     mode:{type:'STRING',enum:['personal','group'],description:'personal=個教(至少1位學生), group=團體課(至少2位學生)；若未指定可留空'},
+     studentNames:{type:'ARRAY',items:{type:'STRING'},description:'參加學生姓名陣列（若未指定可留空）'},
      coachName:{type:'STRING',description:'教練姓名（選填；未指定或待確認時留空）'},
-     date:{type:'STRING',description:'上課日期 YYYY-MM-DD'},
-     time:{type:'STRING',description:'開始時間 HH:MM（07:00–23:30 整點或半點）'},
+     date:{type:'STRING',description:'上課日期 YYYY-MM-DD（若未指定可留空）'},
+     time:{type:'STRING',description:'開始時間 HH:MM（07:00–23:30 整點或半點；若未指定可留空）'},
      durationMinutes:{type:'INTEGER',description:'課程時長（分鐘），預設 60，須為 60–240 間 30 的倍數'},
      repeatWeeks:{type:'INTEGER',description:'總週數，預設 1（單堂填 1，連排 N 週填 N）'},
      courseName:{type:'STRING',description:'團體課名稱（選填）'},
      notes:{type:'STRING',description:'課程備註（選填）'}
-    },
-    required:['mode','studentNames','date','time']
+    }
    }
   },
   {
    name:'prepare_delete_schedule_draft',
-   description:'尋找欲刪除的排課並產生「刪除確認卡」（使用者點擊確認後才會真正刪除）。使用者要求刪除／取消排課時直接呼叫此工具；若指「剛剛新增／建立的課」，將 lastCreated 設為 true。',
+   description:'尋找欲刪除的排課並產生「刪除確認卡」（使用者點擊確認後才會真正刪除）。使用者要求刪除／取消排課時直接呼叫此工具；即使條件不完整或符合多堂課，也會產生可點選的候選刪除確認卡。若指「剛剛新增／建立的課」，將 lastCreated 設為 true。',
    parameters:{
     type:'OBJECT',
     properties:{
@@ -2194,7 +2232,7 @@ function resolveAiPerson(list,rawQuery){
  if(exact.length===1)return {status:'ok',person:exact[0]};
  const partial=list.filter(p=>p.name.trim().normalize('NFKC').toLowerCase().includes(query));
  if(partial.length===1)return {status:'ok',person:partial[0]};
- if(partial.length>1)return {status:'ambiguous',candidates:partial.map(p=>p.name)};
+ if(partial.length>1)return {status:'ambiguous',candidates:partial.map(p=>p.name),records:partial.map(p=>({id:p.id,name:p.name}))};
  return {status:'missing'};
 }
 function findDraftConflicts(lessons){
@@ -2218,18 +2256,92 @@ function findDraftConflicts(lessons){
  }
  return conflicts.slice(0,8);
 }
+function evaluateCreateDraft(draft){
+ const missing=[];
+ const missingKeys=new Set();
+ const mode=draft.mode==='group'?'group':draft.mode==='personal'?'personal':'';
+ if(!mode){
+  missingKeys.add('mode');
+  missing.push('請選擇課程類型（個教或團體課）');
+ }
+ const liveParticipants=(draft.participants||[])
+  .map(p=>db.students.find(st=>st.id===p.id))
+  .filter(Boolean)
+  .map(st=>({id:st.id,name:st.name}));
+ const minStu=minimumStudents(mode==='group');
+ if(liveParticipants.length<minStu){
+  missingKeys.add('students');
+  missing.push(mode==='group'?'團體課至少需選擇 2 位學生':'個教至少需選擇 1 位學生');
+ }
+ const liveCoach=draft.coachId?db.coaches.find(c=>c.id===draft.coachId):null;
+ if(draft.coachId&&!liveCoach){
+  missingKeys.add('coach');
+  missing.push('原指定教練已不在名單中，請重新選擇教練');
+ }
+ const dateValid=validDate(draft.date);
+ if(!dateValid){
+  missingKeys.add('date');
+  missing.push('請選擇上課日期');
+ }
+ const timeValid=validLessonTime(draft.time);
+ if(!timeValid){
+  missingKeys.add('time');
+  missing.push('請選擇上課時間（07:00–23:30 整點或半點）');
+ }else if(dateValid&&!selectableLessonTime(draft.date,draft.time)){
+  missingKeys.add('time');
+  missing.push('所選時間已過期，請改選目前往前 1 小時以內或未來的時段');
+ }
+ const dur=Number(draft.durationMinutes);
+ if(!validDuration(dur)){
+  missingKeys.add('duration');
+  missing.push('請選擇有效的課程時數（1–4 小時）');
+ }
+ const weeks=Number(draft.repeatWeeks);
+ if(!Number.isSafeInteger(weeks)||weeks<1||weeks>52){
+  missingKeys.add('weeks');
+  missing.push('總週數須為 1 至 52 之間的整數');
+ }
+ let conflicts=[];
+ if(dateValid&&timeValid&&validDuration(dur)&&Number.isSafeInteger(weeks)&&weeks>=1&&weeks<=52){
+  const previewRecord={
+   id:'draft_preview',
+   mode:mode||'personal',
+   courseName:mode==='group'?String(draft.courseName||'').trim():'',
+   participants:liveParticipants,
+   coachId:liveCoach?.id||'',
+   coachName:liveCoach?.name||'',
+   date:draft.date,
+   time:draft.time,
+   durationMinutes:dur,
+   notes:String(draft.notes||'').trim()
+  };
+  const planned=weeklyClasses(previewRecord,weeks);
+  if(!planned){
+   missingKeys.add('weeks');
+   missing.push('排課週數超出有效日期範圍');
+  }else{
+   conflicts=findDraftConflicts(planned);
+  }
+ }
+ return {
+  ready:missing.length===0,
+  missing,
+  missingKeys,
+  conflicts,
+  liveParticipants,
+  liveCoach
+ };
+}
 function prepareScheduleDraft(args={},draftCollector=null){
  if(!canEdit()){
   return {ok:false,error:'目前登入的帳號為唯讀權限，無法建立新排課。'};
  }
- const mode=args.mode==='group'?'group':args.mode==='personal'?'personal':'';
- if(!mode)return {ok:false,error:'請指定課程類型（個教 personal 或團體課 group）。'};
  const rawNames=Array.isArray(args.studentNames)
   ?args.studentNames
   :typeof args.studentNames==='string'
    ?args.studentNames.split(/[,，、;\s]+/).filter(Boolean)
    :[];
- const resolvedStudents=[],usedStudentIds=new Set(),missingStudents=[],ambiguousStudents=[];
+ const resolvedStudents=[],usedStudentIds=new Set(),studentNotices=[],suggestedStudents=[],suggestedStudentIds=new Set();
  for(const name of rawNames){
   const res=resolveAiPerson(db.students,name);
   if(res.status==='ok'){
@@ -2238,92 +2350,155 @@ function prepareScheduleDraft(args={},draftCollector=null){
     resolvedStudents.push({id:res.person.id,name:res.person.name});
    }
   }else if(res.status==='ambiguous'){
-   ambiguousStudents.push('「'+name+'」符合多位（'+res.candidates.join('、')+'）');
+   studentNotices.push('學生「'+name+'」符合多位（'+res.candidates.join('、')+'），請點下方快速加入或從選單選擇');
+   for(const rec of (res.records||[])){
+    if(!suggestedStudentIds.has(rec.id)){
+     suggestedStudentIds.add(rec.id);
+     suggestedStudents.push(rec);
+    }
+   }
   }else if(res.status==='missing'){
-   missingStudents.push(String(name).trim());
+   studentNotices.push('名單中找不到學生「'+String(name).trim()+'」，請從選單選擇既有學生或先至學生名單新增');
   }
  }
- if(ambiguousStudents.length){
-  return {ok:false,error:'學生姓名不夠明確：'+ambiguousStudents.join('；')+'，請提供完整姓名。'};
- }
- if(missingStudents.length){
-  return {ok:false,error:'學生名單中找不到：'+missingStudents.join('、')+'。請確認姓名或先至「學生名單」新增。'};
- }
- const minStu=minimumStudents(mode==='group');
- if(resolvedStudents.length<minStu){
-  return {ok:false,error:mode==='group'?'團體課至少需要 2 位學生。':'個教至少需要 1 位學生。'};
- }
 
- let resolvedCoach=null;
+ const rawCourseName=String(args.courseName||'').trim();
+ const mode=args.mode==='group'
+  ?'group'
+  :args.mode==='personal'
+   ?'personal'
+   :(rawCourseName||rawNames.length>=2?'group':'personal');
+
+ let resolvedCoach=null,coachNotice='',suggestedCoaches=[];
  const rawCoach=String(args.coachName||'').trim();
  if(rawCoach&&!/^(待確認|未定|留白|無|不指定)$/.test(rawCoach)){
   const cRes=resolveAiPerson(db.coaches,rawCoach);
   if(cRes.status==='ok')resolvedCoach=cRes.person;
-  else if(cRes.status==='ambiguous')return {ok:false,error:'教練「'+rawCoach+'」符合多位（'+cRes.candidates.join('、')+'），請提供完整姓名。'};
-  else return {ok:false,error:'教練名單中找不到「'+rawCoach+'」，現有教練：'+(db.coaches.map(c=>c.name).join('、')||'尚無')+'。'};
+  else if(cRes.status==='ambiguous'){
+   coachNotice='教練「'+rawCoach+'」符合多位（'+cRes.candidates.join('、')+'），請點選或從下方選擇';
+   suggestedCoaches=cRes.records||[];
+  }else{
+   coachNotice='名單中找不到教練「'+rawCoach+'」，請從下方選擇或留白待確認';
+  }
  }
 
- const date=String(args.date||'').trim();
- if(!validDate(date))return {ok:false,error:'無效的上課日期：'+date+'（須為 YYYY-MM-DD）。'};
+ let dateNotice='';
+ const rawDate=String(args.date||'').trim();
+ let date='';
+ if(rawDate){
+  if(validDate(rawDate))date=rawDate;
+  else dateNotice='無法辨識日期「'+rawDate+'」，請於下方重新選擇';
+ }
+
+ let timeNotice='';
  const rawTime=String(args.time||'').trim();
  const normTime=/^\d:\d\d$/.test(rawTime)?'0'+rawTime:rawTime;
- if(!validLessonTime(normTime))return {ok:false,error:'上課時間須為 07:00 至 23:30 之間的整點或半點（目前為 '+rawTime+'）。'};
- if(!selectableLessonTime(date,normTime))return {ok:false,error:'只能建立目前時間往前 1 小時以內或未來的課程（'+date+' '+normTime+' 已過期）。'};
+ let time='';
+ if(rawTime){
+  if(!validLessonTime(normTime)){
+   timeNotice='原時間「'+rawTime+'」非整點／半點（07:00–23:30），請從下方重選';
+  }else if(date&&!selectableLessonTime(date,normTime)){
+   time=normTime;
+   timeNotice='時間 '+date+' '+normTime+' 已過期，請調整日期或時間';
+  }else{
+   time=normTime;
+  }
+ }
 
- const dur=args.durationMinutes===undefined||args.durationMinutes===null||args.durationMinutes===''
+ const rawDur=args.durationMinutes===undefined||args.durationMinutes===null||args.durationMinutes===''
   ?durationRange.min
   :Number(args.durationMinutes);
- if(!validDuration(dur)){
-  return {ok:false,error:'課程時數須為 60 至 240 分鐘之間、30 分鐘為單位（例如 60、90、120）。'};
- }
- const weeks=args.repeatWeeks===undefined||args.repeatWeeks===null||args.repeatWeeks===''
+ const dur=validDuration(rawDur)?rawDur:durationRange.min;
+ const rawWeeks=args.repeatWeeks===undefined||args.repeatWeeks===null||args.repeatWeeks===''
   ?1
   :Number(args.repeatWeeks);
- if(!Number.isSafeInteger(weeks)||weeks<1||weeks>52){
-  return {ok:false,error:'總週數須為 1 至 52 之間的整數。'};
- }
-
- const previewRecord={
-  id:freshId(),
-  mode,
-  courseName:mode==='group'?String(args.courseName||'').trim():'',
-  participants:resolvedStudents,
-  coachId:resolvedCoach?.id||'',
-  coachName:resolvedCoach?.name||'',
-  date,
-  time:normTime,
-  durationMinutes:dur,
-  notes:String(args.notes||'').trim()
- };
- const planned=weeklyClasses(previewRecord,weeks);
- if(!planned)return {ok:false,error:'排課週數超出有效日期範圍。'};
- const conflicts=findDraftConflicts(planned);
+ const weeks=Number.isSafeInteger(rawWeeks)&&rawWeeks>=1&&rawWeeks<=52?rawWeeks:1;
 
  const draft={
   id:freshId(),
   kind:'create',
   status:'pending',
   mode,
-  courseName:previewRecord.courseName,
+  courseName:mode==='group'?rawCourseName:'',
   participants:resolvedStudents,
-  coachId:previewRecord.coachId,
-  coachName:previewRecord.coachName,
+  coachId:resolvedCoach?.id||'',
+  coachName:resolvedCoach?.name||'',
   date,
-  time:normTime,
+  time,
   durationMinutes:dur,
   repeatWeeks:weeks,
-  notes:previewRecord.notes,
-  conflicts
+  notes:String(args.notes||'').trim(),
+  studentNotices,
+  suggestedStudents,
+  coachNotice,
+  suggestedCoaches,
+  dateNotice,
+  timeNotice,
+  conflicts:[],
+  editing:false
  };
+ const evalRes=evaluateCreateDraft(draft);
+ draft.conflicts=evalRes.conflicts;
+ draft.editing=!evalRes.ready||Boolean(studentNotices.length||coachNotice||dateNotice||timeNotice);
  if(Array.isArray(draftCollector))draftCollector.push(draft);
+
+ const allNotices=[...studentNotices,coachNotice,dateNotice,timeNotice].filter(Boolean);
+ if(!evalRes.ready||allNotices.length){
+  return {
+   ok:true,
+   status:'draft_needs_input',
+   missingFields:evalRes.missing,
+   notices:allNotices,
+   conflictCount:evalRes.conflicts.length,
+   conflicts:evalRes.conflicts,
+   instruction:'已在對話下方顯示「可補填的排課確認卡」。請用 1–2 句簡短友善的話提醒使用者缺少或需確認的項目，並告知直接在下方卡片補選完成後即可點「確認建立」。'
+  };
+ }
+ const previewSummary=(mode==='group'?'團體課':'個教')+'｜'+date+' '+lessonTimeLabel(draft)+'（'+durationLabel(dur)+'）｜教練：'+(draft.coachName||'待確認')+'｜學生：'+resolvedStudents.map(s=>s.name).join('、')+(weeks>1?'｜連排 '+weeks+' 週':'');
  return {
   ok:true,
   status:'draft_ready',
-  summary:(mode==='group'?'團體課':'個教')+'｜'+date+' '+lessonTimeLabel(previewRecord)+'（'+durationLabel(dur)+'）｜教練：'+(draft.coachName||'待確認')+'｜學生：'+resolvedStudents.map(s=>s.name).join('、')+(weeks>1?'｜連排 '+weeks+' 週':''),
-  conflictCount:conflicts.length,
-  conflicts,
+  summary:previewSummary,
+  conflictCount:evalRes.conflicts.length,
+  conflicts:evalRes.conflicts,
   instruction:'已在對話下方顯示排課確認卡，請用一句簡短自然的話提醒使用者核對並點擊「確認建立」即可寫入系統。'
  };
+}
+function buildDeleteCandidate(target){
+ const series=seriesLessons(target).slice().sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
+ const laterIds=series.filter(s=>s.id===target.id||isLaterLesson(s,target)).map(s=>s.id);
+ const allIds=series.map(s=>s.id);
+ return {
+  lessonId:target.id,
+  mode:isGroupClass(target)?'group':'personal',
+  courseName:target.courseName||'',
+  participants:studentsIn(target).map(p=>({id:p.id,name:db.students.find(st=>st.id===p.id)?.name||p.name})),
+  coachName:target.coachId?coachName(target):'',
+  date:target.date,
+  time:target.time||'',
+  durationMinutes:lessonDuration(target),
+  notes:target.notes||'',
+  seriesIds:allIds,
+  laterIds
+ };
+}
+function applyDeleteCandidateToDraft(draft,lessonId){
+ const cand=(draft.candidates||[]).find(c=>c.lessonId===lessonId);
+ if(!cand)return false;
+ Object.assign(draft,{
+  lessonId:cand.lessonId,
+  mode:cand.mode,
+  courseName:cand.courseName,
+  participants:cand.participants,
+  coachName:cand.coachName,
+  date:cand.date,
+  time:cand.time,
+  durationMinutes:cand.durationMinutes,
+  notes:cand.notes,
+  seriesIds:cand.seriesIds,
+  laterIds:cand.laterIds
+ });
+ return true;
 }
 function prepareDeleteScheduleDraft(args={},draftCollector=null){
  if(!canEdit()){
@@ -2331,6 +2506,7 @@ function prepareDeleteScheduleDraft(args={},draftCollector=null){
  }
  let matches=[];
  let fromLastCreated=false;
+ let pickPrompt='';
  if(args.lastCreated){
   const recentSet=new Set(aiLastCreatedLessonIds);
   matches=db.schedules.filter(s=>recentSet.has(s.id)).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
@@ -2346,59 +2522,78 @@ function prepareDeleteScheduleDraft(args={},draftCollector=null){
   const studentQ=String(args.studentName||'').trim();
   const courseQ=String(args.courseName||'').trim();
   if(!date&&!normTime&&!coachQ&&!studentQ&&!courseQ){
-   return {ok:false,error:'請至少提供要刪除課程的日期、時間、教練、學生或課程名稱（若要刪剛建的課請說明）。'};
-  }
-  if(date&&!validDate(date))return {ok:false,error:'無效的日期格式：'+date+'（須為 YYYY-MM-DD）。'};
-  matches=db.schedules.filter(s=>{
-   if(date&&s.date!==date)return false;
-   if(normTime&&s.time!==normTime)return false;
-   if(coachQ&&!(s.coachId&&aiMatchName(coachName(s),coachQ)))return false;
-   if(studentQ&&!studentsIn(s).some(p=>aiMatchName(db.students.find(st=>st.id===p.id)?.name||p.name,studentQ)))return false;
-   if(courseQ&&!aiMatchName(s.courseName||lessonTitle(s),courseQ))return false;
-   return true;
-  }).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
-  if(!matches.length){
-   return {ok:false,error:'找不到符合條件的排課，請確認日期、時間、教練或學生姓名。'};
-  }
-  if(matches.length>1){
-   const sameSeries=matches[0].seriesId&&matches.every(s=>s.seriesId===matches[0].seriesId);
-   if(!sameSeries){
-    return {
-     ok:false,
-     error:'找到 '+matches.length+' 堂符合條件的課程，請指定更明確的時間、教練或學生，以免誤刪。',
-     candidates:matches.slice(0,8).map(aiCompactRow)
-    };
+   const now=new Date(),todayStr=iso(now);
+   const upcoming=db.schedules
+    .filter(s=>lessonTimeState(s,now,todayStr)!=='past')
+    .sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
+   matches=upcoming.length?upcoming.slice(0,8):db.schedules.slice().sort((a,b)=>(b.date+(b.time||'00:00')).localeCompare(a.date+(a.time||'00:00'))).slice(0,8);
+   if(!matches.length){
+    return {ok:false,error:'目前系統內尚無任何排課可供刪除。'};
+   }
+   pickPrompt=upcoming.length?'未指定條件，以下列出近期排課，請直接在卡片點選要刪除的課程：':'未指定條件，以下列出最近排課，請直接在卡片點選要刪除的課程：';
+  }else{
+   if(date&&!validDate(date))return {ok:false,error:'無效的日期格式：'+date+'（須為 YYYY-MM-DD）。'};
+   matches=db.schedules.filter(s=>{
+    if(date&&s.date!==date)return false;
+    if(normTime&&s.time!==normTime)return false;
+    if(coachQ&&!(s.coachId&&aiMatchName(coachName(s),coachQ)))return false;
+    if(studentQ&&!studentsIn(s).some(p=>aiMatchName(db.students.find(st=>st.id===p.id)?.name||p.name,studentQ)))return false;
+    if(courseQ&&!aiMatchName(s.courseName||lessonTitle(s),courseQ))return false;
+    return true;
+   }).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
+   if(!matches.length){
+    return {ok:false,error:'找不到符合條件的排課，請確認日期、時間、教練或學生姓名。'};
    }
   }
  }
 
- const target=matches[0];
- const series=seriesLessons(target).slice().sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')));
- const laterIds=series.filter(s=>s.id===target.id||isLaterLesson(s,target)).map(s=>s.id);
- const allIds=series.map(s=>s.id);
+ const sameSeries=matches.length>1&&matches[0].seriesId&&matches.every(s=>s.seriesId===matches[0].seriesId);
+ if((matches.length>1&&!sameSeries)||pickPrompt){
+  const candidates=matches.slice(0,10).map(buildDeleteCandidate);
+  const draft={
+   id:freshId(),
+   kind:'delete',
+   status:'pending',
+   mode:'personal',
+   lessonId:'',
+   courseName:'',
+   participants:[],
+   coachName:'',
+   date:'',
+   time:'',
+   durationMinutes:60,
+   notes:'',
+   seriesIds:[],
+   laterIds:[],
+   fromLastCreated,
+   candidates,
+   totalMatched:matches.length,
+   pickPrompt:pickPrompt||('找到 '+matches.length+' 堂符合條件的課程，請先在下方點選要刪除的那一堂：')
+  };
+  if(Array.isArray(draftCollector))draftCollector.push(draft);
+  return {
+   ok:true,
+   status:'delete_pick_ready',
+   candidateCount:candidates.length,
+   totalMatched:matches.length,
+   instruction:'已在對話下方顯示「刪除排課確認卡（可點選清單）」，請用一句簡短的話提醒使用者直接在卡片內點選要刪除的課程並確認刪除。'
+  };
+ }
+
+ const base=buildDeleteCandidate(matches[0]);
  const draft={
   id:freshId(),
   kind:'delete',
   status:'pending',
-  mode:isGroupClass(target)?'group':'personal',
-  lessonId:target.id,
-  courseName:target.courseName||'',
-  participants:studentsIn(target).map(p=>({id:p.id,name:db.students.find(st=>st.id===p.id)?.name||p.name})),
-  coachName:target.coachId?coachName(target):'',
-  date:target.date,
-  time:target.time||'',
-  durationMinutes:lessonDuration(target),
-  notes:target.notes||'',
-  seriesIds:allIds,
-  laterIds,
+  ...base,
   fromLastCreated
  };
  if(Array.isArray(draftCollector))draftCollector.push(draft);
  return {
   ok:true,
   status:'delete_draft_ready',
-  summary:(draft.mode==='group'?'團體課':'個教')+'｜'+draft.date+' '+lessonTimeLabel(target)+'｜教練：'+(draft.coachName||'待確認')+'｜學生：'+draft.participants.map(p=>p.name).join('、')+(allIds.length>1?'（此為 '+allIds.length+' 堂連排課程之一）':''),
-  seriesCount:allIds.length,
+  summary:(draft.mode==='group'?'團體課':'個教')+'｜'+draft.date+' '+lessonTimeLabel(matches[0])+'｜教練：'+(draft.coachName||'待確認')+'｜學生：'+draft.participants.map(p=>p.name).join('、')+(base.seriesIds.length>1?'（此為 '+base.seriesIds.length+' 堂連排課程之一）':''),
+  seriesCount:base.seriesIds.length,
   instruction:'已在對話下方顯示「刪除排課確認卡」，請用一句簡短自然的話提醒使用者核對後點擊「確認刪除」即可執行。'
  };
 }
@@ -2630,7 +2825,7 @@ function buildAiSystemInstruction(){
     buildAiDateReference(now),
     '規則：',
     '1. 凡涉及排課、教練、學生、空檔、待確認或統計，必須先呼叫查詢工具取得真實資料，嚴禁猜測或捏造。',
-    '2. 使用者要求新增／建立排課時，直接呼叫 prepare_schedule_draft（會自動檢查權限、名單與撞課，不必另外查空檔或課表）；要求刪除／取消排課時，直接呼叫 prepare_delete_schedule_draft（若指「剛剛新增／建立的課」將 lastCreated 設為 true）；成功後用一句話提醒點下方確認卡按鈕即可。',
+    '2. 使用者要求新增／建立排課時，直接呼叫 prepare_schedule_draft（即使缺少日期、時間、學生、課程類型或教練等資訊也照樣呼叫，卡片會讓使用者直接補填，不必先問完才呼叫）；要求刪除／取消排課時，直接呼叫 prepare_delete_schedule_draft（若指「剛剛新增／建立的課」將 lastCreated 設為 true；多堂符合時也會出現卡片選單）；成功後用 1–2 句簡短提醒使用者於下方卡片操作即可。',
     '3. 查詢某天誰上課／上班時，預設同時包含個教與團體課，除非使用者明確指定單一類型，否則不要填 mode。',
     '4. 若工具回傳 0 筆，直接用自然簡短的一句話回覆無排課，不要重複語句或猜測教練。',
     '5. 用自然精簡的繁體中文條列作答，直接給重點，不冗長客套。'
@@ -2812,37 +3007,31 @@ async function confirmAiScheduleDraft(msgIdx,draftId){
  const draft=findAiDraft(msgIdx,draftId);
  if(!draft||draft.status!=='pending'||saving)return;
  if(!canEdit()){toast('此帳號為唯讀權限，無法建立排課。');return}
- if(!selectableLessonTime(draft.date,draft.time)){
-  toast('該上課時間已過期，請點「帶入表單編輯」調整時間。');
-  return;
- }
- const participants=draft.participants
-  .map(p=>db.students.find(st=>st.id===p.id))
-  .filter(Boolean)
-  .map(st=>({id:st.id,name:st.name}));
- if(participants.length<minimumStudents(draft.mode==='group')){
-  toast('名單中的學生已變更，請點「帶入表單編輯」重新確認。');
-  return;
- }
- const coach=draft.coachId?db.coaches.find(c=>c.id===draft.coachId):null;
- if(draft.coachId&&!coach){
-  toast('原指定教練已不在名單中，請點「帶入表單編輯」重新選擇。');
+ const evalRes=evaluateCreateDraft(draft);
+ draft.conflicts=evalRes.conflicts;
+ if(!evalRes.ready){
+  draft.editing=true;
+  rerenderAiDraftCard(msgIdx,draftId);
+  toast(evalRes.missing[0]||'請先補齊必填欄位。');
   return;
  }
  const record={
   id:freshId(),
   mode:draft.mode,
-  courseName:draft.mode==='group'?draft.courseName:'',
-  participants,
-  coachId:coach?.id||'',
-  coachName:coach?.name||'',
+  courseName:draft.mode==='group'?String(draft.courseName||'').trim():'',
+  participants:evalRes.liveParticipants,
+  coachId:evalRes.liveCoach?.id||'',
+  coachName:evalRes.liveCoach?.name||'',
   date:draft.date,
   time:draft.time,
-  durationMinutes:draft.durationMinutes,
-  notes:draft.notes
+  durationMinutes:Number(draft.durationMinutes),
+  notes:String(draft.notes||'').trim()
  };
- const additions=weeklyClasses(record,draft.repeatWeeks||1);
- if(!additions){toast('排課週數無效，請點「帶入表單編輯」修正。');return}
+ const additions=weeklyClasses(record,Number(draft.repeatWeeks)||1);
+ if(!additions){toast('排課週數無效，請調整後再試。');return}
+ draft.participants=record.participants;
+ draft.coachId=record.coachId;
+ draft.coachName=record.coachName;
  draft.status='saving';
  renderAiAssistant();
  const ok=await commit({...db,schedules:[...db.schedules,...additions]},false);
@@ -2852,6 +3041,7 @@ async function confirmAiScheduleDraft(msgIdx,draftId){
   return;
  }
  draft.status='saved';
+ draft.editing=false;
  draft.savedCount=additions.length;
  aiLastCreatedLessonIds=additions.map(s=>s.id);
  calendarDate=record.date;
@@ -2863,6 +3053,7 @@ async function confirmAiDeleteDraft(msgIdx,draftId,scope='single'){
  const draft=findAiDraft(msgIdx,draftId);
  if(!draft||draft.kind!=='delete'||draft.status!=='pending'||saving)return;
  if(!canEdit()){toast('此帳號為唯讀權限，無法刪除排課。');return}
+ if(!draft.lessonId){toast('請先在卡片中點選要刪除的課程。');return}
  const candidateIds=scope==='all'
   ?(draft.seriesIds||[draft.lessonId])
   :scope==='later'
@@ -2896,9 +3087,14 @@ function editAiScheduleDraft(msgIdx,draftId){
  const draft=findAiDraft(msgIdx,draftId);
  if(!draft||!canEdit())return;
  tab='overview';
- createScheduleType=draft.mode;
+ createScheduleType=draft.mode==='group'?'group':'personal';
  render();
- $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
+ const formDraft={
+  ...draft,
+  mode:createScheduleType,
+  date:validDate(draft.date)?draft.date:today()
+ };
+ $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,formDraft);
  const form=$('side').querySelector('form');
  if(form){
   dirtyForms.add(form);
@@ -2911,30 +3107,128 @@ function dismissAiScheduleDraft(msgIdx,draftId){
  const draft=findAiDraft(msgIdx,draftId);
  if(!draft||draft.status!=='pending')return;
  draft.status='dismissed';
- renderAiAssistant();
+ draft.editing=false;
+ rerenderAiDraftCard(msgIdx,draftId);
+}
+function rerenderAiDraftCard(msgIdx,draftId){
+ const draft=findAiDraft(msgIdx,draftId);
+ if(!draft)return;
+ const card=$('aiAssistant')?.querySelector('[data-draft-card="'+draftId+'"]');
+ if(!card){renderAiAssistant();return}
+ const thread=$('aiAssistant')?.querySelector('.aiThread');
+ const prevScroll=thread?thread.scrollTop:0;
+ card.outerHTML=renderAiDraftCard(draft,msgIdx);
+ if(thread)thread.scrollTop=prevScroll;
+}
+function updateAiDraftField(msgIdx,draftId,fieldName,value,{rerender=true}={}){
+ const draft=findAiDraft(msgIdx,draftId);
+ if(!draft||draft.kind!=='create'||draft.status!=='pending')return;
+ if(fieldName==='mode'){
+  if(value==='personal'||value==='group')draft.mode=value;
+ }else if(fieldName==='date'){
+  draft.date=String(value||'').trim();
+  draft.dateNotice='';
+  if(draft.time&&validDate(draft.date)&&!selectableLessonTime(draft.date,draft.time)){
+   draft.time='';
+   draft.timeNotice='原時間已不適用所選日期，請重新選擇時間';
+  }else{
+   draft.timeNotice='';
+  }
+ }else if(fieldName==='time'){
+  draft.time=String(value||'').trim();
+  draft.timeNotice='';
+ }else if(fieldName==='durationMinutes'){
+  const n=Number(value);
+  if(validDuration(n))draft.durationMinutes=n;
+ }else if(fieldName==='repeatWeeks'){
+  const n=Number(value);
+  draft.repeatWeeks=Number.isFinite(n)?Math.round(n):1;
+ }else if(fieldName==='coachId'){
+  const cid=String(value||'').trim();
+  const coach=cid?db.coaches.find(c=>c.id===cid):null;
+  draft.coachId=coach?.id||'';
+  draft.coachName=coach?.name||'';
+  draft.coachNotice='';
+  draft.suggestedCoaches=[];
+ }else if(fieldName==='addStudent'){
+  const sid=String(value||'').trim();
+  const st=sid?db.students.find(s=>s.id===sid):null;
+  if(st&&!(draft.participants||[]).some(p=>p.id===st.id)){
+   draft.participants=[...(draft.participants||[]),{id:st.id,name:st.name}];
+  }
+  draft.studentNotices=[];
+  draft.suggestedStudents=(draft.suggestedStudents||[]).filter(s=>s.id!==sid);
+ }else if(fieldName==='removeStudent'){
+  const sid=String(value||'').trim();
+  draft.participants=(draft.participants||[]).filter(p=>p.id!==sid);
+ }else if(fieldName==='courseName'){
+  draft.courseName=String(value||'');
+ }else if(fieldName==='notes'){
+  draft.notes=String(value||'');
+ }
+ const evalRes=evaluateCreateDraft(draft);
+ draft.conflicts=evalRes.conflicts;
+ if(rerender)rerenderAiDraftCard(msgIdx,draftId);
+}
+function formatDraftDateTime(draft){
+ if(!validDate(draft.date))return '尚未選擇日期';
+ const dObj=new Date(draft.date+'T12:00:00');
+ const tLabel=validLessonTime(draft.time)?lessonTimeLabel(draft):'尚未選擇時間';
+ return draft.date+'（週'+weekdays[dObj.getDay()]+'） '+tLabel+'（'+durationLabel(draft.durationMinutes)+'）';
 }
 function renderAiDraftCard(draft,msgIdx){
  const isGroup=draft.mode==='group';
- const dObj=new Date(draft.date+'T12:00:00');
- const dateText=draft.date+'（週'+weekdays[dObj.getDay()]+'） '+lessonTimeLabel(draft)+'（'+durationLabel(draft.durationMinutes)+'）';
  const dataAttrs='data-msg-idx="'+msgIdx+'" data-draft-id="'+e(draft.id)+'"';
+ const cardAttr='data-draft-card="'+e(draft.id)+'"';
 
  if(draft.kind==='delete'){
+  const hasCandidates=Array.isArray(draft.candidates)&&draft.candidates.length>0;
+  const hasTarget=Boolean(draft.lessonId);
   const seriesLen=draft.seriesIds?.length||1;
   const laterLen=draft.laterIds?.length||1;
-  const statusCls=draft.status==='deleted'?' deleted':draft.status==='dismissed'?' dismissed':' delete';
-  const badgeText=draft.status==='deleted'?'✓ 已刪除'+(draft.deletedCount>0?' '+draft.deletedCount+' 堂':''):draft.status==='saving'?'刪除中…':draft.status==='dismissed'?'已取消':'待確認刪除';
-  const rows=[
-   '<div class="aiDraftRow"><span>時間</span><strong>'+e(dateText)+'</strong></div>',
-   seriesLen>1?'<div class="aiDraftRow"><span>連排</span><strong>屬於 '+seriesLen+' 堂多週排課</strong></div>':'',
-   '<div class="aiDraftRow"><span>教練</span><strong>'+e(draft.coachName||'待確認教練')+'</strong></div>',
-   '<div class="aiDraftRow"><span>學生</span><strong>'+e(draft.participants.map(p=>p.name).join('、'))+(draft.participants.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
-   draft.courseName?'<div class="aiDraftRow"><span>課程</span><strong>'+e(draft.courseName)+'</strong></div>':'',
-   draft.notes?'<div class="aiDraftRow"><span>備註</span><strong>'+e(draft.notes)+'</strong></div>':''
-  ].filter(Boolean).join('');
+  const statusCls=draft.status==='deleted'?' deleted':draft.status==='dismissed'?' dismissed':hasTarget?' delete':' incomplete';
+  const badgeText=draft.status==='deleted'?'✓ 已刪除'+(draft.deletedCount>0?' '+draft.deletedCount+' 堂':''):draft.status==='saving'?'刪除中…':draft.status==='dismissed'?'已取消':hasTarget?'待確認刪除':'請先選擇課程';
+
+  let bodyHtml='';
+  if(draft.status==='pending'&&hasCandidates){
+   const pickItems=draft.candidates.map(c=>{
+    const selected=c.lessonId===draft.lessonId;
+    const cIsGroup=c.mode==='group';
+    const subParts=[
+     '教練：'+(c.coachName||'待確認'),
+     '學生：'+c.participants.map(p=>p.name).join('、'),
+     c.courseName?'課程：'+c.courseName:'',
+     c.seriesIds?.length>1?'連排 '+c.seriesIds.length+' 堂':''
+    ].filter(Boolean).join('｜');
+    return '<button type="button" class="aiDraftPickBtn'+(selected?' active':'')+'" data-act="aiPickDeleteCandidate" data-lesson-id="'+e(c.lessonId)+'" '+dataAttrs+' aria-pressed="'+selected+'">'+
+     '<span class="aiDraftPickMain"><span class="eventType'+(cIsGroup?' group':'')+'">'+(cIsGroup?'團體課':'個教')+'</span>'+e(formatDraftDateTime(c))+'</span>'+
+     '<span class="aiDraftPickSub">'+e(subParts)+'</span>'+
+    '</button>';
+   }).join('');
+   const moreNote=draft.totalMatched>draft.candidates.length?'<div class="aiDraftHint">僅顯示前 '+draft.candidates.length+' 堂（共 '+draft.totalMatched+' 堂），若不在清單中可補充日期或姓名再問。</div>':'';
+   bodyHtml='<div class="aiDraftHint">'+e(draft.pickPrompt||'請先點選要刪除的課程：')+'</div><div class="aiDraftPickList">'+pickItems+'</div>'+moreNote;
+  }else if(hasTarget){
+   const rows=[
+    '<div class="aiDraftRow"><span>時間</span><strong>'+e(formatDraftDateTime(draft))+'</strong></div>',
+    seriesLen>1?'<div class="aiDraftRow"><span>連排</span><strong>屬於 '+seriesLen+' 堂多週排課</strong></div>':'',
+    '<div class="aiDraftRow"><span>教練</span><strong>'+e(draft.coachName||'待確認教練')+'</strong></div>',
+    '<div class="aiDraftRow"><span>學生</span><strong>'+e(draft.participants.map(p=>p.name).join('、'))+(draft.participants.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
+    draft.courseName?'<div class="aiDraftRow"><span>課程</span><strong>'+e(draft.courseName)+'</strong></div>':'',
+    draft.notes?'<div class="aiDraftRow"><span>備註</span><strong>'+e(draft.notes)+'</strong></div>':''
+   ].filter(Boolean).join('');
+   bodyHtml='<div class="aiDraftGrid">'+rows+'</div>';
+  }else{
+   bodyHtml='<div class="aiDraftHint">已取消刪除操作。</div>';
+  }
+
   let actions='';
   if(draft.status==='pending'){
-   if(seriesLen>1){
+   if(!hasTarget){
+    actions='<div class="aiDraftActions">'+
+     '<button type="button" class="btn sm dangerSolid" disabled>請先點選課程</button>'+
+     '<button type="button" class="btn sm" data-act="aiDismissDraft" '+dataAttrs+'>取消</button>'+
+    '</div>';
+   }else if(seriesLen>1){
     actions='<div class="aiDraftActions">'+
      '<button type="button" class="btn sm dangerSolid" data-act="aiConfirmDeleteDraft" data-scope="single" '+dataAttrs+'>只刪這堂</button>'+
      (laterLen>1&&laterLen<seriesLen?'<button type="button" class="btn sm danger" data-act="aiConfirmDeleteDraft" data-scope="later" '+dataAttrs+'>這堂及後續 '+laterLen+' 堂</button>':'')+
@@ -2950,20 +3244,113 @@ function renderAiDraftCard(draft,msgIdx){
   }else if(draft.status==='saving'){
    actions='<div class="aiDraftActions"><button type="button" class="btn sm dangerSolid" disabled>正在刪除…</button></div>';
   }
-  return '<div class="aiDraftCard'+statusCls+'">'+
-   '<div class="aiDraftHead"><span class="aiDraftTitle"><span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>刪除排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
-   '<div class="aiDraftGrid">'+rows+'</div>'+
-   actions+
+  const titleBadge=hasTarget?'<span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>':'';
+  return '<div class="aiDraftCard'+statusCls+'" '+cardAttr+'>'+
+   '<div class="aiDraftHead"><span class="aiDraftTitle">'+titleBadge+'刪除排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
+   bodyHtml+actions+
+  '</div>';
+ }
+
+ const evalRes=draft.status==='pending'
+  ?evaluateCreateDraft(draft)
+  :{ready:true,missing:[],missingKeys:new Set(),conflicts:draft.conflicts||[]};
+ draft.conflicts=evalRes.conflicts;
+
+ if(draft.status==='pending'&&draft.editing){
+  const statusCls=evalRes.ready?'':' incomplete';
+  const badgeText=evalRes.ready?'可建立':'待補填';
+  const timeDateForOpts=validDate(draft.date)?draft.date:'2099-01-01';
+  const selectedIds=new Set((draft.participants||[]).map(p=>p.id));
+  const availableStudents=db.students.filter(st=>!selectedIds.has(st.id));
+  const studentChips=(draft.participants||[]).map(p=>
+   '<span class="aiDraftChip">'+e(p.name)+'<button type="button" data-act="aiDraftRemoveStudent" data-student-id="'+e(p.id)+'" '+dataAttrs+' aria-label="移除 '+e(p.name)+'">×</button></span>'
+  ).join('');
+  const quickStudents=(draft.suggestedStudents||[]).filter(st=>!selectedIds.has(st.id)).map(st=>
+   '<button type="button" class="aiDraftQuickBtn" data-act="aiDraftAddStudent" data-student-id="'+e(st.id)+'" '+dataAttrs+'>+ '+e(st.name)+'</button>'
+  ).join('');
+  const quickCoaches=(draft.suggestedCoaches||[]).map(c=>
+   '<button type="button" class="aiDraftQuickBtn" data-act="aiDraftSetCoach" data-coach-id="'+e(c.id)+'" '+dataAttrs+'>'+e(c.name)+'</button>'
+  ).join('');
+  const coachList=members('coaches',draft);
+  const stuSelectOpts=availableStudents.length
+   ?'<option value="">+ 選擇加入學生…</option>'+availableStudents.map(st=>'<option value="'+e(st.id)+'">'+e(st.name)+'</option>').join('')
+   :'<option value="">'+(db.students.length?'名單中的學生皆已加入':'尚無學生資料，請先至學生名單新增')+'</option>';
+
+  const formHtml='<div class="aiDraftForm">'+
+   '<div class="aiDraftField">'+
+    '<span class="aiDraftFieldLabel">課程類型 <em>*</em></span>'+
+    '<div class="aiDraftModeToggle" role="group" aria-label="課程類型">'+
+     '<button type="button" class="aiDraftModeBtn'+(draft.mode==='personal'?' active':'')+'" data-act="aiDraftSetMode" data-mode="personal" '+dataAttrs+' aria-pressed="'+(draft.mode==='personal')+'">個教</button>'+
+     '<button type="button" class="aiDraftModeBtn group'+(draft.mode==='group'?' active':'')+'" data-act="aiDraftSetMode" data-mode="group" '+dataAttrs+' aria-pressed="'+(draft.mode==='group')+'">團體課</button>'+
+    '</div>'+
+   '</div>'+
+   (isGroup?'<div class="aiDraftField"><label>團體課名稱</label><input type="text" class="aiDraftControl" data-ai-draft-field="courseName" '+dataAttrs+' value="'+e(draft.courseName||'')+'" placeholder="例如：週五兒童初階班（選填）"></div>':'')+
+   '<div class="aiDraftPair">'+
+    '<div class="aiDraftField'+(evalRes.missingKeys.has('date')?' missing':'')+'">'+
+     '<label>上課日期 <em>*</em></label>'+
+     '<input type="date" class="aiDraftControl" min="'+today()+'" value="'+e(draft.date||'')+'" data-ai-draft-field="date" '+dataAttrs+'>'+
+     (draft.dateNotice?'<span class="aiDraftHint">'+e(draft.dateNotice)+'</span>':'')+
+    '</div>'+
+    '<div class="aiDraftField'+(evalRes.missingKeys.has('time')?' missing':'')+'">'+
+     '<label>開始時間 <em>*</em></label>'+
+     '<select class="aiDraftControl" data-ai-draft-field="time" '+dataAttrs+'>'+lessonTimeOptions(timeDateForOpts,draft.time||'')+'</select>'+
+     (draft.timeNotice?'<span class="aiDraftHint">'+e(draft.timeNotice)+'</span>':'')+
+    '</div>'+
+   '</div>'+
+   '<div class="aiDraftPair">'+
+    '<div class="aiDraftField'+(evalRes.missingKeys.has('duration')?' missing':'')+'">'+
+     '<label>課程時數</label>'+
+     '<select class="aiDraftControl" data-ai-draft-field="durationMinutes" '+dataAttrs+'>'+lessonDurationOptions(Number(draft.durationMinutes)||durationRange.min)+'</select>'+
+    '</div>'+
+    '<div class="aiDraftField'+(evalRes.missingKeys.has('weeks')?' missing':'')+'">'+
+     '<label>總週數</label>'+
+     '<input type="number" class="aiDraftControl" min="1" max="52" step="1" value="'+e(draft.repeatWeeks||1)+'" data-ai-draft-field="repeatWeeks" '+dataAttrs+'>'+
+    '</div>'+
+   '</div>'+
+   '<div class="aiDraftField'+(evalRes.missingKeys.has('coach')?' missing':'')+'">'+
+    '<label>授課教練</label>'+
+    '<select class="aiDraftControl" data-ai-draft-field="coachId" '+dataAttrs+'>'+options(coachList,draft.coachId||'','（留白：待確認教練）')+'</select>'+
+    (quickCoaches?'<div class="aiDraftQuickRow"><span>快速選擇：</span>'+quickCoaches+'</div>':'')+
+    (draft.coachNotice?'<span class="aiDraftHint">'+e(draft.coachNotice)+'</span>':'')+
+   '</div>'+
+   '<div class="aiDraftField'+(evalRes.missingKeys.has('students')?' missing':'')+'">'+
+    '<span class="aiDraftFieldLabel">參加學生 <em>*</em>（'+(isGroup?'至少 2 位':'至少 1 位')+'）</span>'+
+    '<div class="aiDraftChipsBox">'+
+     (studentChips?'<div class="aiDraftChips">'+studentChips+'</div>':'')+
+     (quickStudents?'<div class="aiDraftQuickRow"><span>快速加入：</span>'+quickStudents+'</div>':'')+
+     '<select class="aiDraftControl" data-ai-draft-field="addStudent" '+dataAttrs+(availableStudents.length?'':' disabled')+'>'+stuSelectOpts+'</select>'+
+    '</div>'+
+    ((draft.studentNotices||[]).map(n=>'<span class="aiDraftHint">'+e(n)+'</span>').join(''))+
+   '</div>'+
+   '<div class="aiDraftField"><label>課程備註</label><input type="text" class="aiDraftControl" data-ai-draft-field="notes" '+dataAttrs+' value="'+e(draft.notes||'')+'" placeholder="備註（選填）"></div>'+
+  '</div>';
+
+  const missingHtml=evalRes.missing.length
+   ?'<div class="aiDraftMissingBox"><strong>請先補齊以下項目：</strong>'+evalRes.missing.map(m=>'<span>• '+e(m)+'</span>').join('')+'</div>'
+   :'';
+  const conflictHtml=evalRes.conflicts.length
+   ?'<div class="aiDraftWarn"><strong>⚠ 偵測到時段重疊（仍可強制建立或調整時間）：</strong>'+evalRes.conflicts.map(c=>'<span>• '+e(c)+'</span>').join('')+'</div>'
+   :evalRes.ready
+    ?'<div class="aiDraftOk">✓ 已檢查：教練與學生該時段皆無撞課</div>'
+    :'';
+  const actions='<div class="aiDraftActions">'+
+   '<button type="button" class="btn sm primary" data-act="aiConfirmDraft" '+dataAttrs+(evalRes.ready?'':' disabled')+'>確認建立</button>'+
+   '<button type="button" class="btn sm" data-act="aiEditDraft" '+dataAttrs+'>帶入表單編輯</button>'+
+   '<button type="button" class="btn sm" data-act="aiDismissDraft" '+dataAttrs+'>取消</button>'+
+  '</div>';
+  return '<div class="aiDraftCard'+(isGroup?' group':'')+statusCls+'" '+cardAttr+'>'+
+   '<div class="aiDraftHead"><span class="aiDraftTitle"><span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
+   formHtml+missingHtml+conflictHtml+actions+
   '</div>';
  }
 
  const statusCls=draft.status==='saved'?' saved':draft.status==='dismissed'?' dismissed':'';
  const badgeText=draft.status==='saved'?'✓ 已建立'+(draft.savedCount>1?' '+draft.savedCount+' 堂':''):draft.status==='saving'?'建立中…':draft.status==='dismissed'?'已取消':'待確認';
  const rows=[
-  '<div class="aiDraftRow"><span>時間</span><strong>'+e(dateText)+'</strong></div>',
+  '<div class="aiDraftRow"><span>時間</span><strong>'+e(formatDraftDateTime(draft))+'</strong></div>',
   draft.repeatWeeks>1?'<div class="aiDraftRow"><span>週數</span><strong>連續 '+draft.repeatWeeks+' 週（共 '+draft.repeatWeeks+' 堂）</strong></div>':'',
   '<div class="aiDraftRow"><span>教練</span><strong>'+e(draft.coachName||'待確認教練')+'</strong></div>',
-  '<div class="aiDraftRow"><span>學生</span><strong>'+e(draft.participants.map(p=>p.name).join('、'))+(draft.participants.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
+  '<div class="aiDraftRow"><span>學生</span><strong>'+e((draft.participants||[]).map(p=>p.name).join('、')||'尚未選擇')+(draft.participants?.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
   draft.courseName?'<div class="aiDraftRow"><span>課程</span><strong>'+e(draft.courseName)+'</strong></div>':'',
   draft.notes?'<div class="aiDraftRow"><span>備註</span><strong>'+e(draft.notes)+'</strong></div>':''
  ].filter(Boolean).join('');
@@ -2975,13 +3362,14 @@ function renderAiDraftCard(draft,msgIdx){
  const actions=draft.status==='pending'
   ?'<div class="aiDraftActions">'+
     '<button type="button" class="btn sm primary" data-act="aiConfirmDraft" '+dataAttrs+'>確認建立</button>'+
+    '<button type="button" class="btn sm" data-act="aiToggleDraftEdit" '+dataAttrs+'>卡片內修改</button>'+
     '<button type="button" class="btn sm" data-act="aiEditDraft" '+dataAttrs+'>帶入表單編輯</button>'+
     '<button type="button" class="btn sm" data-act="aiDismissDraft" '+dataAttrs+'>取消</button>'+
    '</div>'
   :draft.status==='saving'
    ?'<div class="aiDraftActions"><button type="button" class="btn sm primary" disabled>正在寫入雲端…</button></div>'
    :'';
- return '<div class="aiDraftCard'+(isGroup?' group':'')+statusCls+'">'+
+ return '<div class="aiDraftCard'+(isGroup?' group':'')+statusCls+'" '+cardAttr+'>'+
   '<div class="aiDraftHead"><span class="aiDraftTitle"><span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
   '<div class="aiDraftGrid">'+rows+'</div>'+
   conflictHtml+actions+
@@ -4479,6 +4867,36 @@ document.addEventListener('click',ev=>{
   confirmAiDeleteDraft(Number(btn.dataset.msgIdx),btn.dataset.draftId||'',btn.dataset.scope||'single');
   return;
  }
+ if(act==='aiToggleDraftEdit'){
+  const mIdx=Number(btn.dataset.msgIdx),dId=btn.dataset.draftId||'';
+  const draft=findAiDraft(mIdx,dId);
+  if(draft&&draft.status==='pending'){draft.editing=!draft.editing;rerenderAiDraftCard(mIdx,dId)}
+  return;
+ }
+ if(act==='aiDraftSetMode'){
+  updateAiDraftField(Number(btn.dataset.msgIdx),btn.dataset.draftId||'','mode',btn.dataset.mode||'personal');
+  return;
+ }
+ if(act==='aiDraftAddStudent'){
+  updateAiDraftField(Number(btn.dataset.msgIdx),btn.dataset.draftId||'','addStudent',btn.dataset.studentId||'');
+  return;
+ }
+ if(act==='aiDraftRemoveStudent'){
+  updateAiDraftField(Number(btn.dataset.msgIdx),btn.dataset.draftId||'','removeStudent',btn.dataset.studentId||'');
+  return;
+ }
+ if(act==='aiDraftSetCoach'){
+  updateAiDraftField(Number(btn.dataset.msgIdx),btn.dataset.draftId||'','coachId',btn.dataset.coachId||'');
+  return;
+ }
+ if(act==='aiPickDeleteCandidate'){
+  const mIdx=Number(btn.dataset.msgIdx),dId=btn.dataset.draftId||'';
+  const draft=findAiDraft(mIdx,dId);
+  if(draft&&draft.kind==='delete'&&draft.status==='pending'&&applyDeleteCandidateToDraft(draft,btn.dataset.lessonId||'')){
+   rerenderAiDraftCard(mIdx,dId);
+  }
+  return;
+ }
  if(act==='aiEditDraft'){
   editAiScheduleDraft(Number(btn.dataset.msgIdx),btn.dataset.draftId||'');
   return;
@@ -4739,6 +5157,15 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
  const input=ev.target;
+ if(input.matches('[data-ai-draft-field]')){
+  const fieldName=input.dataset.aiDraftField;
+  if(fieldName==='courseName'||fieldName==='notes'){
+   updateAiDraftField(Number(input.dataset.msgIdx),input.dataset.draftId||'',fieldName,input.value,{rerender:false});
+   return;
+  }
+  updateAiDraftField(Number(input.dataset.msgIdx),input.dataset.draftId||'',fieldName,input.value,{rerender:true});
+  return;
+ }
  if(input.matches('[data-coach-month]')){
   if(validDate(input.value+'-01'))coachHoursMonth=input.value;
   renderContent();
