@@ -340,7 +340,11 @@ body.calFullscreenLock{overflow:hidden}
 .aiMsg.user{align-items:flex-end}
 .aiMsg.assistant{align-items:flex-start}
 .aiBubble{max-width:min(760px,94%);min-width:0;border-radius:13px;padding:10px 13px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
-.aiMsg.user .aiBubble{background:#2563eb;color:white;border-bottom-right-radius:4px;white-space:pre-wrap}
+.aiUserRow{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-width:0;max-width:100%}
+.aiRetryBtn{display:inline-flex;align-items:center;gap:4px;flex:none;border:1px solid #d4e2fa;background:white;color:#2563eb;border-radius:99px;padding:4px 9px;font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;transition:background .14s ease,border-color .14s ease}
+.aiRetryBtn .ico{width:13px;height:13px}
+.aiRetryBtn:hover:enabled{filter:none;background:#eef4ff;border-color:#9fc0f7}
+.aiMsg.user .aiBubble{max-width:min(700px,calc(100% - 72px));background:#2563eb;color:white;border-bottom-right-radius:4px;white-space:pre-wrap}
 .aiMsg.assistant .aiBubble{background:#f7faff;border:1px solid #d8e5fb;color:#1e233a;border-bottom-left-radius:4px}
 .aiMsg.assistant.error .aiBubble{background:#fff5f6;border-color:#f4c7ce;color:#9f2a3e}
 .aiBubble p{margin:0 0 6px}
@@ -371,6 +375,8 @@ body.calFullscreenLock{overflow:hidden}
  .aiSendBtn{padding:9px 12px;font-size:13px}
  .aiThread{max-height:190px;padding:2px 2px 9px}
  .aiBubble{max-width:100%;font-size:13px;padding:9px 11px}
+ .aiRetryBtn{padding:4px 8px;font-size:11px}
+ .aiMsg.user .aiBubble{max-width:calc(100% - 66px)}
 }
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
@@ -2133,7 +2139,11 @@ async function askAi(question){
   if(err?.name==='AbortError'){
    aiMessages.push({role:'assistant',text:'已取消本次查詢。',error:true});
   }else{
-   aiMessages.push({role:'assistant',text:err?.message||'連線 AI 代理失敗，請確認網路與代理網址設定。',error:true});
+   const rawErr=String(err?.message||'');
+   const friendly=/load failed|failed to fetch|networkerror|network request failed/i.test(rawErr)
+    ?'連線中斷（可能是切換 App 或網路不穩），請點提問旁的「重試」。'
+    :(rawErr||'連線 AI 代理失敗，請確認網路與代理網址設定。');
+   aiMessages.push({role:'assistant',text:friendly,error:true});
   }
  }finally{
   aiLoading=false;
@@ -2200,8 +2210,12 @@ function renderAiAssistant(){
  }
  let threadHtml='';
  if((aiMessages.length||aiLoading)&&aiThreadExpanded){
-  const items=aiMessages.map(m=>{
+  const items=aiMessages.map((m,idx)=>{
    const body=m.role==='user'?e(m.text):formatAiText(m.text);
+   if(m.role==='user'){
+    const retryBtn='<button type="button" class="aiRetryBtn" data-act="aiRetry" data-idx="'+idx+'" title="重新提問" aria-label="重新提問"'+(aiLoading||!isCloudReady?' disabled':'')+'>'+icon('refresh')+'<span>重試</span></button>';
+    return '<div class="aiMsg user"><div class="aiUserRow">'+retryBtn+'<div class="aiBubble">'+body+'</div></div></div>';
+   }
    const metaParts=[];
    if(m.tools?.length)metaParts.push('AI 查詢：'+m.tools.join('、'));
    if(m.elapsedSec)metaParts.push(m.elapsedSec+'s');
@@ -3532,6 +3546,18 @@ document.addEventListener('click',ev=>{
  }
  if(act==='aiPrompt'){
   askAi(btn.dataset.prompt||'');
+  return;
+ }
+ if(act==='aiRetry'){
+  if(aiLoading)return;
+  const idx=Number(btn.dataset.idx);
+  const msg=aiMessages[idx];
+  if(!msg||msg.role!=='user')return;
+  const prompt=msg.text;
+  if(aiMessages[idx+1]?.role==='assistant'&&aiMessages[idx+1]?.error){
+   aiMessages.splice(idx,2);
+  }
+  askAi(prompt);
   return;
  }
  if(act==='toggleAiThread'){
