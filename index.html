@@ -107,6 +107,7 @@ body.calFullscreenLock{overflow:hidden}
 #content.calendarFullscreen .calendar.week{min-height:max(100%,180px);grid-template-rows:auto minmax(140px,1fr)}
 #content.calendarFullscreen .calendar:not(.daily) .day{min-height:0;overflow:hidden}
 #content.calendarFullscreen .calendar:not(.daily) .dayEvents{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+#content.calendarFullscreen .calendar:not(.daily) .dayEvents>*{flex:none}
 #content.calendarFullscreen .calendar.daily{flex:1}
 @container cal (max-width:740px){
  .calendar:not(.daily) .weekday{font-size:11px;padding:7px 2px}
@@ -174,6 +175,9 @@ body.calFullscreenLock{overflow:hidden}
 .numBtn.today:hover:enabled{background:#473cc0;color:white}
 .event.isLive{border-color:#9cdbc0;border-left-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f44}
 .event.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2;color:#1e233a}
+.event.slotGroup.isAllGroup{background:#f4fbf7;border-color:#c8e8d8;border-left-color:#1e9e6f}
+.event.slotGroup.isAllPersonal{background:#f6f5fe;border-color:#d8d3f6;border-left-color:#6254d2}
+.event.slotGroup.isMixed{background:white;border-color:#d9dde9;border-left-color:#5548c8}
 .event.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f;box-shadow:none}
 .eventHead,.slotGroupHead{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:nowrap;gap:2px;min-width:0;font-size:10.5px;font-weight:800;color:#2b3248;font-variant-numeric:tabular-nums;line-height:1.2}
 .eventTime{display:inline-flex;align-items:baseline;flex-wrap:wrap;flex:1 1 auto;min-width:0;max-width:100%;line-height:1.18}
@@ -196,35 +200,10 @@ body.calFullscreenLock{overflow:hidden}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slotCoachPill.pending{background:#b8760a}
-.slotCoachType{font-size:9px;font-weight:700;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none}
+.slotCoachType{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none;line-height:1.35}
+.slotCoachType.group{background:#d5efe5;color:#11543f}
+.slotCoachType.personal{background:#ebe7ff;color:#3d2f96}
 .slotCoachMore{display:inline-flex;align-items:center;justify-self:start;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;background:#e9ecf4;color:#4a5168}
-.monthNestWrap{display:grid;grid-template-columns:minmax(0,1fr);gap:3.5px;width:100%;min-width:0;border:1.5px solid #9f95e6;border-left:3.5px solid #5a4ed2;border-radius:6px;background:#efedfe;padding:4px;color:#1e233a}
-.monthNestWrap.assigned{background:hsl(var(--coach-hue) 68% 93%);border-color:hsl(var(--coach-hue) 50% 74%);border-left-color:hsl(var(--coach-hue) 64% 38%)}
-.monthNestWrap.pending{background:#fff3d4;border-color:#e5c372;border-left-color:#d89b1e;color:#6e4706}
-.monthNestWrap.isLive{border-color:#6bc9a0;border-left-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f33}
-.monthNestOuter{display:grid;grid-template-columns:minmax(0,1fr);gap:2.5px;width:100%;min-width:0;text-align:left;border:0;background:transparent;padding:0;margin:0;color:inherit;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
-.monthNestOuter:hover:enabled{filter:none;opacity:.86}
-.monthNestWrap.assigned .monthNestOuter .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
-.monthNestWrap.pending .monthNestOuter .eventCoachBadge{background:#b8760a;color:white}
-.monthNestWrap.pending .monthNestOuter .eventStart{color:#5a3904}
-.monthNestWrap.pending .monthNestOuter .eventSubName{color:#5a3904}
-.event.monthNestInner{padding:3.5px 4.5px;border-radius:4.5px;box-shadow:0 1px 3px #1e233a1a;background:linear-gradient(180deg,#ffffff 0%,#f5f4fe 100%);border-color:#cbc5f0;border-left-width:2.5px}
-.event.monthNestInner.assigned{background:linear-gradient(180deg,#ffffff 0%,hsl(var(--coach-hue) 74% 96%) 100%);border-color:hsl(var(--coach-hue) 50% 78%);border-left-color:hsl(var(--coach-hue) 64% 38%)}
-.event.monthNestInner.pending{background:linear-gradient(180deg,#ffffff 0%,#fff7e2 100%);border-color:#e7c87d;border-left-color:#d89b1e}
-.event.monthNestInner.isLive{border-color:#72cba4;border-left-color:#1e9e6f}
-.monthNestFooter{display:flex;align-items:center;gap:4px;width:100%;min-width:0;border:0;background:transparent;padding:0 1px;margin:0;text-align:left;font-size:9.5px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:#4a409e}
-.monthNestFooter::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#b7b0ec,transparent)}
-.monthNestFooter:hover:enabled{filter:none;opacity:.78}
-.monthNestWrap.assigned .monthNestFooter{color:hsl(var(--coach-hue) 54% 32%)}
-.monthNestWrap.assigned .monthNestFooter::after{background:linear-gradient(90deg,hsl(var(--coach-hue) 48% 72%),transparent)}
-.monthNestWrap.pending .monthNestFooter{color:#7a5314}
-.monthNestWrap.pending .monthNestFooter::after{background:linear-gradient(90deg,#e5c372,transparent)}
-.monthPeekGroup{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
-.monthPeekTop{padding-bottom:10px!important}
-.event.monthPeekCard{position:relative;z-index:2;width:auto;margin:-7px 1px 0 6px;box-shadow:0 2px 6px #1e233a22;background:linear-gradient(180deg,#ffffff 0%,#f5f4fe 100%)}
-.event.monthPeekCard.assigned{background:linear-gradient(180deg,#ffffff 0%,hsl(var(--coach-hue) 74% 96%) 100%)}
-.event.monthPeekCard.pending{background:linear-gradient(180deg,#ffffff 0%,#fff7e2 100%)}
-.event.monthPeekCard.monthPeekMid{padding-bottom:10px!important}
 .idleToggleBtn[aria-pressed="true"]{background:#efedfe;border-color:#c4bcf6;color:#5045c8}
 .dailyBoard{display:flex;flex-direction:column;min-width:0;background:white;isolation:isolate}
 .dayNowBar{padding:9px 18px;background:linear-gradient(90deg,#ebf8f2 0%,#f7fcfa 100%);border-top:1px solid #e5e7ef;border-bottom:1px solid #cfe9dc;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
@@ -302,21 +281,12 @@ body.calFullscreenLock{overflow:hidden}
  .calendar:not(.daily) .eventType:not(.eventTypeChar),.calendar:not(.daily) .slotGroupCount,.calendar:not(.daily) .slotCoachType:not(.slotCoachTypeKeep){display:none}
  .calendar:not(.daily) .eventHead .eventTypeChar,.calendar:not(.daily) .slotGroupHead .eventTypeChar{display:inline-flex;font-size:8px;padding:0 2.5px;border-radius:3px;line-height:1.35}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{display:block;width:100%;font-size:9.5px;padding:1px 3px;border-radius:3.5px}
- .calendar:not(.daily) .slotCoachPill.hasType{display:flex;align-items:center;justify-content:space-between;gap:2px}
+ .calendar:not(.daily) .slotCoachPill.hasType{display:flex;align-items:center;justify-content:space-between;gap:1.5px;padding-inline:2.5px 2px}
  .calendar:not(.daily) .slotCoachTypeKeep{font-size:7.5px;padding:0 2px;line-height:1.3}
  .calendar:not(.daily) .slotGroupEntries{gap:2px}
  .calendar:not(.daily) .slotEntry{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
  .calendar:not(.daily) .slotEntryStudent{font-size:9.5px;line-height:1.2}
  .calendar:not(.daily) .slotCoachMore{font-size:9px;padding:0 3px}
- .calendar:not(.daily) .monthNestWrap{padding:2px 1.5px;gap:2px;border-left-width:2.5px;border-radius:5px}
- .calendar:not(.daily) .monthNestOuter{gap:2px;font-size:9.5px;line-height:1.2}
- .calendar:not(.daily) .event.monthNestInner{padding:2px 1.5px;border-left-width:2px;border-radius:4px}
- .calendar:not(.daily) .event.monthNestInner .eventHead,.calendar:not(.daily) .event.monthPeekCard .eventHead{font-size:8.5px;gap:1px;letter-spacing:-.04em}
- .calendar:not(.daily) .event.monthNestInner .eventEnd,.calendar:not(.daily) .event.monthPeekCard .eventEnd{font-size:8px}
- .calendar:not(.daily) .event.monthNestInner .eventTypeChar,.calendar:not(.daily) .event.monthPeekCard .eventTypeChar{font-size:7.5px;padding:0 1.5px;line-height:1.3}
- .calendar:not(.daily) .monthNestFooter{font-size:8px;gap:3px}
- .calendar:not(.daily) .monthPeekTop,.calendar:not(.daily) .event.monthPeekCard.monthPeekMid{padding-bottom:9px!important}
- .calendar:not(.daily) .event.monthPeekCard{margin:-6px 0 0 3px;padding:2px 1.5px}
 }
 @container cal (max-width:380px){
  .calendar:not(.daily) .event,.calendar:not(.daily) .event.slotGroup{padding:2px;border-left-width:2px}
@@ -327,13 +297,6 @@ body.calFullscreenLock{overflow:hidden}
  .calendar:not(.daily) .eventCoachBadge,.calendar:not(.daily) .slotCoachPill{font-size:9px;padding:1px 2.5px}
  .calendar:not(.daily) .slotCoachTypeKeep{font-size:7px;padding:0 1.5px}
  .calendar:not(.daily) .slotEntryStudent{font-size:9px}
- .calendar:not(.daily) .monthNestWrap{padding:1.5px 1px;gap:2px;border-left-width:2px}
- .calendar:not(.daily) .event.monthNestInner{padding:1.5px 1px}
- .calendar:not(.daily) .event.monthNestInner .eventHead,.calendar:not(.daily) .event.monthPeekCard .eventHead{font-size:7.5px;letter-spacing:-.05em}
- .calendar:not(.daily) .event.monthNestInner .eventEnd,.calendar:not(.daily) .event.monthPeekCard .eventEnd{font-size:7px}
- .calendar:not(.daily) .event.monthNestInner .eventTypeChar,.calendar:not(.daily) .event.monthPeekCard .eventTypeChar{font-size:7px;padding:0 1.5px;line-height:1.25}
- .calendar:not(.daily) .monthNestFooter{font-size:7.5px}
- .calendar:not(.daily) .event.monthPeekCard{margin:-6px 0 0 2.5px;padding:1.5px 1px}
 }
 @media(max-width:600px){
  .dayNowBar,.dayUntimedBar{padding-inline:12px}
@@ -4284,34 +4247,19 @@ function clusterMonthDayLessons(dayList){
  timed.sort((a,b)=>a.start-b.start||a.end-b.end||(a.isGroup===b.isGroup?0:a.isGroup?-1:1)||(a.s.coachId?coachName(a.s):'待確認').localeCompare(b.s.coachId?coachName(b.s):'待確認','zh-Hant'));
  const clusters=[];
  for(const item of timed){
-  let target=null;
-  for(let i=clusters.length-1;i>=0;i--){
-   const cl=clusters[i];
-   if(cl.isGroup===item.isGroup&&item.start<=cl.end){target=cl;break}
-  }
-  if(target){
-   target.items.push(item.s);
-   target.end=Math.max(target.end,item.end);
+  const prev=clusters[clusters.length-1];
+  const overlaps=prev&&item.start<prev.end;
+  const touchesSameType=prev&&item.start===prev.end&&prev.hasGroup===item.isGroup&&prev.hasPersonal===!item.isGroup;
+  if(overlaps||touchesSameType){
+   prev.items.push(item.s);
+   prev.end=Math.max(prev.end,item.end);
+   if(item.isGroup)prev.hasGroup=true;
+   else prev.hasPersonal=true;
   }else{
-   clusters.push({start:item.start,end:item.end,isGroup:item.isGroup,items:[item.s]});
+   clusters.push({start:item.start,end:item.end,hasGroup:item.isGroup,hasPersonal:!item.isGroup,items:[item.s]});
   }
  }
- clusters.sort((a,b)=>a.start-b.start||b.end-a.end||(a.isGroup===b.isGroup?0:a.isGroup?-1:1));
  return {clusters,untimed};
-}
-function groupMonthOverlaps(clusters){
- const groups=[];
- let cur=null;
- for(const cl of clusters){
-  if(!cur||cl.start>=cur.end){
-   cur={start:cl.start,end:cl.end,items:[cl]};
-   groups.push(cur);
-  }else{
-   cur.items.push(cl);
-   cur.end=Math.max(cur.end,cl.end);
-  }
- }
- return groups;
 }
 function calendar(rows,{first,last},showType,colors){
  if(calendarView==='day')return renderDailyBoard(rows,iso(first),showType,colors);
@@ -4324,123 +4272,71 @@ function calendar(rows,{first,last},showType,colors){
  }
  const fmtMin=m=>(m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60);
  const groupsByDate=new Map();
- const maxSlotPills=3;
+ const maxSlotPills=4;
  for(const [dateKey,dayList] of byDate){
   const {clusters,untimed}=clusterMonthDayLessons(dayList);
-  const buildCard=(cl,hideEnd)=>{
-   const typeBadge='<span class="eventType eventTypeChar'+(cl.isGroup?' group':'')+'">'+(cl.isGroup?'團':'個')+'</span>';
+  let html='';
+  for(const cl of clusters){
+   const isMixed=cl.hasGroup&&cl.hasPersonal;
+   const typeBadge=isMixed?'':'<span class="eventType eventTypeChar'+(cl.hasGroup?' group':'')+'">'+(cl.hasGroup?'團':'個')+'</span>';
    if(cl.items.length>=2){
     const hasLive=dateKey===todayStr&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
     const startLbl=fmtMin(cl.start),endLbl='–'+fmtMin(cl.end);
-    const timeHtml='<span class="eventStart">'+e(startLbl)+'</span>'+(hideEnd?'':'<span class="eventEnd">'+e(endLbl)+'</span>');
-    const headHtml='<div class="slotGroupHead"><span class="eventTime">'+(hasLive?'<i class="liveDot"></i>':'')+timeHtml+'</span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+typeBadge+'</span></div>';
-    const byCoach=new Map();
+    const timeHtml='<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">'+e(endLbl)+'</span>';
+    const badgesHtml='<span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+typeBadge+'</span>';
+    const headHtml='<div class="slotGroupHead"><span class="eventTime">'+(hasLive?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+badgesHtml+'</div>';
+    const byCoachType=new Map();
     for(const s of cl.items){
-     const ck=s.coachId||'__pending__';
-     if(!byCoach.has(ck))byCoach.set(ck,{coachId:s.coachId||'',name:s.coachId?coachName(s):'待確認',students:[]});
-     if(!cl.isGroup){
-      const stu=firstStudentName(s);
-      const entry=byCoach.get(ck);
-      if(stu&&!entry.students.includes(stu))entry.students.push(stu);
-     }
+     const grp=isGroupClass(s);
+     const ck=(s.coachId||'__pending__')+'|'+(grp?'g':'p');
+     if(!byCoachType.has(ck))byCoachType.set(ck,{coachId:s.coachId||'',name:s.coachId?coachName(s):'待確認',isGroup:grp});
     }
-    const coachEntries=[...byCoach.values()];
-    const singleCoach=coachEntries.length===1?coachEntries[0]:null;
-    const shown=coachEntries.slice(0,maxSlotPills);
-    const extra=coachEntries.length-shown.length;
+    const entries=[...byCoachType.values()].sort((a,b)=>(a.isGroup===b.isGroup?0:a.isGroup?-1:1)||a.name.localeCompare(b.name,'zh-Hant'));
+    const singleEntry=entries.length===1?entries[0]:null;
     let bodyHtml='';
-    if(cl.isGroup){
-     if(singleCoach){
-      bodyHtml='<b class="eventCoachBadge">'+e(singleCoach.name)+'</b>';
-     }else{
-      const pills=shown.map(c=>{
-       const hueAttr=c.coachId?' style="--coach-hue:'+colors.get(c.coachId)+'"':'';
-       return '<span class="slotCoachPill'+(c.coachId?'':' pending')+'"'+hueAttr+'>'+e(c.name)+'</span>';
-      }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
-      bodyHtml='<div class="slotGroupCoaches">'+pills+'</div>';
-     }
-    }else if(singleCoach){
-     const firstStu=singleCoach.students[0]||'個教';
-     const moreStu=singleCoach.students.length>1?'<span class="eventMoreStu">、'+e(singleCoach.students.slice(1).join('、'))+'</span>':'';
-     bodyHtml='<b class="eventCoachBadge">'+e(singleCoach.name)+'</b><span class="eventSubName">'+e(firstStu)+moreStu+'</span>';
+    if(singleEntry){
+     bodyHtml='<b class="eventCoachBadge">'+e(singleEntry.name)+'</b>';
     }else{
-     const entries=shown.map(c=>{
+     const shown=entries.slice(0,maxSlotPills),extra=entries.length-shown.length;
+     const pills=shown.map(c=>{
       const hueAttr=c.coachId?' style="--coach-hue:'+colors.get(c.coachId)+'"':'';
-      const pill='<span class="slotCoachPill'+(c.coachId?'':' pending')+'"'+hueAttr+'>'+e(c.name)+'</span>';
-      const firstStu=c.students[0]||'個教';
-      const moreStu=c.students.length>1?'<span class="eventMoreStu">、'+e(c.students.slice(1).join('、'))+'</span>':'';
-      const stu='<span class="slotEntryStudent">'+e(firstStu)+moreStu+'</span>';
-      return '<div class="slotEntry">'+pill+stu+'</div>';
+      const pillTag=isMixed?'<span class="slotCoachType slotCoachTypeKeep '+(c.isGroup?'group':'personal')+'">'+(c.isGroup?'團':'個')+'</span>':'';
+      return '<span class="slotCoachPill'+(c.coachId?'':' pending')+(isMixed?' hasType':'')+'"'+hueAttr+'><span class="slotCoachName">'+e(c.name)+'</span>'+pillTag+'</span>';
      }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
-     bodyHtml='<div class="slotGroupEntries">'+entries+'</div>';
+     bodyHtml='<div class="slotGroupCoaches">'+pills+'</div>';
     }
     const ids=cl.items.map(s=>s.id).join(',');
-    const themeCls=singleCoach
-     ?((singleCoach.coachId?'assigned':'pending')+(hasLive?' isLive':''))
-     :('slotGroup'+(hasLive?' isLive':''));
-    const hueAttr=singleCoach&&singleCoach.coachId?' style="--coach-hue:'+colors.get(singleCoach.coachId)+'"':'';
+    const slotTint=isMixed?' isMixed':(cl.hasGroup?' isAllGroup':' isAllPersonal');
+    const themeCls=singleEntry
+     ?((singleEntry.coachId?'assigned':'pending')+(hasLive?' isLive':''))
+     :('slotGroup'+slotTint+(hasLive?' isLive':''));
+    const hueAttr=singleEntry&&singleEntry.coachId?' style="--coach-hue:'+colors.get(singleEntry.coachId)+'"':'';
     const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(isGroupClass(s)?'團課':'個教：'+(firstStudentName(s)||''))+'）').join('、');
-    return {act:'inspectCluster',headHtml,bodyHtml,themeCls,hueAttr,endLbl,attrs:'data-date="'+e(dateKey)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'"'};
+    html+=button('inspectCluster',headHtml+bodyHtml,'','event '+themeCls,'data-date="'+e(dateKey)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'"'+hueAttr);
+    continue;
    }
    const s=cl.items[0];
-   const groupClass=cl.isGroup;
+   const groupClass=cl.hasGroup;
    const coachText=s.coachId?coachName(s):'待確認';
-   const subHtml=groupClass?'':'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
    const timeFull=lessonTimeLabel(s);
    const endLbl=timeFull.slice(s.time.length);
-   const timeHtml='<span class="eventStart">'+e(s.time)+'</span>'+(hideEnd?'':'<span class="eventEnd">'+e(endLbl)+'</span>');
+   const timeHtml='<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(endLbl)+'</span>';
    const live=dateKey===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
    const headHtml='<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>';
-   const bodyHtml='<b class="eventCoachBadge">'+e(coachText)+'</b>'+subHtml;
+   const bodyHtml='<b class="eventCoachBadge">'+e(coachText)+'</b>';
    const tooltip=[coachText,groupClass?'團課':'個教',lessonTitle(s),timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
    const themeCls=(s.coachId?'assigned':'pending')+(live?' isLive':'');
    const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-   return {act:'inspectLesson',headHtml,bodyHtml,themeCls,hueAttr,endLbl,attrs:'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'};
-  };
-  let html='';
-  for(const grp of groupMonthOverlaps(clusters)){
-   if(grp.items.length===1){
-    const c=buildCard(grp.items[0],false);
-    html+=button(c.act,c.headHtml+c.bodyHtml,'','event '+c.themeCls,c.attrs+c.hueAttr);
-    continue;
-   }
-   const parentCl=grp.items[0];
-   const contained=grp.items.slice(1).filter(ch=>ch.end<=parentCl.end);
-   const extending=grp.items.slice(1).filter(ch=>ch.end>parentCl.end);
-   const renderNest=(pCl,innerList,extraCls='')=>{
-    const p=buildCard(pCl,true);
-    const innerHtml=innerList.map(ch=>{
-     const c=buildCard(ch,false);
-     return button(c.act,c.headHtml+c.bodyHtml,'','event monthNestInner '+c.themeCls,c.attrs+c.hueAttr);
-    }).join('');
-    return '<div class="monthNestWrap '+p.themeCls+(extraCls?' '+extraCls:'')+'"'+p.hueAttr+'>'+
-     button(p.act,p.headHtml+p.bodyHtml,'','monthNestOuter',p.attrs)+
-     innerHtml+
-     button(p.act,e(p.endLbl),'','monthNestFooter',p.attrs)+
-    '</div>';
-   };
-   if(!extending.length){
-    html+=renderNest(parentCl,contained);
-   }else{
-    const topHtml=contained.length
-     ?renderNest(parentCl,contained,'monthPeekTop')
-     :(()=>{const p=buildCard(parentCl,false);return button(p.act,p.headHtml+p.bodyHtml,'','event monthPeekTop '+p.themeCls,p.attrs+p.hueAttr)})();
-    const extHtml=extending.map((ch,idx)=>{
-     const c=buildCard(ch,false);
-     return button(c.act,c.headHtml+c.bodyHtml,'','event monthPeekCard'+(idx<extending.length-1?' monthPeekMid':'')+' '+c.themeCls,c.attrs+c.hueAttr);
-    }).join('');
-    html+='<div class="monthPeekGroup">'+topHtml+extHtml+'</div>';
-   }
+   html+=button('inspectLesson',headHtml+bodyHtml,'','event '+themeCls,'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hueAttr);
   }
   for(const s of untimed){
    const groupClass=isGroupClass(s);
    const typeBadge='<span class="eventType eventTypeChar'+(groupClass?' group':'')+'">'+(groupClass?'團':'個')+'</span>';
    const coachText=s.coachId?coachName(s):'待確認';
-   const subHtml=groupClass?'':'<span class="eventSubName">'+e(firstStudentName(s)||'個教')+'</span>';
    const head='<div class="eventHead"><span class="eventTime"><span class="eventStart">時間未定</span></span>'+typeBadge+'</div>';
    const tooltip=[coachText,groupClass?'團課':'個教',lessonTitle(s),'時間未定'].filter(Boolean).join(' · ');
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-   html+=button('inspectLesson',head+'<b class="eventCoachBadge">'+e(coachText)+'</b>'+subHtml,'','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
+   html+=button('inspectLesson',head+'<b class="eventCoachBadge">'+e(coachText)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }
   groupsByDate.set(dateKey,html);
  }
@@ -4522,13 +4418,15 @@ function openScheduleDetailModal(spec){
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">這位教練當日尚無排課。</div>';
  }else if(spec.kind==='cluster'){
   const idSet=new Set((spec.ids||'').split(',').filter(Boolean));
-  const matched=pool.filter(s=>idSet.has(s.id)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||lessonDuration(a)-lessonDuration(b));
+  const matched=pool.filter(s=>idSet.has(s.id)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||(isGroupClass(a)===isGroupClass(b)?0:isGroupClass(a)?-1:1)||lessonDuration(a)-lessonDuration(b));
   const starts=matched.map(s=>lessonMinutesRange(s)?.start).filter(v=>v!==undefined);
   const ends=matched.map(s=>lessonMinutesRange(s)?.end).filter(v=>v!==undefined);
   const rangeLbl=starts.length&&ends.length?pad(Math.floor(Math.min(...starts)/60)%24)+':'+pad(Math.min(...starts)%60)+'–'+pad(Math.floor(Math.max(...ends)/60)%24)+':'+pad(Math.max(...ends)%60):'';
+  const grpCnt=matched.filter(isGroupClass).length,perCnt=matched.length-grpCnt;
+  const kindBreakdown=grpCnt&&perCnt?'（團課 '+grpCnt+' · 個教 '+perCnt+'）':'';
   title=shortDate(spec.date)+(rangeLbl?' '+rangeLbl:'')+' 課程明細';
   metaLeft='日期：'+spec.date;
-  metaRight='共 '+matched.length+' 堂';
+  metaRight='共 '+matched.length+' 堂'+kindBreakdown;
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">此時段沒有排課。</div>';
  }else if(spec.kind==='now'){
   targetDate=todayStr;
