@@ -270,6 +270,17 @@ body.calFullscreenLock{overflow:hidden}
 .detailCard.pending.isPrimary{background:#fff8e6;border-color:#ecd28f}
 .detailCard.isHighlighted{background:#f7f6ff;border-color:#b7aff3;box-shadow:0 0 0 2px #5146cc2e}
 .detailCard.pending.isHighlighted{background:#fff7e2;border-color:#e4be63;box-shadow:0 0 0 2px #d89b1e2e}
+.dialog:has(.detailTimeline){display:flex;flex-direction:column;overflow:hidden}
+.dialog:has(.detailTimeline)>.head{flex:none}
+#dialogBody:has(.detailTimeline){display:flex;flex-direction:column;min-height:0}
+.detailWrap:has(.detailTimeline){display:flex;flex-direction:column;min-height:0}
+.detailWrap:has(.detailTimeline)>.detailMeta{flex:none}
+.detailTimeline{flex:none;max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+.detailCards{display:grid;gap:11px;overflow:auto;overscroll-behavior:contain;padding:4px;margin:-4px;scroll-padding:4px}
+@media(max-height:450px){
+ .detailWrap:has(.detailTimeline){padding-block:5px;gap:6px}
+ .detailTimeline{max-height:30dvh}
+}
 .detailTimeline{border:1px solid #e2e5f2;border-radius:11px;background:#f8f9fd;padding:10px 11px 11px;display:grid;gap:7px}
 .detailTlHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#464e68}
 .detailTlSub{font-size:10.5px;font-weight:600;color:#788099}
@@ -4693,14 +4704,14 @@ function detailLessonCard(s,colors,now,todayStr,isPrimary=false){
   cardActions+
  '</article>';
 }
-function buildDetailTimelineHtml(lessons,colors){
+function buildDetailTimelineHtml(lessons,colors,showIdentical=false){
  const timed=lessons.map(s=>({s,range:lessonMinutesRange(s)})).filter(x=>x.range);
  if(timed.length<2)return '';
  const minStart=Math.min(...timed.map(x=>x.range.start));
  const maxEnd=Math.max(...timed.map(x=>x.range.end));
  const span=maxEnd-minStart;
  if(span<=0)return '';
- if(!timed.some(x=>x.range.start!==minStart||x.range.end!==maxEnd))return '';
+ if(!showIdentical&&!timed.some(x=>x.range.start!==minStart||x.range.end!==maxEnd))return '';
  const fmtMin=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
  const ticks=[];
  if(span<=90){
@@ -4794,7 +4805,7 @@ function openScheduleDetailModal(spec){
   title=shortDate(spec.date)+(rangeLbl?' '+rangeLbl:'')+' 課程明細';
   metaLeft='日期：'+spec.date;
   metaRight='共 '+matched.length+' 堂'+kindBreakdown;
-  timelineHtml=buildDetailTimelineHtml(matched,colors);
+  timelineHtml=buildDetailTimelineHtml(matched,colors,calendarView==='week');
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">此時段沒有排課。</div>';
  }else if(spec.kind==='now'){
   targetDate=todayStr;
@@ -4805,9 +4816,9 @@ function openScheduleDetailModal(spec){
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">目前沒有正在進行中的課程。</div>';
  }
  const jumpBtn=calendarView!=='day'&&targetDate?button('openDay','查看 '+shortDate(targetDate)+' 教練時間軸','calendar','btn sm','data-date="'+e(targetDate)+'"'):'<span></span>';
- const body='<div class="detailWrap"><div class="detailMeta"><span>'+e(metaLeft)+'</span><strong>'+e(metaRight)+'</strong></div>'+timelineHtml+cardsHtml+
+ const body='<div class="detailWrap"><div class="detailMeta"><span>'+e(metaLeft)+'</span><strong>'+e(metaRight)+'</strong></div>'+timelineHtml+(timelineHtml?'<div class="detailCards">':'')+cardsHtml+
   (subTitle?'<div class="detailSubHead"><span>'+e(subTitle)+'</span></div>'+subCardsHtml:'')+
-  '<div class="detailFooter">'+jumpBtn+button('close','關閉','','btn sm')+'</div></div>';
+  '<div class="detailFooter">'+jumpBtn+button('close','關閉','','btn sm')+'</div>'+(timelineHtml?'</div>':'')+'</div>';
  openModal(title,body,null,true);
 }
 function list(rows){if(!rows.length)return empty('尚無符合的排課紀錄',canEdit()?'新增課程或調整篩選條件。':'可調整篩選條件。','calendar');
