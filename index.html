@@ -3618,10 +3618,14 @@ function exportCoachHours(){
  const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
  const evenFill=makeFill('FFFFFFFF');
  const oddFill=makeFill('FFF8FAFC');
- const topFill=makeFill('FFEEF3FA');
+ const topFill=makeFill('FFD7E3F4');
+ const topGrid={style:'thin',color:'FFBFCFE6'};
+ const groupSplit={style:'medium',color:'FF64748B'};
  const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
- const topNameBorder=makeBorder({left:{style:'medium',color:'FF2C3A57'},right:thinGrid,top:thinGrid,bottom:thinGrid});
- const topDataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
+ const topNameBorder=makeBorder({left:{style:'medium',color:'FF2C3A57'},right:topGrid,top:topGrid,bottom:topGrid});
+ const topNameLastBorder=makeBorder({left:{style:'medium',color:'FF2C3A57'},right:topGrid,top:topGrid,bottom:groupSplit});
+ const topDataBorder=makeBorder({left:topGrid,right:topGrid,top:topGrid,bottom:topGrid});
+ const topDataLastBorder=makeBorder({left:topGrid,right:topGrid,top:topGrid,bottom:groupSplit});
  const totalFill=makeFill('FF1E293B');
  const totalDivider={style:'thin',color:'FF334155'};
  const totalBorder=makeBorder({left:totalDivider,right:totalDivider,top:{style:'thick',color:'FF0F172A'},bottom:{style:'double',color:'FF0F172A'}});
@@ -3649,11 +3653,12 @@ function exportCoachHours(){
  const topEntries=topBucket.map(x=>x.entry);
  const sheetRows=['<row r="1" ht="28" customHeight="1">'+cellStr('A1',headCenterXf,'教練')+cellStr('B1',headCenterXf,'時數')+cellStr('C1',headCenterXf,'總金額')+'</row>'];
  let nextRow=2,lastDataRow=1;
- const pushCoachRow=(entry,rowFill,isTop)=>{
+ const pushCoachRow=(entry,rowFill,isTop,isTopBoundary=false)=>{
   const rowNum=nextRow++;
   lastDataRow=rowNum;
-  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:isTop?topNameBorder:dataBorder,h:'left',indent:1});
-  const border=isTop?topDataBorder:dataBorder;
+  const nameBorder=isTop?(isTopBoundary?topNameLastBorder:topNameBorder):dataBorder;
+  const border=isTop?(isTopBoundary?topDataLastBorder:topDataBorder):dataBorder;
+  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:nameBorder,h:'left',indent:1});
   const hours=entry.minutes/60;
   const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:entry.minutes>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:border,h:'center'});
   let amountCell;
@@ -3666,14 +3671,9 @@ function exportCoachHours(){
   }
   sheetRows.push('<row r="'+rowNum+'" ht="'+(isTop?26:24)+'" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,hoursXf,hours)+amountCell+'</row>');
  };
- topEntries.forEach(entry=>pushCoachRow(entry,topFill,true));
- if(topEntries.length&&otherEntries.length){
-  sheetRows.push('<row r="'+(nextRow++)+'" ht="8" customHeight="1"/>');
- }
+ topEntries.forEach((entry,idx)=>pushCoachRow(entry,topFill,true,idx===topEntries.length-1&&otherEntries.length>0));
  otherEntries.forEach((entry,idx)=>pushCoachRow(entry,idx%2===0?evenFill:oddFill,false));
- const spacerRowNum=nextRow++;
  const totalRowNum=nextRow++;
- sheetRows.push('<row r="'+spacerRowNum+'" ht="10" customHeight="1"/>');
  sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+cellNum('B'+totalRowNum,totalHoursXf,totalHours,'SUM(B2:B'+lastDataRow+')')+cellNum('C'+totalRowNum,totalMoneyXf,report.amount,'SUM(C2:C'+lastDataRow+')')+'</row>');
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const rels='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
