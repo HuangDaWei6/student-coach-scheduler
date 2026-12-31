@@ -25,7 +25,8 @@ function isAllowedModel(name) {
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
-const MAX_CONTENTS = 20;
+// 15 history turns (30 messages), the current question, and up to 4 tool rounds.
+const MAX_CONTENTS = 38;
 const MAX_OUTPUT_TOKENS = 1024;
 const MEMBER_CACHE_TTL_MS = 3 * 60 * 1000;
 const MEMBER_CACHE_MAX = 100;

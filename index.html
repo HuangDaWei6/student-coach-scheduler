@@ -2430,7 +2430,7 @@ function renderUpcoming(){
   renderSection('未來的課程','明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','明天與後天尚無接下來的課程');
 }
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
-const AI_MAX_HISTORY_TURNS=6;
+const AI_MAX_HISTORY_TURNS=15;
 const AI_MAX_TOOL_ROUNDS=4;
 let aiMessages=[],aiPanelExpanded=false,aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
 const aiQuickPrompts=[
@@ -3206,7 +3206,7 @@ function buildAiConversationContents(messages,targetIdx,question){
    pendingUser=null;
   }
  }
- // Six complete turns plus the current question and tool rounds fit the proxy's 20-content limit.
+ // Fifteen complete turns plus the current question and tool rounds fit the proxy's 38-content limit.
  const history=turns.slice(-AI_MAX_HISTORY_TURNS).flat().map(msg=>({
   role:msg.role==='assistant'?'model':'user',parts:[{text:msg.text}]
  }));
