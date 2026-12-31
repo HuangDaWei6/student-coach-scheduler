@@ -3617,8 +3617,11 @@ function exportCoachHours(){
  const zeroNumFont=makeFont({size:11,color:'FF94A3B8'});
  const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
  const evenFill=makeFill('FFFFFFFF');
- const oddFill=makeFill('FFF6F8FB');
+ const oddFill=makeFill('FFF8FAFC');
+ const topFill=makeFill('FFEEF3FA');
  const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
+ const topNameBorder=makeBorder({left:{style:'medium',color:'FF2C3A57'},right:thinGrid,top:thinGrid,bottom:thinGrid});
+ const topDataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
  const totalFill=makeFill('FF1E293B');
  const totalDivider={style:'thin',color:'FF334155'};
  const totalBorder=makeBorder({left:totalDivider,right:totalDivider,top:{style:'thick',color:'FF0F172A'},bottom:{style:'double',color:'FF0F172A'}});
@@ -3629,26 +3632,47 @@ function exportCoachHours(){
  const totalMoneyXf=makeXf({numFmtId:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
  const cellStr=(ref,styleId,text)=>'<c r="'+ref+'" s="'+styleId+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(text)+'</t></is></c>';
  const cellNum=(ref,styleId,value,formula='')=>'<c r="'+ref+'" s="'+styleId+'">'+(formula?'<f>'+formula+'</f>':'')+'<v>'+value+'</v></c>';
+ const priorityNames=['大維','阿如','小白'];
+ const priorityIndex=name=>{
+  const trimmed=String(name||'').trim();
+  const exact=priorityNames.indexOf(trimmed);
+  if(exact>=0)return exact;
+  return priorityNames.findIndex(k=>trimmed.includes(k));
+ };
+ const topBucket=[],otherEntries=[];
+ for(const entry of report.entries){
+  const p=priorityIndex(entry.name);
+  if(p>=0)topBucket.push({entry,p});
+  else otherEntries.push(entry);
+ }
+ topBucket.sort((a,b)=>a.p-b.p);
+ const topEntries=topBucket.map(x=>x.entry);
  const sheetRows=['<row r="1" ht="28" customHeight="1">'+cellStr('A1',headCenterXf,'教練')+cellStr('B1',headCenterXf,'時數')+cellStr('C1',headCenterXf,'總金額')+'</row>'];
- report.entries.forEach((entry,idx)=>{
-  const rowNum=idx+2;
-  const rowFill=idx%2===0?evenFill:oddFill;
-  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:dataBorder,h:'left',indent:1});
+ let nextRow=2,lastDataRow=1;
+ const pushCoachRow=(entry,rowFill,isTop)=>{
+  const rowNum=nextRow++;
+  lastDataRow=rowNum;
+  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:isTop?topNameBorder:dataBorder,h:'left',indent:1});
+  const border=isTop?topDataBorder:dataBorder;
   const hours=entry.minutes/60;
-  const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:entry.minutes>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+  const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:entry.minutes>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:border,h:'center'});
   let amountCell;
   if(entry.amount===null){
-   const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+   const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:border,h:'center'});
    amountCell=cellStr('C'+rowNum,missingXf,'未設定時薪');
   }else{
-   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
+   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount>0?activeNumFont:zeroNumFont,fillId:rowFill,borderId:border,h:'right',indent:1});
    amountCell=cellNum('C'+rowNum,amountXf,entry.amount);
   }
-  sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,hoursXf,hours)+amountCell+'</row>');
- });
- const lastDataRow=report.entries.length+1;
- const spacerRowNum=lastDataRow+1;
- const totalRowNum=lastDataRow+2;
+  sheetRows.push('<row r="'+rowNum+'" ht="'+(isTop?26:24)+'" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,hoursXf,hours)+amountCell+'</row>');
+ };
+ topEntries.forEach(entry=>pushCoachRow(entry,topFill,true));
+ if(topEntries.length&&otherEntries.length){
+  sheetRows.push('<row r="'+(nextRow++)+'" ht="8" customHeight="1"/>');
+ }
+ otherEntries.forEach((entry,idx)=>pushCoachRow(entry,idx%2===0?evenFill:oddFill,false));
+ const spacerRowNum=nextRow++;
+ const totalRowNum=nextRow++;
  sheetRows.push('<row r="'+spacerRowNum+'" ht="10" customHeight="1"/>');
  sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+cellNum('B'+totalRowNum,totalHoursXf,totalHours,'SUM(B2:B'+lastDataRow+')')+cellNum('C'+totalRowNum,totalMoneyXf,report.amount,'SUM(C2:C'+lastDataRow+')')+'</row>');
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
