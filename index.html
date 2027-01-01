@@ -82,7 +82,9 @@
 @media(prefers-reduced-motion:reduce){.tourSpot,.tourCard,.tourDot{transition:none}}
 #cloudRefresh{position:relative}
 #cloudRefresh.hasUpdate{background:#fff4db;border-color:#e09b28;color:#7c4605;box-shadow:0 2px 10px #d98a1c29}
-#cloudRefresh.hasUpdate{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:25;box-shadow:0 4px 16px #d98a1c55}
+#cloudRefreshFloat{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:25;opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .3s,transform .3s;background:#fff4db;border-color:#e09b28;color:#7c4605;box-shadow:0 4px 16px #d98a1c55}
+#cloudRefreshFloat.show{opacity:1;transform:none;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){#cloudRefreshFloat{transition:none}}
 #cloudRefresh.hasUpdate:hover:enabled{filter:none;background:#ffebbf;border-color:#cf8514}
 #cloudRefresh.hasUpdate::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#e5483b;border:2px solid #f6f7fb;box-shadow:0 0 0 0 #e5483b7a;animation:updatePulse 2s ease-out infinite}
 .updateBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:99px;background:#e5483b;color:white;font-size:10.5px;font-weight:700;line-height:1.35;letter-spacing:.2px}
@@ -1037,7 +1039,29 @@ function syncAppUpdateButton(){
  if(appUpdateAvailable)btn.setAttribute('aria-label','更新（發現新版本，點選立即更新）');
  else btn.removeAttribute('aria-label');
  if(badge)badge.hidden=!appUpdateAvailable;
+ updateFloatRefresh();
 }
+function updateFloatRefresh(){
+ const btn=$('cloudRefresh');
+ let f=$('cloudRefreshFloat');
+ if(!f){
+  if(!btn)return;
+  f=document.createElement('button');
+  f.type='button';f.id='cloudRefreshFloat';f.className='btn sm';
+  f.innerHTML='<i data-icon="refresh"></i><span>更新</span><span class="updateBadge">有新版</span>';
+  f.setAttribute('aria-label','更新（發現新版本，點選立即更新）');
+  f.addEventListener('click',()=>{btn.click()});
+  document.body.appendChild(f);
+  if(typeof icon==='function'){const i=f.querySelector('i');if(i)i.outerHTML=icon('refresh')}
+ }
+ const r=btn.getBoundingClientRect();
+ const offscreen=btn.hidden||r.bottom<0||r.width===0;
+ const on=appUpdateAvailable&&!btn.hidden&&offscreen&&!btn.disabled;
+ f.classList.toggle('show',on);
+ f.tabIndex=on?0:-1;
+}
+window.addEventListener('scroll',()=>updateFloatRefresh(),{passive:true});
+window.addEventListener('resize',()=>updateFloatRefresh());
 function setAppUpdateAvailable(available,hash=''){
  appUpdateAvailable=!!available;
  pendingAppUpdateHash=appUpdateAvailable?hash:'';
