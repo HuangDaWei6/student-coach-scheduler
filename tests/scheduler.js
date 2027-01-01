@@ -22,6 +22,55 @@
  const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
  const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
  function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
+ await test('AI follow-up deletes only the eight lessons from the previous pending query',async()=>{
+  const pending=Array.from({length:8},(_,i)=>lesson('pending-'+i,{
+   date:addDaysIso(today(),i-3),coachId:'',coachName:'',
+   ...(i>=3?{mode:'camp',groupType:'camp',seriesId:'camp'}:{})
+  }));
+  const assigned=lesson('assigned',{mode:'camp',groupType:'camp',seriesId:'camp'});
+  db.schedules=[...pending,assigned];
+  const proxy=callAiProxy;
+  const calls=[
+   {functionCall:{name:'query_schedules',args:{pendingOnly:true}}},
+   {text:'查到 8 堂待確認課程。'}
+  ];
+  try{
+   cloud={};cloudUser='ai-test';cloudCanEdit=true;
+   callAiProxy=async()=>({candidates:[{content:{parts:[calls.shift()||{text:'不應重新查詢'}]}}]});
+   await askAi('找出含有待確認的課程');
+   assert(aiMessages[1].scheduleQuery?.targets.length===8,'query targets were not saved');
+   db.schedules.push(lesson('new-pending',{coachId:'',coachName:''}));
+   callAiProxy=async()=>{throw Error('不應再次呼叫模型')};
+   await askAi('將其刪除');
+   const card=aiMessages[3].drafts?.[0];
+   assert(card?.candidates.map(c=>c.lessonId).join()===pending.map(s=>s.id).join(),'card changed the query scope');
+   const confirm=document.querySelector('[data-act="aiConfirmDeleteDraft"][data-scope="query"]');
+   assert(confirm?.textContent==='確認刪除 8 堂','batch confirmation is missing');
+   assert(db.schedules.length===10,'records deleted before confirmation');
+   cloud=null;confirm.click();await settle();
+   assert(card.status==='deleted'&&card.deletedCount===8,'batch was not deleted');
+   assert(db.schedules.map(s=>s.id).join()==='assigned,new-pending','unqueried lessons were deleted');
+  }finally{callAiProxy=proxy}
+ });
+ await test('AI follow-up refuses missing, truncated and changed query results',async()=>{
+  const pending=lesson('pending',{coachId:'',coachName:''});
+  const other=lesson('other',{coachId:'',coachName:''});
+  db.schedules=[pending,other];
+  const drafts=[],context={queries:[]};
+  const prepare=()=>executeAiTool('prepare_delete_schedule_draft',{previousQuery:true},drafts,'',context);
+  assert(!prepare().ok&&!drafts.length,'missing query should not show a card');
+  executeAiTool('query_schedules',{pendingOnly:true,limit:1},null,'',context);
+  context.previousQuery=context.queries[0];
+  assert(!prepare().ok&&!drafts.length,'truncated query should not show a card');
+  executeAiTool('query_schedules',{pendingOnly:true},null,'',context);
+  context.previousQuery=context.queries[1];
+  assert(prepare().ok,'complete query did not show a card');
+  aiMessages=[{role:'assistant',drafts}];
+  pending.coachId='c1';
+  await confirmAiDeleteDraft(0,drafts[0].id,'query');
+  assert(drafts[0].status==='stale'&&db.schedules.length===2,'changed batch was partially deleted');
+  assert(!prepare().ok&&drafts.length===1,'changed query still generated a draft');
+ });
  await test('Auto-save restores active, hidden, modal and AI drafts without submitting records',()=>{
   cloudUser='draft-test';const original=JSON.stringify(db);
   click('selectCreateMode');const side=$('side').querySelector('form');
