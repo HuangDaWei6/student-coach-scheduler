@@ -37,10 +37,10 @@
    const initial=getAiConfig().model;
    openAiProxyModal();
    assert(form().elements.namedItem('workerUrl').readOnly,'共用代理網址不應可編輯');
-   assert(model().value===''&&model().options.length===3,'缺少網站預設或可切換模型');
+   assert(model().value===''&&[...model().options].some(o=>o.value==='@cf/openai/gpt-oss-20b'),'缺少網站預設或 Workers AI 選項');
    select('gemini-3.5-flash-lite');
    window.fetch=async(url,params)=>{
-    if(url.endsWith('/health'))return respond({ok:true,providers:{gemini:true,openai:false}});
+    if(url.endsWith('/health'))return respond({ok:true,providers:{gemini:true,openai:false,workersAi:true}});
     const body=JSON.parse(params.body);
     requests.push(body);
     if(requests.length===1){
@@ -67,6 +67,13 @@
     'gemini-3.5-flash-lite','gemini-3.5-flash-lite','gpt-6-luna'
    ].join(),'同一問題中途換模型，或下一問未切換');
    assert(requests[2].contents.some(content=>content.parts[0].text==='沒有待確認課程。'),'切換後沒有沿用對話');
+   openAiProxyModal();
+   select('@cf/openai/gpt-oss-20b');
+   click('testAiProxy');await settle();
+   assert($('aiProxyTestResult').textContent.includes('Workers AI 綁定已就緒'),'測試沒有檢查 Workers AI 綁定');
+   form().requestSubmit();
+   await askAi('還有別的嗎？');
+   assert(requests[3].model==='@cf/openai/gpt-oss-20b','送出的請求未使用 gpt-oss-20b');
    openAiProxyModal();
    select('');
    form().requestSubmit();
@@ -806,7 +813,9 @@
   assert(detail.amount===payFromMinutes(500,330),'總金額應與總表同一算法');
   assert(detail.rows.some(row=>row.kind==='camp'&&row.subject.includes('寒假營')&&row.subject.includes('2 人')),'育樂營應含課名與人數');
   assert(detail.rows.some(row=>row.kind==='personal'&&row.subject==='測試學生甲'),'個教應列學生姓名');
-  assert(coachHoursForMonth().find(entry=>entry.id==='c1').amount===detail.amount,'指定教練合計應與總表該列相同');
+  const all=coachHoursForMonth().find(entry=>entry.id==='c1');
+  assert(all.amount===detail.amount,'指定教練合計應與總表該列相同');
+  assert(all.personalMinutes===60&&all.groupMinutes===90&&all.campMinutes===180,'總表應拆開個教、團體課、育樂營時數');
   tab='coaches';render();
   const allBtn=document.querySelector('[data-act="exportCoachHours"]');
   const pickBtn=document.querySelector('[data-act="exportCoachHoursPick"]');
@@ -816,12 +825,14 @@
   const files=[];
   downloadFile=(file,name)=>files.push({file,name});
   try{
+   allBtn.click();
+   assert(files[0]?.name==='教練時數-'+month+'.xlsx','匯出全部檔名應含月份');
    pickBtn.click();
    const form=$('dialogBody').querySelector('form[data-export-coach-hours]');
    assert(form,'應開啟指定教練視窗');
    form.requestSubmit();
-   assert(files.length===1&&files[0].name==='教練時數-測試教練甲-'+month+'.xlsx','檔名應含教練與月份');
-   assert(files[0].file.type.includes('spreadsheet'),'應為 Excel 檔');
+   assert(files[1]?.name==='教練時數-測試教練甲-'+month+'.xlsx','指定教練檔名應含教練與月份');
+   assert(files.every(item=>item.file.type.includes('spreadsheet')),'應為 Excel 檔');
   }finally{
    downloadFile=saved;
    closeModal();
