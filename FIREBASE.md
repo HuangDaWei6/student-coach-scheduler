@@ -15,16 +15,33 @@
 - **授予編輯**。將布林欄位 `canEdit` 設為 `true`。帳號可新增、編輯、刪除排課及名單，也可匯入備份。
 - **收回編輯**。將 `canEdit` 設為 `false` 或移除該欄位。帳號仍可查看共用資料。
 - **移除共用成員**。刪除該 UID 的成員文件。此操作會撤銷透過成員身分取得的讀取權限。
+- **查看操作紀錄**。在自己的成員文件新增布林欄位 `admin: true`。只有管理員會看到「操作紀錄」按鈕；`admin` 不會自動授予編輯權，編輯仍取決於 `canEdit`。一般成員不要設定 `admin`。
 
 升級既有網站時，先在既有成員文件上為自己及你已授權的人設定 `canEdit: true`，再發布新版 Firestore 規則及網站。只含 `member: true` 的既有成員文件會自動套用唯讀權限。新增一般帳號時，請同時在 Authentication 建立帳號，並在 `schedulerMembers` 建立該 UID 的文件。只有成員及專用備份帳號可讀取共用資料。
 
 ## GitHub 自動備份
 
 1. 將 [backup-v2](backup-v2) 裡的 `backup.py` 和 `.github/workflows/daily-backup.yml` 放到專用 **私有** GitHub 儲存庫的預設分支。該儲存庫必須允許修改 Release 附件。
-2. 在 Firebase Authentication 建立專用的 Email/Password 帳號。將其 UID 用作 `schedulerBackupReaders` 集合裡的文件 ID，加入 `member: true`，並發布更新後的 [Firestore 規則](firestore.rules)。這個帳號只需讀取 `scheduler/shared` 及其下的各堂課文件，不需要加入 `schedulerMembers`。備份程式會同時讀取名單與所有課程，並排除已刪除的課程。
+2. 在 Firebase Authentication 建立專用的 Email/Password 帳號。將其 UID 用作 `schedulerBackupReaders` 集合裡的文件 ID，加入 `member: true`，並發布更新後的 [Firestore 規則](firestore.rules)。這個帳號可讀取名單、所有課程及操作紀錄，並只能刪除已到期的操作紀錄，不需要加入 `schedulerMembers`。備份會排除已刪除的課程。
 3. 在備份儲存庫的 **Settings → Secrets and variables → Actions**，新增變數 `FIREBASE_API_KEY`（與網站 `firebaseConfig` 的 `apiKey` 相同），以及 Secrets `FIREBASE_BACKUP_EMAIL` 和 `FIREBASE_BACKUP_PASSWORD`。
 4. 在 **Actions → Daily scheduler backup → Run workflow** 手動執行一次，確認成功後到 **Releases → 課序排課備份** 下載當天的 JSON。還原時，在排課網站選「匯入備份」，確認後會以該檔取代目前的共用資料。
 
 排程每天台灣時間 04:00 觸發，GitHub Actions 尖峰時可能延後。每個台灣日期保留一個檔案。首次成功後有一份，第二個成功日期起保留最近兩份。新檔上傳確認後才清理較舊的檔案。若 Firestore 讀取或上傳失敗，現有的完整備份會保留。備份包含名單及排課資料，請維持儲存庫為私有。
 
 詳見 [Firebase 網頁設定](https://firebase.google.com/docs/web/setup) 與 [Spark 方案說明](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)。
+
+## 操作紀錄上線
+
+1. 先發布本專案最新 `firestore.rules`，再更新網站並重新整理各編輯裝置。規則未發布時，包含操作紀錄的存檔會被拒絕，保留原資料與輸入。
+2. 為需要查看紀錄的管理員設定 `schedulerMembers/{UID}.admin: true`。
+3. 將最新 `backup-v2/backup.py` 複製到原本的私有備份儲存庫，手動執行一次，確認新 JSON 同時含 `students`、`coaches`、`schedules`、`auditLogs`。本網站的 GitHub Pages 發布不會更新另一個備份儲存庫，也不會發布 Firebase 規則。
+
+每次成功儲存會記錄登入者 UID、電子郵件、伺服器時間、修訂號，以及學生、教練（含時薪）、課程的新增／修改／刪除與欄位前後值。沒有資料異動不另寫紀錄。一般儲存與大量還原都在發布資料的同一交易寫入紀錄；失敗不發布本次變更。相同系列且內容相同的新增／刪除會合併並顯示日期範圍；不同修改內容分開列出。大量變更會分段保存，每段最多 40 個項目，單一欄位超過 2,000 字會明確標示截短。
+
+紀錄頁按需讀取，每次最多 50 筆，不做即時監聽；可指定日期，再依帳號、動作、對象在讀取結果中篩選。找不到時可按「載入更多」。日期採使用者裝置當地時區顯示與篩選。
+
+紀錄存於獨立的 `auditLogs` 集合，設定約兩年（730 天）到期。每日備份會分頁讀取目前全部紀錄；確認新備份上傳成功後，專用備份帳號才刪除已到期且包含在該備份的紀錄。未更新或未執行備份腳本時，紀錄會繼續保留。這個流程不需要 Cloud Functions 或 Firestore TTL；每日備份會增加與現存紀錄筆數相同的文件讀取量，過期清理每筆增加一次刪除。可在 Firebase 用量頁觀察實際讀取與儲存量。
+
+一般成員與編輯者不能讀取操作紀錄，管理員與備份帳號可以讀取；任何網頁帳號都不能修改或刪除紀錄。備份帳號僅能刪除到期資料。紀錄由前端產生，無法保證攔下繞過網頁的寫入；直接在 Firebase Console 進行的資料修改、建立帳號、權限異動，以及上線前的歷史操作不在記錄範圍。
+
+匯入 JSON 僅還原名單與課程，會記錄這次還原的變更；JSON 中的 `auditLogs` 供私下查閱與封存，不會重新寫入或覆蓋雲端歷史紀錄。備份含個資，請繼續維持私有儲存庫。

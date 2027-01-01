@@ -27,6 +27,35 @@ service cloud.firestore {
         && workspace.records.schedules is list;
     }
 
+    function isAdmin() {
+      return isMember()
+        && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('admin', false) == true;
+    }
+
+    // Editors can only append; the backup account can remove expired entries after backup.
+    match /auditLogs/{logId} {
+      allow read: if isAdmin() || isBackupReader();
+      allow create: if isEditor()
+        && request.resource.data.keys().hasOnly(['at', 'expireAt', 'uid', 'email', 'revision', 'summary', 'items', 'part', 'parts'])
+        && request.resource.data.at == request.time
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.expireAt >= request.time + duration.value(729, 'd')
+        && request.resource.data.expireAt <= request.time + duration.value(731, 'd')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.revision is int
+        && request.resource.data.revision == sharedAfter().revision
+        && sharedAfter().revision == shared().revision + 1
+        && request.resource.data.part is int && request.resource.data.part > 0
+        && request.resource.data.parts is int && request.resource.data.parts >= request.resource.data.part
+        && logId == 'r' + string(request.resource.data.revision) + '-' + string(request.resource.data.part)
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 500
+        && request.resource.data.items is list && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 40;
+      allow update: if false;
+      allow delete: if isBackupReader() && resource.data.expireAt < request.time;
+    }
+
     match /schedulerMembers/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
     }

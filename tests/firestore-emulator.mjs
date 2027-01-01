@@ -9,10 +9,10 @@ export async function runEmulatorTests(createStore){
  const full=p=>`projects/${project}/databases/(default)/documents/`+p;
  const clone=v=>JSON.parse(JSON.stringify(v));
  const assert=(v,msg)=>{if(!v)throw Error(msg)};
- const encode=v=>v===null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='string'?{stringValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}};
+ const encode=v=>v===null?{nullValue:null}:typeof v?.toISOString==='function'?{timestampValue:v.toISOString()}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='string'?{stringValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}};
  const decode=v=>{const [kind,x]=Object.entries(v)[0];return kind==='mapValue'?Object.fromEntries(Object.entries(x.fields||{}).map(([k,v])=>[k,decode(v)])):kind==='arrayValue'?(x.values||[]).map(decode):kind==='integerValue'?Number(x):x};
  // Unsigned emulator-only fixture identity; no real credentials are used.
- const token=uid=>[Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({iss:`https://securetoken.google.com/${project}`,aud:project,auth_time:Math.floor(Date.now()/1000),user_id:uid,sub:uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,firebase:{sign_in_provider:'password',identities:{}}})).toString('base64url'),''].join('.');
+ const token=uid=>[Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({iss:`https://securetoken.google.com/${project}`,aud:project,email:uid+'@example.test',auth_time:Math.floor(Date.now()/1000),user_id:uid,sub:uid,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,firebase:{sign_in_provider:'password',identities:{}}})).toString('base64url'),''].join('.');
  async function api(url,uid='editor',body,method=body?'POST':'GET'){
   assert(url.startsWith(origin+'/'),'Only local emulator requests permitted');
   const res=await fetch(url,{method,signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',...(uid?{Authorization:'Bearer '+(uid==='owner'?'owner':token(uid))}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -20,7 +20,11 @@ export async function runEmulatorTests(createStore){
   if(!res.ok)throw Object.assign(Error(`${res.status}: ${data.error?.message||'request failed'}`),{code:res.status===403?'permission-denied':res.status===404?'not-found':res.status===409?'aborted':'error'});
   return data;
  }
- const write=(ref,value)=>({update:{name:full(ref.path),fields:encode(value).mapValue.fields}});
+ const write=(ref,value)=>{
+  const fields={...value},updateTransforms=[];
+  for(const [key,v] of Object.entries(fields))if(v?.__serverTimestamp){delete fields[key];updateTransforms.push({fieldPath:key,setToServerValue:'REQUEST_TIME'})}
+  return {update:{name:full(ref.path),fields:encode(fields).mapValue.fields},...(updateTransforms.length?{updateTransforms}:{})};
+ };
  const snapshot=(ref,data)=>({id:ref.path.split('/').pop(),exists:()=>!!data,data:()=>data?decode({mapValue:{fields:data.fields||{}}}):undefined});
  function sdkFor(uid){
   const path=(...ps)=>ps.map(p=>typeof p==='string'?p:p.path||'').filter(Boolean).join('/');
@@ -32,6 +36,7 @@ export async function runEmulatorTests(createStore){
    try{return snapshot(ref,await api(docs+'/'+ref.path,uid))}catch(e){if(e.code==='not-found')return snapshot(ref);throw e}
   };
   return {
+   serverTimestamp:()=>({__serverTimestamp:true}),
    doc:(...p)=>({path:path(...p)}),collection:(...p)=>({path:path(...p)}),where:(field,op,value)=>({field,op,value}),query:(ref,filter)=>({...ref,filter}),
    getDocFromServer:ref=>get(ref),
    getDocsFromServer:async ref=>{
@@ -60,10 +65,11 @@ export async function runEmulatorTests(createStore){
   await api(`${origin}/emulator/v1/projects/${project}/databases/(default)/documents`,'owner',null,'DELETE');
   const sdk=sdkFor('owner');await sdk.setDoc(sdk.doc({},'schedulerMembers','editor'),{canEdit:true});
   await sdk.setDoc(sdk.doc({},'schedulerMembers','reader'),{canEdit:false});
+  await sdk.setDoc(sdk.doc({},'schedulerMembers','admin'),{canEdit:true,admin:true});
   await sdk.setDoc(sdk.doc({},'schedulerBackupReaders','backup'),{member:true});
   if(records)await sdk.setDoc(sdk.doc({},'scheduler','shared'),{revision:1,records});
  }
- let counter=0;const store=uid=>createStore(sdkFor(uid),{}, {validate:clone,makeId:()=>('test-'+(++counter))});
+ let counter=0;const store=uid=>{const client=createStore(sdkFor(uid),{}, {validate:clone,makeId:()=>('test-'+(++counter))});return {...client,save:(actor,expected,next,base,options={})=>client.save(actor,expected,next,base,{email:uid+'@example.test',...options})}};
  async function denied(fn){let blocked=false;try{await fn()}catch(e){if(e.code==='permission-denied')blocked=true;else throw e}assert(blocked,'Expected permission denied')}
  async function test(name,fn){try{await seed();await fn();results.push('PASS '+name)}catch(e){results.push('FAIL '+name+': '+e.message+(e.cause?' ('+e.cause.message+')':''))}}
  await test('Editor migrates and updates through actual rules',async()=>{
@@ -96,6 +102,28 @@ export async function runEmulatorTests(createStore){
  });
  await test('New empty database initializes safely',async()=>{
   await seed(null);const c=store('editor');const saved=await c.save('editor',0,fixture,{students:[],coaches:[],schedules:[]});assert(saved.records.schedules.length===1,'initial import failed');
+ });
+ await test('Audit is admin-only, append-only, timestamped and atomic with restore',async()=>{
+  const c=store('editor'),next=clone(fixture);next.coaches[0].hourlyRate=700;
+  const saved=await c.save('editor',1,next,fixture,{replace:true});
+  const ref={path:'auditLogs/r'+saved.revision+'-1'},log=(await sdkFor('admin').getDocFromServer(ref)).data();
+  assert(log.email==='editor@example.test'&&typeof log.at==='string','server timestamp or actor missing');
+  assert((await sdkFor('backup').getDocFromServer(ref)).exists(),'backup cannot read audit');
+  for(const uid of ['editor','reader','outsider'])await denied(()=>sdkFor(uid).getDocFromServer(ref));
+  await denied(()=>sdkFor('admin').setDoc(ref,{...log,summary:'tampered'}));
+  await denied(()=>api(docs+'/'+ref.path,'admin',null,'DELETE'));
+  await denied(()=>api(docs+'/'+ref.path,'backup',null,'DELETE'));
+  const spoof={...log,at:{__serverTimestamp:true},expireAt:new Date(Date.now()+730*86400000),uid:'someone-else',revision:saved.revision+1};
+  await denied(()=>sdkFor('editor').setDoc({path:'auditLogs/r'+spoof.revision+'-1'},spoof));
+ });
+ await test('Backup may remove expired audit only; failed audit denies publication',async()=>{
+  const c=store('editor');await c.save('editor',1,fixture,fixture);const base=(await c.read('editor')).data;
+  const next=clone(fixture);next.schedules[0].notes='should rollback';
+  await denied(()=>c.save('editor',base.revision,next,base.records,{replace:true,email:'forged@example.test'}));
+  assert((await c.read('editor')).data.revision===base.revision,'restore published without valid audit');
+  const ref={path:'auditLogs/r0-1'};await sdkFor('owner').setDoc(ref,{expireAt:new Date('2000-01-01T00:00:00Z')});
+  await denied(()=>api(docs+'/'+ref.path,'admin',null,'DELETE'));
+  await api(docs+'/'+ref.path,'backup',null,'DELETE');
  });
  return results;
 }

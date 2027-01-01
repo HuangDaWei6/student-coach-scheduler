@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -21,6 +22,49 @@ def document(value, timestamp='time1'):
 
 
 class BackupTests(unittest.TestCase):
+    def test_audit_pagination_and_timestamp_decoding(self):
+        log = document({'uid': 'editor', 'summary': 'test'})
+        log['name'] = 'projects/test/databases/(default)/documents/auditLogs/r1-1'
+        log['fields']['at'] = {'timestampValue': '2027-01-01T00:00:00Z'}
+        with patch.object(backup, 'request_json', side_effect=[{'documents': [log], 'nextPageToken': 'next'}, {}]) as request:
+            logs = backup.read_audit_logs('test')
+            self.assertEqual(logs[0]['at'], '2027-01-01T00:00:00Z')
+            self.assertEqual(logs[0]['id'], 'r1-1')
+            self.assertIn('pageToken=next', request.call_args_list[1].args[0])
+
+    def test_backup_keeps_importable_records_and_audit_history(self):
+        records = {'students': [], 'coaches': [], 'schedules': []}
+        with patch.object(backup, 'read_workspace', return_value=records), patch.object(backup, 'read_audit_logs', return_value=[{'uid': 'editor'}]):
+            data = json.loads(backup.read_backup('test'))
+            self.assertEqual(data['auditLogs'], [{'uid': 'editor'}])
+            self.assertEqual(data['schedules'], [])
+
+    def test_cleanup_only_deletes_expired_backed_up_ids(self):
+        logs = [{'id': 'r1-1', 'expireAt': '2000-01-01T00:00:00Z'},
+                {'id': 'r2-1', 'expireAt': '2999-01-01T00:00:00Z'},
+                {'id': '../other', 'expireAt': '2000-01-01T00:00:00Z'},
+                {'id': 'r3-1', 'expireAt': 'invalid'}]
+        with patch.object(backup, 'request_json') as request:
+            backup.purge_expired_audit_logs('test', logs)
+            self.assertEqual(request.call_count, 1)
+            self.assertTrue(request.call_args.args[0].endswith('/auditLogs/r1-1'))
+            self.assertEqual(request.call_args.kwargs['method'], 'DELETE')
+
+    def test_rotation_cleans_audit_only_after_confirmed_upload(self):
+        data = json.dumps({'auditLogs': [{'id': 'r1-1'}]}).encode()
+        uploaded = {'id': 3, 'name': 'scheduler-2027-01-01.json', 'size': len(data), 'state': 'uploaded'}
+        for success in [True, False]:
+            responses = [{'visibility': 'private', 'private': True}, {'id': 1}, [],
+                         uploaded if success else backup.BackupError('upload failed')]
+            with patch.object(backup, 'request_json', side_effect=responses), patch.object(backup, 'sign_in', return_value='test'), patch.object(backup, 'read_backup', return_value=data), patch.object(backup, 'purge_expired_audit_logs') as purge:
+                if success:
+                    backup.rotate_backup('test/private', 'test', '2027-01-01')
+                    purge.assert_called_once_with('test', [{'id': 'r1-1'}])
+                else:
+                    with self.assertRaises(backup.BackupError):
+                        backup.rotate_backup('test/private', 'test', '2027-01-01')
+                    purge.assert_not_called()
+
     def test_legacy(self):
         records = {'students': [], 'coaches': [], 'schedules': [{'id': 'a'}]}
         with patch.object(backup, 'request_json', return_value=document({'revision': 1, 'records': records})):

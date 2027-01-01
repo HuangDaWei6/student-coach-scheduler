@@ -7,7 +7,7 @@
  const lesson=(id,patch={})=>({id,mode:'personal',participants:[{id:'s1',name:'測試學生甲'}],coachId:'c1',coachName:'測試教練甲',date:addDaysIso(today(),1),time:'10:00',durationMinutes:60,notes:'',...patch});
  let prompts=[];
  function reset(){
-  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;
+  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;auditState=null;
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
@@ -147,6 +147,25 @@
   click('students');assert(hasUnsavedInput(),'未偵測暫存頁籤草稿');
   const ev=new Event('beforeunload',{cancelable:true});window.dispatchEvent(ev);assert(ev.defaultPrevented,'未阻止意外離開');
   clearCloudWorkspace();assert(!hasUnsavedInput(),'帳號清除後仍殘留草稿');
+ });
+ await test('操作紀錄每次只讀一頁，動作與對象必須符合相同項目',async()=>{
+  const calls=[];cloudAdmin=true;cloudUser='admin';
+  cloud={listAuditLogs:async options=>{calls.push(options);return {rows:[{email:'editor@example.test',at:new Date(),summary:'test',items:[{t:'student',a:'delete',label:'<img src=x onerror=alert(1)>'},{t:'coach',a:'update',label:'Coach'}]}],cursor:'next',done:false}}};
+  openAuditLog();await settle();assert(calls.length===1,'一次查詢讀取超過一頁');
+  assert(!$('auditList').querySelector('img'),'未跳脫紀錄中的 HTML');
+  $('auditAction').value='delete';$('auditType').value='coach';$('auditSearch').click();await settle();
+  assert(auditState.rows.length===0&&calls.length===2,'不同項目被混合篩選');
+  $('auditAccount').value='changed@example.test';$('auditMore').click();await settle();
+  assert(calls[2].cursor==='next'&&auditState.filters.account==='','分頁時混用未送出的條件');
+  $('auditFrom').value='2027-02-01';$('auditTo').value='2027-01-01';$('auditSearch').click();await settle();
+  assert(calls.length===3&&$('auditStatus').textContent.includes('不可晚於'),'無效日期仍讀取');
+ });
+ await test('關閉重開操作紀錄後，舊請求不可污染新視窗',async()=>{
+  let resolveOld,calls=0;cloudAdmin=true;cloudUser='admin';
+  cloud={listAuditLogs:()=>++calls===1?new Promise(resolve=>{resolveOld=resolve}):Promise.resolve({rows:[],cursor:null,done:true})};
+  openAuditLog();closeModal();openAuditLog();await settle();
+  resolveOld({rows:[{summary:'stale',items:[{t:'student',a:'delete'}]}],cursor:'old',done:false});await settle();
+  assert(auditState.rows.length===0&&auditState.done,'舊請求改寫新視窗');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];

@@ -4,17 +4,24 @@ export async function runCloudStoreTests(createStore, realRecords=null){
  const assert=(v,msg)=>{if(!v)throw Error(msg)};
  const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
  function backend(initial){
-  const docs=new Map(Object.entries(clone(initial))),reads=[],writes=[];let failBatch=false,hook=null;
+  const docs=new Map(Object.entries(clone(initial))),reads=[],writes=[];let failBatch=false,failAudit=false,hook=null;
   const path=(...parts)=>parts.map(p=>typeof p==='string'?p:p.path||'').filter(Boolean).join('/');
   const snapshot=p=>({id:p.split('/').pop(),exists:()=>docs.has(p),data:()=>clone(docs.get(p))});
   const sdk={
    doc:(...p)=>({path:path(...p)}),collection:(...p)=>({path:path(...p)}),
-   where:(field,operator,value)=>({field,operator,value}),query:(ref,filter)=>({...ref,filter}),
+   serverTimestamp:()=> 'SERVER_TIME',
+   where:(field,operator,value)=>({field,operator,value}),query:(ref,...filters)=>({...ref,filters}),
+   orderBy:(field,direction)=>({sort:field,direction}),startAfter:cursor=>({cursor:cursor.id}),limit:count=>({limit:count}),
    getDocFromServer:async ref=>{reads.push(ref.path);return snapshot(ref.path)},
    getDocsFromServer:async ref=>{
-    reads.push(ref.path+(ref.filter?' incremental':''));
-    const found=[...docs.keys()].filter(p=>p.startsWith(ref.path+'/')&&p.slice(ref.path.length+1).indexOf('/')===-1)
-     .filter(p=>!ref.filter||docs.get(p)[ref.filter.field]>ref.filter.value).map(snapshot);
+    reads.push(ref.path+(ref.filters?' incremental':''));
+    let found=[...docs.keys()].filter(p=>p.startsWith(ref.path+'/')&&p.slice(ref.path.length+1).indexOf('/')===-1).map(snapshot);
+    for(const f of ref.filters||[]){
+     if(f.field)found=found.filter(d=>f.operator==='>'?d.data()[f.field]>f.value:f.operator==='>='?d.data()[f.field]>=f.value:d.data()[f.field]<f.value);
+     if(f.sort)found.sort((a,b)=>f.direction==='desc'?b.id.localeCompare(a.id):a.id.localeCompare(b.id));
+     if(f.cursor)found=found.slice(found.findIndex(d=>d.id===f.cursor)+1);
+     if(f.limit)found=found.slice(0,f.limit);
+    }
     if(hook){const run=hook;hook=null;run()}
     return {docs:found};
    },
@@ -23,10 +30,11 @@ export async function runCloudStoreTests(createStore, realRecords=null){
    runTransaction:async(_,fn)=>{
     const pending=[];let wrote=false;
     const value=await fn({get:async ref=>{assert(!wrote,'transaction read after write');return snapshot(ref.path)},set:(ref,v)=>{wrote=true;pending.push([ref.path,v])}});
+    if(failAudit&&pending.some(([p])=>p.startsWith('auditLogs/')))throw Error('audit rejected');
     for(const [p,v]of pending){docs.set(p,clone(v));writes.push(p)}return value;
    }
   };
-  return {sdk,docs,reads,writes,interrupt:()=>{failBatch=true},race:fn=>{hook=fn}};
+  return {sdk,docs,reads,writes,interrupt:()=>{failBatch=true},rejectAudit:()=>{failAudit=true},race:fn=>{hook=fn}};
  }
  const fixture=()=>({students:[{id:'s',name:'Student',contact:'',notes:''}],coaches:[{id:'c',name:'Coach',specialty:'',notes:''}],schedules:['a','b'].map((id,i)=>({id,mode:'personal',participants:[{id:'s',name:'Student'}],coachId:'c',coachName:'Coach',durationMinutes:60,date:i?'2027-02-07':'2027-01-31',time:'10:00',notes:'',seriesId:'series'}))});
  const initial=records=>({'scheduler/shared':{revision:7,records},'schedulerMembers/editor':{canEdit:true}});
@@ -100,6 +108,49 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const local=clone(base.records);local.schedules[0].notes='local';env.writes.length=0;
   assert(await b.save('editor',base.revision,local,base.records)===null,'cancel still saved');
   assert(reviews===1&&env.writes.length===0,'review was skipped or server changed');
+ });
+ const logs=env=>[...env.docs.entries()].filter(([p])=>p.startsWith('auditLogs/')).map(([,v])=>v);
+ await test('Audit captures actor, server time, hourly rate, identities and deleted values',async()=>{
+  const old=fixture();old.coaches[0].hourlyRate=500;
+  const env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
+  const base=(await client.read('editor')).data,next=clone(base.records);
+  next.coaches[0].hourlyRate=0;next.schedules[0].participants[0].id='other';next.students=[];
+  const saved=await client.save('editor',base.revision,next,base.records,{email:'editor@example.test'}),entries=logs(env);
+  assert(entries.length===1,'expected one log per save');const log=entries[0];
+  assert(log.uid==='editor'&&log.email==='editor@example.test'&&log.at==='SERVER_TIME'&&log.revision===saved.revision,'actor/time/revision missing');
+  assert(log.items.some(i=>i.ch.some(c=>c.f==='時薪'&&c.from==='500'&&c.to==='0')),'hourly rate missing');
+  assert(log.items.some(i=>i.a==='delete'&&i.ch.some(c=>c.from==='Student')),'deleted contents missing');
+  assert(log.items.some(i=>i.ch.some(c=>c.f==='學生'&&c.to.includes('other'))),'same-name identity change missing');
+  const unchanged=await client.save('editor',saved.revision,saved.records,saved.records);
+  assert(unchanged.revision===saved.revision&&logs(env).length===1,'no-op writes audit');
+ });
+ await test('Audit rejection rolls back ordinary save and full restore publication',async()=>{
+  for(const replace of [false,true]){
+   const old=fixture(),env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
+   const base=(await client.read('editor')).data,root=canonical(env.docs.get('scheduler/shared')),next=clone(base.records);next.schedules[0].notes='changed';env.rejectAudit();
+   let failed=false;try{await client.save('editor',base.revision,next,base.records,{replace})}catch{failed=true}
+   assert(failed&&canonical(env.docs.get('scheduler/shared'))===root&&!logs(env).length,'data published without audit');
+  }
+ });
+ await test('Series creates group into one entry; more than 40 independent changes retain all details',async()=>{
+  const old=fixture(),env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
+  const base=(await client.read('editor')).data,next=clone(base.records);
+  next.schedules=Array.from({length:20},(_,i)=>({...old.schedules[0],id:'new'+i,date:'2027-02-'+String(i+1).padStart(2,'0')}));
+  await client.save('editor',base.revision,next,base.records);
+  assert(logs(env)[0].items.some(i=>i.a==='create'&&i.n===20&&i.range),'series not grouped');
+  const current=(await client.read('editor')).data,bulk=clone(current.records);bulk.students=Array.from({length:85},(_,i)=>({id:'student'+i,name:'Student '+i}));
+  await client.save('editor',current.revision,bulk,current.records);
+  const parts=logs(env).filter(l=>l.revision===current.revision+1);
+  assert(parts.length===3&&parts.reduce((n,l)=>n+l.items.length,0)===86,'bulk details omitted');
+  assert(parts.every(l=>l.parts===3&&l.items.length<=40),'bad chunk metadata');
+ });
+ await test('Conflicting edits add no false audit entries; pagination reads one bounded page',async()=>{
+  const old=fixture(),env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
+  const base=(await client.read('editor')).data,next=clone(base.records);next.schedules[0].notes='changed';
+  await client.save('editor',base.revision,next,base.records);next.schedules[0].notes='stale';
+  assert(await client.save('editor',base.revision,next,base.records)===null&&logs(env).length===1,'conflict logged');
+  const page=await client.listAuditLogs({pageSize:1});assert(page.rows.length===1&&!page.done,'bad first page');
+  const last=await client.listAuditLogs({pageSize:1,cursor:page.cursor});assert(last.rows.length===0&&last.done,'cursor repeated page');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);

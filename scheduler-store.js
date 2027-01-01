@@ -14,6 +14,82 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  const collection=g=>sdk.collection(generationRef(g),'schedules');
  const rowRef=(g,id)=>sdk.doc(collection(g),idKey(id));
  let cache=null;
+ // Audit chunks share the revision of the successful save they describe.
+ const AUDIT_MAX_ITEMS=40,AUDIT_RETENTION_DAYS=730;
+ const cut=v=>{const text=String(v??'');return text.length>2000?text.slice(0,2000)+'…（內容過長，已截短）':text};
+ const PERSON_FIELDS={students:[['name','姓名'],['contact','聯絡方式'],['notes','備註']],coaches:[['name','姓名'],['specialty','專長'],['hourlyRate','時薪'],['notes','備註']]};
+ const LESSON_FIELDS=[['date','日期'],['time','時間'],['durationMinutes','時長(分)'],['courseName','課程名稱'],['coachId','教練編號'],['coachName','教練'],['mode','類型'],['groupType','班別'],['seriesId','系列編號'],['notes','備註']];
+ const lessonStudents=r=>r.participants?r.participants.map(p=>p.name+' ['+p.id+']').join('、'):(r.studentName||'')+(r.studentId?' ['+r.studentId+']':'');
+ const lessonLabel=r=>[r.date,r.time,r.courseName,r.coachName&&('教練 '+r.coachName),lessonStudents(r)&&('學生 '+lessonStudents(r))].filter(Boolean).join(' ');
+ function fieldChanges(fields,a,b,withStudents){
+  const out=[];
+  for(const [key,name] of fields){const from=a?.[key],to=b?.[key];if(!same(from,to))out.push({f:name,from:cut(from),to:cut(to)})}
+  if(withStudents){const from=a&&lessonStudents(a),to=b&&lessonStudents(b);if(from!==to)out.push({f:'學生',from:cut(from),to:cut(to)})}
+  return out;
+ }
+ function buildAudit(baseline,next){
+  const raw=[];
+  for(const group of ['students','coaches']){
+   const t=group==='students'?'student':'coach';
+   const oldMap=new Map(baseline[group].map(r=>[r.id,r])),newMap=new Map(next[group].map(r=>[r.id,r]));
+   for(const id of new Set([...oldMap.keys(),...newMap.keys()])){
+    const a=oldMap.get(id),b=newMap.get(id);
+    if(same(a,b))continue;
+    const ch=fieldChanges(PERSON_FIELDS[group],a,b);
+    raw.push({t,a:!a?'create':!b?'delete':'update',label:cut((b||a).name),key:t+id,ch});
+   }
+  }
+  const oldRows=new Map(baseline.schedules.map(r=>[r.id,r])),newRows=new Map(next.schedules.map(r=>[r.id,r]));
+  for(const id of new Set([...oldRows.keys(),...newRows.keys()])){
+   const a=oldRows.get(id),b=newRows.get(id);
+   if(same(a,b))continue;
+   const action=!a?'create':!b?'delete':'update';
+   const ch=fieldChanges(LESSON_FIELDS,a,b,true);
+   const sig=JSON.stringify(action==='update'?ch:ch.filter(c=>c.f!=='日期'));
+   raw.push({t:'lesson',a:action,label:cut(lessonLabel(b||a)),key:'lesson|'+action+'|'+((b||a).seriesId||id)+'|'+sig,ch,date:(b||a).date});
+  }
+  const groups=new Map();
+  for(const item of raw){
+   const g=groups.get(item.key);
+   if(!g)groups.set(item.key,{...item,n:1,dates:[item.date]});
+   else{g.n++;g.dates.push(item.date)}
+  }
+  const all=[...groups.values()].map(g=>{
+   const item={t:g.t,a:g.a,label:g.label,n:g.n,ch:g.ch};
+   if(g.n>1){const d=g.dates.filter(Boolean).sort();if(d.length)item.range=d[0]+' ~ '+d[d.length-1]}
+   return item;
+  });
+  const names={student:'學生',coach:'教練',lesson:'課程'},verbs={create:'新增',update:'修改',delete:'刪除'};
+  const counts=new Map();
+  for(const item of all){const k=verbs[item.a]+names[item.t];counts.set(k,(counts.get(k)||0)+item.n)}
+  return {all,summary:[...counts].map(([k,n])=>k+'×'+n).join('、')};
+ }
+ function auditEntries({email,uid,revision,baseline,next}){
+  const {all,summary}=buildAudit(baseline,next);
+  const chunks=[];let chunk=[],bytes=0;
+  for(const item of all){
+   const size=new TextEncoder().encode(JSON.stringify(item)).length;
+   if(chunk.length&&(chunk.length>=AUDIT_MAX_ITEMS||bytes+size>240000)){chunks.push(chunk);chunk=[];bytes=0}
+   chunk.push(item);bytes+=size;
+  }
+  if(chunk.length)chunks.push(chunk);
+  const expireAt=new Date(Date.now()+AUDIT_RETENTION_DAYS*86400000);
+  return chunks.map((items,i)=>({at:sdk.serverTimestamp(),expireAt,uid,email:email||'',revision,summary,items,part:i+1,parts:chunks.length}));
+ }
+ function writeAudit(tx,context){
+  for(const entry of auditEntries(context))tx.set(sdk.doc(firestore,'auditLogs','r'+context.revision+'-'+entry.part),entry);
+ }
+ async function listAuditLogs({pageSize=50,cursor=null,from='',to=''}={}){
+  const cons=[];
+  if(from)cons.push(sdk.where('at','>=',new Date(from+'T00:00:00')));
+  if(to){const end=new Date(to+'T00:00:00');end.setDate(end.getDate()+1);cons.push(sdk.where('at','<',end))}
+  cons.push(sdk.orderBy('at','desc'));
+  if(cursor)cons.push(sdk.startAfter(cursor));
+  cons.push(sdk.limit(pageSize));
+  const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'auditLogs'),...cons));
+  const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,...v,at:v.at?.toDate?.()||null}});
+  return {rows,cursor:snap.docs[snap.docs.length-1]||cursor,done:snap.docs.length<pageSize};
+ }
  function metadata(snapshot){
   const value=snapshot.data();
   if(!value)return {revision:0,records:empty()};
@@ -35,7 +111,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    const meta=metadata(await sdk.getDocFromServer(root));
    if(meta.schemaVersion!==2){
     cache=null;
-    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,legacy:true};
+    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:true};
    }
    if(typeof meta.generation!=='string'||!Array.isArray(meta.students)||!Array.isArray(meta.coaches))throw Error('共用資料格式無效。');
    const incremental=cache?.uid===uid&&cache.generation===meta.generation&&cache.revision<=meta.revision;
@@ -52,11 +128,11 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    applyRows(rows,fetched,meta.revision);
    const records=validate({students:meta.students,coaches:meta.coaches,schedules:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))});
    cache={uid,generation:meta.generation,revision:meta.revision,rows};
-   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,legacy:false};
+   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:false};
   }
   throw Error('共用資料正在更新，請稍後再試。');
  }
- async function stage(records,base){
+ async function stage(records,base,audit=null){
   const generation=makeId(),descriptor=generationRef(generation),revision=base.revision+1;
   await sdk.setDoc(descriptor,{ready:false,baseRevision:base.revision});
   for(let offset=0;offset<records.schedules.length;offset+=200){
@@ -79,10 +155,12 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    }
    tx.set(descriptor,{ready:true,baseRevision:base.revision,count:records.schedules.length});
    tx.set(root,{schemaVersion:2,revision,generation,students:records.students,coaches:records.coaches});
+   if(audit)writeAudit(tx,{...audit,revision,next:records});
    return true;
   });
  }
- async function save(uid,expected,next,baseline,{replace=false}={}){
+ async function save(uid,expected,next,baseline,options={}){
+  const {replace=false,email=''}=options;
   const membership=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
   if(membership.data()?.canEdit!==true)throw Object.assign(Error('此帳號沒有編輯權限。'),{code:'permission-denied'});
   next=validate(copy(next));baseline=validate(copy(baseline));
@@ -98,7 +176,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    }
    cache=null;
    const migrated=await read(uid);
-   return save(uid,migrated.data.revision,next,baseline,{replace});
+   return save(uid,migrated.data.revision,next,baseline,options);
   }
   const oldRows=new Map(baseline.schedules.map(row=>[row.id,row]));
   const newRows=new Map(next.schedules.map(row=>[row.id,row]));
@@ -109,7 +187,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    // Full restores/large series edits must not overwrite concurrent changes.
    if(latest.data.revision!==expected)return null;
    const stageBase=metadata(await sdk.getDocFromServer(root));
-   if(stageBase.revision!==expected||!await stage(next,stageBase))return null;
+   if(stageBase.revision!==expected||!await stage(next,stageBase,{email,uid,baseline:latest.data.records}))return null;
   }else{
    if(before.revision!==expected){
     const latest=await read(uid);
@@ -138,6 +216,8 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
     const updated={...meta,revision};
     for(const key of rosterChanged)updated[key]=next[key];
     tx.set(root,updated);
+    // Same transaction as the data: a change is never saved without its log.
+    writeAudit(tx,{email,uid,revision,baseline,next});
     return true;
    });
    if(!success)return null;
@@ -145,5 +225,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,reset(){cache=null}};
+ return {read,save,listAuditLogs,reset(){cache=null}};
 }

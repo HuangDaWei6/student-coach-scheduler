@@ -718,6 +718,7 @@ body.calFullscreenLock{overflow:hidden}
   <div class="row cloudLeft">
    <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
    <button class="btn sm" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>使用說明</span></button>
+   <button class="btn sm" type="button" id="cloudAudit" title="查看誰在何時新增、修改或刪除了資料" hidden>操作紀錄</button>
    <button class="btn sm" type="button" id="cloudUpgrade" hidden>升級課程儲存</button>
   </div>
   <div class="row cloudActions">
@@ -918,7 +919,7 @@ let database=null,useDatabase=false,saving=false,localAvailable=true,revision=0;
 let recordKey=KEY;
 const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
-let cloudCanEdit=false;
+let cloudCanEdit=false,cloudAdmin=false;
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate']);
 const dirtyForms=new WeakSet();
@@ -982,6 +983,8 @@ function clearCloudWorkspace(){
  delete $('side').dataset.draftKey;
  cloudRevision=null;
  cloudCanEdit=false;
+ cloudAdmin=false;
+ $('cloudAudit').hidden=true;
  cloudOutdated=false;
  cloudLastSyncedAt=0;
  db={students:[],coaches:[],schedules:[]};
@@ -1175,7 +1178,10 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    return;
   }
   if(!cloudResult.ok)throw cloudResult.err;
-  const {data,editable,legacy=false}=cloudResult.value;
+  const {data,editable,admin=false,legacy=false}=cloudResult.value;
+  if(cloudAdmin&&!admin&&$('auditList')){auditState=null;closeModal()}
+  cloudAdmin=admin;
+  $('cloudAudit').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
   const roleChanged=editable!==cloudCanEdit;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
@@ -1232,7 +1238,7 @@ async function commitCloud(next,restoring=false){
  saving=true;
  document.body.inert=true;
  try{
-  const data=await cloud.save(cloudRevision,validate(next),validate(db),{replace:restoring});
+  const data=await cloud.save(cloudRevision,validate(next),validate(db),{replace:restoring,email:cloud.email?.()||''});
   if(user!==cloudUser)return false;
   if(data===null){
    cloudOutdated=true;
@@ -1298,7 +1304,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=1');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=2');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1312,6 +1318,8 @@ async function initializeCloud(config){
   read:uid=>store.read(uid),
   save:(expected,records,baseline,options)=>store.save(cloudUser,expected,records,baseline,options),
   reset:()=>store.reset(),
+  email:()=>auth.currentUser?.email||'',
+  listAuditLogs:options=>store.listAuditLogs(options),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -1382,6 +1390,7 @@ async function initializeCloud(config){
    await authSdk.signOut(auth);
   }catch{cloudMessage('無法登出，請稍後再試。')}
  });
+ $('cloudAudit').addEventListener('click',()=>openAuditLog());
  $('cloudRefresh').addEventListener('click',()=>{
   refreshCloud(true,true,true);
  });
@@ -5015,6 +5024,50 @@ function list(rows){if(!rows.length)return empty('尚無符合的排課紀錄',c
  const editable=canEdit();
  if(editable)columns.push('操作');
  return '<div class="desktopList"><table><thead><tr>'+columns.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+sorted.map(s=>'<tr><td>'+e(s.date)+'<br>'+time(s)+'</td><td>'+e(lessonTitle(s))+students(s)+'</td><td>'+coach(s)+'</td><td>'+e(s.notes)+'</td>'+(editable?'<td>'+actionBtns(s.id)+'</td>':'')+'</tr>').join('')+'</tbody></table></div><div class="mobileList">'+sorted.map(s=>'<article class="mobileCard"><div class="between"><div><strong>'+e(lessonTitle(s))+'</strong>'+students(s)+'</div>'+coach(s)+'</div><p>'+e(s.date)+' '+time(s)+'</p><p>'+e(s.notes)+'</p>'+(editable?actionBtns(s.id):'')+'</article>').join('')+'</div>';
+}
+const AUDIT_VERBS={create:'新增',update:'修改',delete:'刪除'},AUDIT_TYPES={student:'學生',coach:'教練',lesson:'課程'};
+let auditState=null;
+function auditRowHtml(row){
+ const when=row.at?row.at.toLocaleString('zh-TW',{hour12:false}):'（寫入中）';
+ const items=(row.items||[]).map(item=>{
+  const changes=(item.ch||[]).map(c=>'<div class="muted">'+e(c.f)+'：'+e(c.from||'（空）')+' → '+e(c.to||'（空）')+'</div>').join('');
+  return '<li><b>'+e(AUDIT_VERBS[item.a]||item.a)+e(AUDIT_TYPES[item.t]||item.t)+'</b> '+e(item.label)+(item.n>1?' <span class="muted">（共 '+item.n+' 堂'+(item.range?'，'+e(item.range):'')+'）</span>':'')+changes+'</li>';
+ }).join('');
+ return '<tr><td style="white-space:nowrap">'+e(when)+'</td><td>'+e(row.email||row.uid||'')+'</td><td><details><summary>'+e(row.summary||'')+(row.parts>1?'（第 '+e(row.part)+'／'+e(row.parts)+' 段）':'')+'</summary><ul>'+items+'</ul></details></td></tr>';
+}
+async function loadAuditRows(reset){
+ if(!auditState||auditState.loading)return;
+ const state=auditState,user=cloudUser;
+ const list=$('auditList'),more=$('auditMore'),status=$('auditStatus'),search=$('auditSearch');
+ if(!list)return;
+ if(reset){
+  const from=$('auditFrom').value,to=$('auditTo').value;
+  if(from&&to&&from>to){status.textContent='開始日期不可晚於結束日期。';return}
+  Object.assign(state,{cursor:null,done:false,rows:[],scanned:0,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
+ }
+ state.loading=true;more.disabled=true;search.disabled=true;status.textContent='載入中…';
+ try{
+  const {from,to,account,action,type}=state.filters;
+  const page=await cloud.listAuditLogs({from,to,cursor:state.cursor});
+  if(state!==auditState||user!==cloudUser||!cloudAdmin||!list.isConnected)return;
+  state.cursor=page.cursor;state.done=page.done;state.scanned+=page.rows.length;
+  for(const row of page.rows)if((!account||String(row.email||'').toLowerCase().includes(account))&&(row.items||[]).some(i=>(!action||i.a===action)&&(!type||i.t===type)))state.rows.push(row);
+  list.innerHTML=state.rows.length?'<table class="auditTable"><thead><tr><th>時間</th><th>帳號</th><th>動作</th></tr></thead><tbody>'+state.rows.map(auditRowHtml).join('')+'</tbody></table>':'<p class="muted">目前讀取的紀錄沒有符合項目。</p>';
+  status.textContent='已讀取 '+state.scanned+' 筆，符合 '+state.rows.length+' 筆'+(state.done?'（已到最後）':'；可載入更多繼續查找');
+  more.hidden=state.done;
+ }catch(err){
+  if(state===auditState){status.textContent=err?.code==='permission-denied'?'沒有查看操作紀錄的權限。':'無法載入操作紀錄，請重新查詢。';more.hidden=true}
+ }finally{
+  state.loading=false;more.disabled=false;search.disabled=false;
+ }
+}
+function openAuditLog(){
+ if(!cloudAdmin||!cloud)return;
+ auditState={cursor:null,done:false,rows:[],loading:false};
+ openModal('操作紀錄','<p class="muted">每次最多讀取 50 筆；帳號、動作與對象在已讀取的紀錄中篩選。系列課程合併時顯示日期範圍及代表課程欄位。從本功能上線後開始記錄。</p><div class="row" style="flex-wrap:wrap;gap:8px"><label>從 <input type="date" id="auditFrom"></label><label>到 <input type="date" id="auditTo"></label><input type="text" id="auditAccount" aria-label="帳號" placeholder="帳號（電子郵件）"><select id="auditAction" aria-label="動作"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select><select id="auditType" aria-label="對象"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select><button class="btn sm" type="button" id="auditSearch">查詢</button></div><div id="auditList" style="overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap"></div><div class="row"><button class="btn sm" type="button" id="auditMore" hidden>載入更多</button><span class="muted" id="auditStatus" role="status"></span></div>',null,true);
+ $('auditSearch').addEventListener('click',()=>loadAuditRows(true));
+ $('auditMore').addEventListener('click',()=>loadAuditRows(false));
+ loadAuditRows(true);
 }
 function openModal(title,body,action,wide=false){closePicker();if($('overlay').hidden)previousFocus=document.activeElement;const dlg=$('overlay').querySelector('.dialog');dlg.classList.toggle('wide',!!wide);$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;updateParticipantValidity($('dialogBody').querySelector('form'));modalAction=action;$('overlay').hidden=false;$('workspace').inert=true;$('cloudPanel').inert=true;document.querySelector('header').inert=true;dlg.focus({preventScroll:true})}
 function closeModal(){closePicker();allowBackfill=false;$('overlay').hidden=true;$('overlay').querySelector('.dialog').classList.remove('wide');const bgInert=tourActive;$('workspace').inert=bgInert;$('cloudPanel').inert=bgInert;document.querySelector('header').inert=bgInert;modalAction=null;$('dialogBody').replaceChildren();if(!tourActive&&previousFocus?.isConnected)previousFocus.focus({preventScroll:true})}

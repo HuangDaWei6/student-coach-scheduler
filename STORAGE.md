@@ -24,13 +24,13 @@
 
 ## 每日備份
 
-原本只讀取 `scheduler/shared.records` 的備份腳本無法讀取新格式。請將 `backup-v2/backup.py` 複製至既有私有備份儲存庫的 `backup.py`，沿用原 workflow 與 secrets；資料未轉換前也能執行。此版本支援分頁讀取獨立課程、忽略 tombstone、重讀版本確認備份一致性，且保持原 JSON 格式及最近兩個成功日期的 Release 附件輪替。
+原本只讀取 `scheduler/shared.records` 的備份腳本無法讀取新格式。請將 `backup-v2/backup.py` 複製至既有私有備份儲存庫的 `backup.py`，沿用原 workflow 與 secrets；資料未轉換前也能執行。此版本支援分頁讀取獨立課程、忽略 tombstone、重讀版本確認備份一致性，以及最近兩個成功日期的 Release 附件輪替。JSON 保留原本的三個名單／課程欄位，另加入 `auditLogs` 操作紀錄；網站匯入時忽略該額外欄位。操作紀錄權限及兩年到期清理見 [FIREBASE.md](FIREBASE.md#操作紀錄上線)。
 
 若尚未建立自動備份，可使用 `backup-v2/.github/workflows/daily-backup.yml`。請維持備份儲存庫為私有；不要將個人資料 JSON 提交至本網站的公開儲存庫。未知格式、讀取失敗或資料在備份期間持續變更時，腳本會停止，不上傳不完整備份。
 
 ## 驗證
 
-- `tests/scheduler.html`：16 項介面回歸測試，包含原有功能及新版儲存結果的合併與還原。
+- `tests/scheduler.html`：18 項介面回歸測試，包含原有功能、新版儲存結果的合併與還原、操作紀錄篩選及過期請求隔離。
 - `tests/cloud-store.html`：實際儲存 adapter 的轉換、中斷、並行修改、跨月、增量刪除、大量還原測試，使用記憶體 SDK 模擬，不連線正式 Firebase。
 - `tests/firestore-emulator.mjs`：僅允許 `127.0.0.1:8085` 與 `demo-scheduler`，使用模擬身分在真實 Firestore emulator 檢查權限及跨文件交易。啟動載入 `firestore.rules` 的 emulator 後以 Node 執行；Windows Java 請指定 `-Duser.language=en`，避免錯誤訊息的語系資源問題。
 - `python -B -m unittest discover -s tests -p test_backup_v2.py -v`：備份的舊格式、新格式分頁、刪除、版本變更重試與損壞資料保護。

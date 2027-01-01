@@ -40,7 +40,7 @@ def decode_value(value):
         return [decode_value(item) for item in data.get("values", [])]
     if kind == "integerValue":
         return int(data)
-    if kind in {"stringValue", "booleanValue", "doubleValue", "nullValue"}:
+    if kind in {"stringValue", "booleanValue", "doubleValue", "nullValue", "timestampValue"}:
         return data
     raise BackupError("The Firestore document contains an unsupported field type.")
 
@@ -89,7 +89,7 @@ def read_workspace(token):
     raise BackupError("Workspace changed repeatedly; retry backup later.")
 
 
-def read_backup():
+def sign_in():
     api_key = os.environ["FIREBASE_API_KEY"]
     email = os.environ["FIREBASE_BACKUP_EMAIL"]
     password = os.environ["FIREBASE_BACKUP_PASSWORD"]
@@ -103,12 +103,54 @@ def read_backup():
         headers={"Content-Type": "application/json"},
         data=json.dumps({"email": email, "password": password, "returnSecureToken": True}).encode(),
     )
-    records = read_workspace(auth['idToken'])
+    return auth['idToken']
+
+
+def read_audit_logs(token):
+    headers = {"Authorization": f"Bearer {token}"}
+    logs = []
+    page_token = None
+    while True:
+        query = {"pageSize": 1000}
+        if page_token:
+            query["pageToken"] = page_token
+        page = request_json(FIRESTORE_DOCUMENT.rsplit('/scheduler/shared', 1)[0] + '/auditLogs?' + urlencode(query),
+                            operation="Read audit logs", headers=headers)
+        for item in page.get("documents", []):
+            log = {k: decode_value(v) for k, v in item["fields"].items()}
+            log["id"] = item["name"].rsplit('/', 1)[1]
+            logs.append(log)
+        page_token = page.get("nextPageToken")
+        if not page_token:
+            return logs
+
+
+def purge_expired_audit_logs(token, logs):
+    # Only delete records that were included in the successfully uploaded backup.
+    now = datetime.now(timezone.utc)
+    for log in logs:
+        try:
+            expires = datetime.fromisoformat(log["expireAt"].replace('Z', '+00:00'))
+        except (KeyError, ValueError, TypeError):
+            continue
+        if expires.tzinfo is None or expires >= now:
+            continue
+        if not re.fullmatch(r'r\d+-\d+', log["id"]):
+            continue
+        request_json(FIRESTORE_DOCUMENT.rsplit('/scheduler/shared', 1)[0] + '/auditLogs/' + log["id"],
+                     operation="Remove expired audit log", method="DELETE",
+                     headers={"Authorization": f"Bearer {token}"}, optional=True)
+
+
+def read_backup(token=None):
+    token = token or sign_in()
+    records = read_workspace(token)
     if not isinstance(records, dict) or set(records) != {"students", "coaches", "schedules"}:
         raise BackupError("Firestore records do not match the scheduler backup format.")
     if not all(isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
                for rows in records.values()):
         raise BackupError("Firestore records must contain lists of objects.")
+    records["auditLogs"] = read_audit_logs(token)
     return (json.dumps(records, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
 
 
@@ -146,7 +188,8 @@ def rotate_backup(repo, token, backup_date):
     name = f"scheduler-{backup_date}.json"
     complete = [asset for asset in assets if asset["state"] == "uploaded" and asset["size"] > 0]
     if not any(asset["name"] == name for asset in complete):
-        data = read_backup()
+        firebase_token = sign_in()
+        data = read_backup(firebase_token)
         for asset in assets[:]:
             if asset["name"] == name:
                 request_json(f"{api}/releases/assets/{asset['id']}", method="DELETE",
@@ -162,6 +205,11 @@ def rotate_backup(repo, token, backup_date):
             raise BackupError("GitHub did not confirm the full backup upload.")
         assets.append(uploaded)
         complete.append(uploaded)
+        # Cleanup is optional; a failure must not invalidate the completed backup.
+        try:
+            purge_expired_audit_logs(firebase_token, json.loads(data)["auditLogs"])
+        except BackupError:
+            print("Backup uploaded; expired audit log cleanup will retry on the next backup date.")
 
     latest = sorted(complete, key=lambda asset: asset["name"], reverse=True)[:2]
     keep = {asset["id"] for asset in latest}
