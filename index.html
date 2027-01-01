@@ -827,7 +827,7 @@ let sideFormOpen={students:false,coaches:false};
 let analyticsPeriod='all',analyticsMonth=today().slice(0,7),analyticsTab='overview',analyticsExpanded=false;
 let analyticsCoachesExpanded=false,analyticsStudentsExpanded=false,analyticsSalaryExpanded=false;
 const defaultUpcomingLimit=5;
-let upcomingPanelExpanded=false,upcomingCurrentExpanded=false,upcomingSoonExpanded=false,upcomingFutureExpanded=false;
+let upcomingPanelExpanded=false,upcomingEndedExpanded=false,upcomingSoonExpanded=false,upcomingFutureExpanded=false;
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^(0[7-9]|1\d|2[0-3]):(00|30)$/.test(time);
@@ -1035,7 +1035,7 @@ function clearCloudWorkspace(){
  analyticsStudentsExpanded=false;
  analyticsSalaryExpanded=false;
  upcomingPanelExpanded=false;
- upcomingCurrentExpanded=false;
+ upcomingEndedExpanded=false;
  upcomingSoonExpanded=false;
  upcomingFutureExpanded=false;
  calendarFullscreen=false;
@@ -2540,22 +2540,22 @@ function renderUpcoming(){
  const todayNoon=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
  const todayMidnight=todayNoon.getTime(),dayMs=24*60*60*1000;
  const tomorrowStr=iso(moveDays(todayNoon,1)),dayAfterStr=iso(moveDays(todayNoon,2));
- const currentEntries=[],soonEntries=[],futureEntries=[];
+ const endedEntries=[],soonEntries=[],futureEntries=[];
  for(const s of db.schedules){
   const win=lessonWindow(s,now,todayStr);
-  if(win.state==='ongoing'||(win.state==='past'&&s.date===todayStr))currentEntries.push({s,win});
-  else if(win.state==='upcoming'&&s.date===todayStr)soonEntries.push({s,win});
+  if(win.state==='past'&&s.date===todayStr)endedEntries.push({s,win});
+  else if(win.state==='ongoing'||(win.state==='upcoming'&&s.date===todayStr))soonEntries.push({s,win});
   else if(win.state==='upcoming'&&s.date>=tomorrowStr&&s.date<=dayAfterStr)futureEntries.push({s,win});
  }
- currentEntries.sort((a,b)=>{
+ endedEntries.sort((a,b)=>b.win.endMs-a.win.endMs||b.win.startMs-a.win.startMs);
+ soonEntries.sort((a,b)=>{
   if(a.win.state!==b.win.state)return a.win.state==='ongoing'?-1:1;
   if(a.win.state==='ongoing')return a.win.endMs-b.win.endMs||a.win.startMs-b.win.startMs;
-  return b.win.endMs-a.win.endMs||b.win.startMs-a.win.startMs;
+  return Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs;
  });
- soonEntries.sort((a,b)=>Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
  futureEntries.sort((a,b)=>a.s.date.localeCompare(b.s.date)||Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
- const ongoingCount=currentEntries.filter(item=>item.s.date===todayStr&&item.win.state==='ongoing').length;
- const endedCount=currentEntries.filter(item=>item.win.state==='past').length;
+ const ongoingCount=soonEntries.filter(item=>item.win.state==='ongoing').length;
+ const endedCount=endedEntries.length;
  const summary=(ongoingCount?'<span class="upcomingPill live"><i class="liveDot"></i>進行中 '+ongoingCount+' 堂</span>':'')+
   '<span class="analyticsScope">已結束 '+endedCount+' 堂</span>'+
   '<span class="'+(soonEntries.length?'upcomingPill today':'analyticsScope')+'">即將到來 '+soonEntries.length+' 堂</span>'+
@@ -2632,8 +2632,8 @@ function renderUpcoming(){
   return '<div class="upcomingSection"><div class="upcomingSecHead"><span>'+title+'<small>'+sub+'</small></span><span class="muted">共 '+list.length+' 堂</span></div>'+body+'</div>';
  }
  $('upcoming').innerHTML=head+
-  renderSection('目前的課程','正在上與今天已上完',currentEntries,upcomingCurrentExpanded,'toggleUpcomingCurrent','今天尚無正在進行或已上完的課程')+
-  renderSection('即將到來的課程','今天尚未開始',soonEntries,upcomingSoonExpanded,'toggleUpcomingSoon','今天尚無即將開始的課程')+
+  renderSection('即將到來的課程','進行中與今天尚未開始',soonEntries,upcomingSoonExpanded,'toggleUpcomingSoon','目前尚無進行中或今天即將開始的課程')+
+  renderSection('已結束的課程','今天已上完',endedEntries,upcomingEndedExpanded,'toggleUpcomingEnded','今天尚無已結束的課程')+
   renderSection('未來的課程','明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','明天與後天尚無接下來的課程');
 }
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
@@ -6593,7 +6593,7 @@ document.addEventListener('click',ev=>{
  }
  if(act==='toggleAnalytics'){analyticsExpanded=!analyticsExpanded;preserveScroll(()=>renderStats());restoreFocus($('analytics').querySelector('[data-act="toggleAnalytics"]'),ev);return}
  if(act==='toggleUpcomingPanel'){upcomingPanelExpanded=!upcomingPanelExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('liveSection').querySelector('button[data-act="toggleUpcomingPanel"]'),ev);return}
- if(act==='toggleUpcomingCurrent'){upcomingCurrentExpanded=!upcomingCurrentExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingCurrent"]'),ev);return}
+ if(act==='toggleUpcomingEnded'){upcomingEndedExpanded=!upcomingEndedExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingEnded"]'),ev);return}
  if(act==='toggleUpcomingSoon'){upcomingSoonExpanded=!upcomingSoonExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingSoon"]'),ev);return}
  if(act==='toggleUpcomingFuture'){upcomingFutureExpanded=!upcomingFutureExpanded;preserveScroll(()=>renderUpcoming());restoreFocus($('upcoming').querySelector('[data-act="toggleUpcomingFuture"]'),ev);return}
  if(act==='toggleAnalyticsCoaches'){analyticsCoachesExpanded=!analyticsCoachesExpanded;preserveScroll(()=>renderStats());restoreFocus($('analytics').querySelector('[data-act="toggleAnalyticsCoaches"]'),ev);return}

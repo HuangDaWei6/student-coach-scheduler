@@ -292,6 +292,41 @@
    assert(questions===2&&!activePicker,'Today with future time should not ask');
   }finally{window.Date=NativeDate;window.confirm=originalConfirm;closePicker()}
  });
+ await test('Live lessons stay upcoming until their exact end time, with ended lessons in the middle',()=>{
+  const NativeDate=window.Date;
+  let clock=new NativeDate(2027,0,15,18,30).getTime();
+  window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[clock]))}};
+  try{
+   upcomingPanelExpanded=true;upcomingSoonExpanded=true;upcomingEndedExpanded=true;upcomingFutureExpanded=true;
+   db.schedules=[
+    lesson('ended',{date:today(),time:'14:00',durationMinutes:60}),
+    lesson('live',{date:today(),time:'18:30',durationMinutes:120}),
+    lesson('later',{date:today(),time:'21:00'}),
+    lesson('untimed',{date:today(),time:''}),
+    lesson('tomorrow'),lesson('day-after',{date:addDaysIso(today(),2)}),
+    lesson('outside',{date:addDaysIso(today(),3)}),
+    lesson('yesterday',{date:addDaysIso(today(),-1)})
+   ];
+   const sections=()=>[...$('upcoming').querySelectorAll('.upcomingSection')];
+   const ids=section=>[...section.querySelectorAll('[data-act="viewLesson"]')].map(row=>row.dataset.id).join(',');
+   renderUpcoming();let blocks=sections();
+   assert(blocks.length===3,'Expected three sections');
+   ['即將到來的課程','已結束的課程','未來的課程'].forEach((title,i)=>assert(blocks[i].querySelector('.upcomingSecHead').textContent.startsWith(title),'Wrong section order'));
+   assert(ids(blocks[0])==='live,later,untimed','Live, later and untimed lessons must stay upcoming');
+   assert(ids(blocks[1])==='ended','Only today’s ended lessons belong in the middle');
+   assert(ids(blocks[2])==='tomorrow,day-after','Future section must contain only tomorrow and the day after');
+   clock=new NativeDate(2027,0,15,20,30).getTime();renderUpcoming();blocks=sections();
+   assert(ids(blocks[0])==='later,untimed','Lesson must leave upcoming at exact end');
+   assert(ids(blocks[1])==='live,ended','Ended lessons must be sorted most recent first');
+   db.schedules=[lesson('overnight',{date:addDaysIso(today(),-1),time:'23:30',durationMinutes:120})];
+   clock=new NativeDate(2027,0,15,0,30).getTime();renderUpcoming();
+   assert(ids(sections()[0])==='overnight','An ongoing overnight lesson must stay upcoming');
+   db.schedules=[];renderUpcoming();
+   assert(sections().every(section=>section.querySelector('.upcomingEmpty')),'Empty sections must have an empty state');
+  }finally{
+   window.Date=NativeDate;upcomingPanelExpanded=false;upcomingSoonExpanded=false;upcomingEndedExpanded=false;upcomingFutureExpanded=false;
+  }
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
