@@ -430,7 +430,7 @@
   assert(!$('auditWeekView').querySelector('input[type=date]')&&$('auditFrom').type==='date'&&$('auditTo').type==='date','週次跳轉應移除，操作日期篩選應保留');
   const [group,legacy]=cards();
   assert(group.textContent.includes('14:00')&&group.textContent.includes('2 筆'),'重疊異動未合併在原時段');
-  assert(group.querySelector('.auditStackLine').textContent.includes('刪除 刪除班')&&[...group.querySelectorAll('.auditStackLine')].some(line=>line.textContent.includes('修改 <b>改期班</b>'))&&!group.querySelector('.auditStackLine b b'),'合併卡應預覽每筆可放下的異動，並跳脫課名');
+  assert(group.querySelector('.auditStackCount.delete').textContent.includes('1')&&group.querySelector('.auditStackCount.update').textContent.includes('1')&&group.title.includes('修改｜<b>改期班</b>')&&!group.querySelector('b'),'合併卡應按動作計數，完整課名留在明細');
   assert(legacy.textContent.includes('23:30')&&!legacy.textContent.includes('次日'),'不應推測舊紀錄的時長');
   group.click();
   const entries=[...$('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li')];
@@ -470,6 +470,23 @@
   assert($('auditPrevEvent').getAttribute('aria-disabled')==='true','沒有更早異動時應停在邊界');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
   assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
+ });
+ await test('重疊課卡只顯示一次時間，依動作計數並提示重點變更',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  const date='2027-01-21';
+  const item=(a,name,coach)=>({t:'lesson',a,slots:[{date,time:'09:00',minutes:180,name,coach}],
+   ch:a==='update'?[{f:'教練',from:'',to:coach}]:[]});
+  cloud={listAuditLogs:async()=>({done:true,rows:[{items:[
+   item('create','課程',''),item('update','教練 小白','小白'),item('create','教練 小黑','小黑')
+  ]}]})};
+  openAuditLog();await settle();
+  const card=$('auditWeekCalendar').querySelector('.auditWeekEvent');
+  assert(card.textContent.split('09:00').length===2&&card.querySelector('.auditStackTotal').textContent==='3 筆','重疊卡應只顯示一次上課時間及總數');
+  assert(card.getAttribute('aria-label').includes('新增 2 筆、修改 1 筆')&&card.querySelectorAll('.auditStackCount').length===2,'應按動作彙總，不逐筆重複動作');
+  const contexts=[...card.querySelectorAll('.auditStackContext')].map(el=>el.textContent);
+  assert(contexts.join('|')==='修改：教練|教練：小白、小黑'&&!card.textContent.includes('教練 小白'),'教練姓名應與欄位摘要分開');
+  card.click();
+  assert($('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li').length===3,'點卡仍須看到三筆完整異動');
  });
  await test('重疊異動的其他歷程不重複列出同組紀錄',async()=>{
   cloudAdmin=true;cloudUser='admin';
