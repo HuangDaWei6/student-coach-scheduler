@@ -178,11 +178,13 @@ body.calFullscreenLock{overflow:hidden}
 .numBtn:hover:enabled{filter:none;background:#efedfe;color:#5146cc}
 .numBtn.today:hover:enabled{background:#473cc0;color:white}
 .event.isLive{border-color:#9cdbc0;border-left-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f44}
+.event.isSoon{border-color:#f0a500;border-left-color:#d97706;box-shadow:0 0 0 1px #d9770644}
 .event.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2;color:#1e233a}
 .event.slotGroup.isAllGroup{background:#f4fbf7;border-color:#c8e8d8;border-left-color:#1e9e6f}
 .event.slotGroup.isAllPersonal{background:#f6f5fe;border-color:#d8d3f6;border-left-color:#6254d2}
 .event.slotGroup.isMixed{background:white;border-color:#d9dde9;border-left-color:#5548c8}
 .event.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f;box-shadow:none}
+.event.slotGroup.isSoon{background:#fff8e6;border-color:#f0a500;border-left-color:#d97706;box-shadow:none}
 .event.slotGroup.hasPending{background:#ffdfe1;border-color:#d4202f;border-left-color:#d4202f;box-shadow:0 0 0 2px #d4202f44}
 .eventHead,.slotGroupHead{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:nowrap;gap:2px;min-width:0;font-size:10.5px;font-weight:800;color:#2b3248;font-variant-numeric:tabular-nums;line-height:1.2}
 .eventTime{display:inline-flex;align-items:baseline;flex-wrap:wrap;flex:1 1 auto;min-width:0;max-width:100%;line-height:1.18}
@@ -261,6 +263,7 @@ body.calFullscreenLock{overflow:hidden}
 .dayLessonBlock:hover:enabled{filter:none;z-index:5;box-shadow:0 4px 14px #1e233a22;border-color:hsl(var(--coach-hue) 64% 46%)}
 .dayLessonBlock.pending:hover:enabled{border-color:#c23a45}
 .dayLessonBlock.isLive{border-color:#1e9e6f;box-shadow:0 2px 10px #1e9e6f2e}
+.dayLessonBlock.isSoon{border-color:#d97706;box-shadow:0 2px 10px #d9770633}
 .dayLessonTop{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;flex:none}
 .dayLessonTime{font-size:10.5px;font-weight:800;color:#2f3650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dayLessonType{font-size:9.5px;font-weight:800;padding:0 4px;border-radius:3px;background:#ffffffcf;color:#4538a8;flex:none}
@@ -478,8 +481,15 @@ body.calFullscreenLock{overflow:hidden}
 .weekBlock.pending .eventCoachBadge{background:#d4202f;color:white}
 .weekBlock.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2}
 .weekBlock.isLive{border-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f66}
+.weekBlock.isSoon{border-color:#d97706;box-shadow:0 0 0 1px #d9770666}
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
+.weekBlock.slotGroup.isSoon{background:#fff8e6;border-color:#f0a500;border-left-color:#d97706}
 .weekBlock.slotGroup.hasPending{background:#ffdfe1;border-color:#d4202f;border-left-color:#d4202f;box-shadow:0 0 0 2px #d4202f44}
+.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive{animation:liveEventBlink 1.4s ease-in-out infinite}
+.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:soonEventBlink 1.4s ease-in-out infinite}
+@keyframes liveEventBlink{0%,100%{box-shadow:0 0 0 1.5px #1e9e6f44,inset 0 0 0 1px #1e9e6f33;opacity:1}50%{box-shadow:0 0 0 3px #1e9e6fdd,0 0 10px #1e9e6f66,inset 0 0 0 2px #1e9e6f99;opacity:.76}}
+@keyframes soonEventBlink{0%,100%{box-shadow:0 0 0 1.5px #d9770644,inset 0 0 0 1px #d9770633;opacity:1}50%{box-shadow:0 0 0 3px #d97706dd,0 0 10px #f59e0b66,inset 0 0 0 2px #d9770699;opacity:.76}}
+@media (prefers-reduced-motion:reduce){.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive,.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:none}}
 .weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
 .weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;font-size:10px;line-height:1.15;flex-wrap:nowrap}
 .weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2555,6 +2565,8 @@ function lessonWindow(s,now,todayStr){
  const dayEndMs=new Date(y,mo-1,d,23,59,59,999).getTime();
  return {state:'upcoming',startMs:dayEndMs,endMs:dayEndMs,durationMs:0,untimed:true};
 }
+function lessonIsLive(s,now,todayStr){return lessonWindow(s,now,todayStr).state==='ongoing';}
+function lessonIsSoon(s,now,todayStr){const w=lessonWindow(s,now,todayStr);return w.state==='upcoming'&&!w.untimed&&w.untilMin<=30;}
 function renderUpcoming(){
  const liveSection=$('liveSection'),liveHead=$('liveHead'),upcomingEl=$('upcoming');
  if(!liveSection||!liveHead||!upcomingEl)return;
@@ -4727,14 +4739,15 @@ function renderDailyBoard(rows,dateStr,showType,colors){
    const leftPct=subCol*widthPct;
    const groupClass=isGroupClass(s);
    const kind=lessonKind(s);
-   const live=isToday&&lessonWindow(s,now,todayStr).state==='ongoing';
+   const live=lessonIsLive(s,now,todayStr);
+   const soon=!live&&lessonIsSoon(s,now,todayStr);
    const stuCount=studentsIn(s).length;
    const titleText=groupClass?(s.courseName||lessonKindLabel(kind)):(s.courseName||studentNames(s));
    const subText=groupClass?stuCount+' 位學生':(s.courseName?studentNames(s):durationLabel(lessonDuration(s)));
    const hueStyle=col.pending?'':'--coach-hue:'+col.hue+';';
    const posStyle='top:'+top+'px;height:'+height+'px;left:calc('+leftPct+'% + 4px);width:calc('+widthPct+'% - 8px);';
    const tooltip=[col.name,titleText,lessonTimeLabel(s),studentNames(s)].filter(Boolean).join(' · ');
-   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
     '<div class="dayLessonTop"><span class="dayLessonTime">'+e(lessonTimeLabel(s))+'</span>'+(showType||groupMode?'<span class="dayLessonType'+(kind==='personal'?'':' '+kind)+'">'+lessonKindChar(kind)+'</span>':'')+'</div>'+
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
@@ -4837,7 +4850,8 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const overlapCls=isOverlap?' isOverlap':'';
    const posStyle='top:'+top+'px;height:'+height+'px;'+(isOverlap?'--col:'+cl.col+';--cols:'+cl.cols+';':'');
    if(cl.items.length>=2){
-    const hasLive=isToday&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
+    const hasLive=cl.items.some(s=>lessonIsLive(s,now,todayStr));
+    const hasSoon=!hasLive&&cl.items.some(s=>lessonIsSoon(s,now,todayStr));
     const kinds=['camp','group','personal'].filter(k=>cl.items.some(s=>lessonKind(s)===k));
     const isMixed=kinds.length>1;
     const headTypeBadge=kinds.map(k=>lessonTypeBadgeHtml(k,true)).join('');
@@ -4854,7 +4868,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
     const ids=cl.items.map(s=>s.id).join(',');
     const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonKindShort(lessonKind(s))+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
-    return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+(cl.items.some(s=>!s.coachId)?' hasPending':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
+    return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(cl.items.some(s=>!s.coachId)?' hasPending':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
      '<div class="slotGroupHead'+(isMixed?' isMixed':'')+'"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+headTypeBadge+'</span></div>'+
      '<div class="slotGroupCoaches">'+pills+'</div></button>';
    }
@@ -4866,11 +4880,12 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const subName=groupClass?(s.courseName||lessonKindLabel(kind)):studentNames(s);
    const timeFull=lessonTimeLabel(s);
    const timeHtml=s.time?'<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(timeFull.slice(s.time.length))+'</span>':'<span class="eventStart">時間未定</span>';
-   const live=isToday&&lessonWindow(s,now,todayStr).state==='ongoing';
+   const live=lessonIsLive(s,now,todayStr);
+   const soon=!live&&lessonIsSoon(s,now,todayStr);
    const compact=height<46;
    const hueStyle=s.coachId?'--coach-hue:'+colors.get(s.coachId)+';':'';
    const tooltip=[cName,lessonKindShort(kind),subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
     '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>'+
     '<b class="eventCoachBadge">'+e(cName)+'</b><span class="eventSubName">'+e(subName)+'</span></button>';
   }).join('');
@@ -4927,7 +4942,8 @@ function calendar(rows,{first,last},showType,colors){
    const singleKind=isMixed?'':kinds[0];
    const typeBadge=isMixed?'':lessonTypeBadgeHtml(singleKind,true);
    if(cl.items.length>=2){
-    const hasLive=dateKey===todayStr&&cl.items.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
+    const hasLive=cl.items.some(s=>lessonIsLive(s,now,todayStr));
+    const hasSoon=!hasLive&&cl.items.some(s=>lessonIsSoon(s,now,todayStr));
     const startLbl=fmtMin(cl.start),endLbl='–'+fmtMin(cl.end);
     const timeHtml='<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">'+e(endLbl)+'</span>';
     const badgesHtml='<span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+typeBadge+'</span>';
@@ -4982,8 +4998,8 @@ function calendar(rows,{first,last},showType,colors){
     const ids=cl.items.map(s=>s.id).join(',');
     const slotTint=isMixed?' isMixed':(singleKind==='personal'?' isAllPersonal':' isAllGroup');
     const themeCls=singleEntry
-     ?((singleEntry.coachId?'assigned':'pending')+(hasLive?' isLive':''))
-     :('slotGroup'+slotTint+(hasLive?' isLive':'')+(entries.some(c=>!c.coachId)?' hasPending':''));
+     ?((singleEntry.coachId?'assigned':'pending')+(hasLive?' isLive':'')+(hasSoon?' isSoon':''))
+     :('slotGroup'+slotTint+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(entries.some(c=>!c.coachId)?' hasPending':''));
     const hueAttr=singleEntry&&singleEntry.coachId?' style="--coach-hue:'+colors.get(singleEntry.coachId)+'"':'';
     const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>{const k=lessonKind(s);return (s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(k==='personal'?'個教：'+(firstStudentName(s)||''):lessonKindShort(k))+'）'}).join('、');
     html+=button('inspectCluster',headHtml+bodyHtml,'','event '+themeCls,'data-date="'+e(dateKey)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'"'+hueAttr);
@@ -4996,11 +5012,12 @@ function calendar(rows,{first,last},showType,colors){
    const timeFull=lessonTimeLabel(s);
    const endLbl=timeFull.slice(s.time.length);
    const timeHtml='<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(endLbl)+'</span>';
-   const live=dateKey===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
+   const live=lessonIsLive(s,now,todayStr);
+   const soon=!live&&lessonIsSoon(s,now,todayStr);
    const headHtml='<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>';
    const bodyHtml='<b class="eventCoachBadge">'+e(coachText)+'</b>';
    const tooltip=[coachText,lessonKindShort(kind),lessonTitle(s),timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-   const themeCls=(s.coachId?'assigned':'pending')+(live?' isLive':'');
+   const themeCls=(s.coachId?'assigned':'pending')+(live?' isLive':'')+(soon?' isSoon':'');
    const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
    html+=button('inspectLesson',headHtml+bodyHtml,'','event '+themeCls,'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hueAttr);
   }
@@ -6750,7 +6767,7 @@ $('file').addEventListener('change',async ev=>{
 setInterval(()=>{
  if($('workspace').hidden||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
  if(!$('liveSection').contains(document.activeElement))renderUpcoming();
- if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&calendarView==='day'&&calendarDate===today()&&!$('content').contains(document.activeElement)&&!hasCloudDraft())renderContent();
+ if((tab==='overview'||(tab==='schedules'&&view==='calendar'))&&!$('content').contains(document.activeElement)&&!hasCloudDraft())renderContent();
 },60000);
 initialize().catch(()=>{
  $('startupHelp').textContent=$('cloudPanel').hidden
