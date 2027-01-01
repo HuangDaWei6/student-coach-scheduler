@@ -854,8 +854,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekDetail .auditWeekName{font-weight:600;margin-top:3px}
 .auditWeekDetail .auditWeekTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .auditWeekDetail .auditWeekNote{margin-top:6px;white-space:pre-wrap;color:#525b73}
-.auditWeekDetail .auditWeekMeta{margin-top:9px;padding-top:7px;border-top:1px solid #e4e6f0;color:#525b73;font-size:12px}
-.auditWeekDetail .auditWeekMeta .auditItemActor{margin-top:2px}
+.auditWeekDetail .auditWeekMeta{margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e4e6f0;color:#525b73;font-size:12px}
+.auditWeekDetail .auditWeekMeta p+p{margin-top:2px}
 .auditWeekHistory{margin-top:9px;color:#525b73}
 .auditWeekHistory>summary{cursor:pointer;color:#5e4b95;font-weight:600;font-size:12px}
 .auditWeekHistory>ol{list-style:none;padding:0;margin:6px 0 0}
@@ -5805,8 +5805,8 @@ function auditShowWeekDetail(key,scroll=false){
  const previous=slot.previous?'<p class="auditWeekNote">原時段：'+e(auditSlotRange(slot.previous))+'</p>':'';
  const name=slot.name==='課程'?'':'<p class="auditWeekName">'+e(slot.name)+'</p>';
  const batch=item.n>1?'<p class="auditWeekNote">批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+(!item.slots?.length?'｜代表課程':'')+'</p>':'';
- detail.innerHTML=auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot)+batch+
-  '<div class="auditWeekMeta"><p>操作時間：'+e(auditTimeLabel(row.at))+'</p>'+auditActorHtml(row)+'</div>'+auditWeekHistory(item);
+ detail.innerHTML='<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
+  auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot)+batch+auditWeekHistory(item);
  if(scroll&&matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'nearest'});
 }
 function renderAuditWeek(){

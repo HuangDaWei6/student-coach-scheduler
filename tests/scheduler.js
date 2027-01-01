@@ -442,6 +442,8 @@
   openAuditLog();await settle();
   const detail=()=>$('auditWeekDetail');
   const occurrences=text=>detail().textContent.split(text).length-1;
+  const meta=detail().firstElementChild;
+  assert(meta.matches('.auditWeekMeta')&&meta.firstElementChild.textContent.includes(email)&&meta.lastElementChild.textContent.includes('00:25'),'先顯示操作者及操作時間，再顯示課程');
   assert(occurrences(date+' 14:00–15:00')===1&&occurrences(email)===1,'側欄重複目前時段或操作者');
   assert(occurrences('團體課')===1&&occurrences('常態班')===1&&!detail().querySelector('.auditLesson,.auditWeekHistory,.auditWeekName'),'應保留班別，並隱藏重複課卡、通用名稱與單筆歷程');
   $('auditMore').click();await settle();
