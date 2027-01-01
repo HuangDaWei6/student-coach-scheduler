@@ -25,9 +25,9 @@
  await test('AI follow-up deletes only the eight lessons from the previous pending query',async()=>{
   const pending=Array.from({length:8},(_,i)=>lesson('pending-'+i,{
    date:addDaysIso(today(),i-3),coachId:'',coachName:'',
-   ...(i>=3?{mode:'camp',groupType:'camp',seriesId:'camp'}:{})
+   ...(i>=3?{mode:'group',groupType:'camp',seriesId:'camp'}:{})
   }));
-  const assigned=lesson('assigned',{mode:'camp',groupType:'camp',seriesId:'camp'});
+  const assigned=lesson('assigned',{mode:'group',groupType:'camp',seriesId:'camp'});
   db.schedules=[...pending,assigned];
   const proxy=callAiProxy;
   const calls=[
@@ -47,7 +47,14 @@
    const confirm=document.querySelector('[data-act="aiConfirmDeleteDraft"][data-scope="query"]');
    assert(confirm?.textContent==='確認刪除 8 堂','batch confirmation is missing');
    assert(db.schedules.length===10,'records deleted before confirmation');
-   cloud=null;confirm.click();await settle();
+   let savedEmail;
+   cloudRevision=1;
+   cloud={email:()=> 'editor@example.test',save:async(expected,records,baseline,options)=>{
+    savedEmail=options.email;
+    return {revision:expected+1,records};
+   }};
+   confirm.click();await settle();
+   assert(savedEmail==='editor@example.test','AI 刪除未透過登入帳號送出雲端儲存');
    assert(card.status==='deleted'&&card.deletedCount===8,'batch was not deleted');
    assert(db.schedules.map(s=>s.id).join()==='assigned,new-pending','unqueried lessons were deleted');
   }finally{callAiProxy=proxy}
@@ -279,6 +286,50 @@
   const ev=new Event('beforeunload',{cancelable:true});window.dispatchEvent(ev);assert(!ev.defaultPrevented&&!!sessionStorage.getItem(updateDraftKey()),'離開前未自動保存草稿');sessionStorage.removeItem(updateDraftKey());
   clearCloudWorkspace();assert(!hasUnsavedInput(),'帳號清除後仍殘留草稿');
  });
+ await test('操作紀錄直接顯示逐欄前後差異與批次範圍',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  cloud={listAuditLogs:async()=>({done:true,rows:[{email:'editor@example.test',at:new Date(),items:[
+   {t:'lesson',a:'update',label:'團體課',ids:['l1','l2'],n:2,range:'2027-01-03 ~ 2027-01-10',ch:[
+    {f:'時間',from:'10:00',to:'11:00'},{f:'備註',from:'',to:'<b>改期</b>'},
+    {f:'時長(分)',from:'60',to:'90'},{f:'學生',from:'測試學生甲 [s1]',to:'測試學生甲 [s1]'},
+    {f:'教練編號',from:'old-id',to:'new-id'}
+   ]},
+   {t:'coach',a:'create',label:'測試教練甲',ch:[{f:'姓名',from:'',to:'測試教練甲'},{f:'備註',from:'',to:''}]},
+   {t:'student',a:'delete',label:'測試學生乙',ch:[{f:'姓名',from:'測試學生乙',to:''}]},
+   {t:'lesson',a:'update',label:'舊課程'}
+  ]}]})};
+  openAuditLog();await settle();
+  const [updated,created,deleted,legacy]=$('auditList').querySelectorAll('.auditItem');
+  const edits=updated.querySelector('.auditEdits');
+  assert(edits.getClientRects().length&&!edits.closest('details'),'對照仍需展開');
+  assert([...edits.querySelectorAll('dt')].map(dt=>dt.textContent).join()==='時間,備註,時長','未依實際異動欄位列出');
+  assert(edits.querySelector('.auditOld').textContent==='修改前10:00'&&edits.querySelector('.auditNew').textContent==='→修改後11:00','前後值或標籤不正確');
+  assert(edits.querySelector('i').textContent==='（空白）'&&!edits.querySelector('b')&&edits.textContent.includes('<b>改期</b>'),'未區分空白或跳脫內容');
+  assert(updated.querySelector('.auditBatch').textContent.includes('2 堂 · 2027-01-03 ~ 2027-01-10')&&updated.querySelector('details.auditHistory'),'批次範圍或歷程遺失');
+  assert(created.querySelector('.auditChangeTitle').textContent==='新增資料'&&created.querySelectorAll('.auditValues dd').length===1,'新增顯示空白欄位或標示不正確');
+  assert(deleted.querySelector('.auditChangeTitle').textContent==='刪除前資料'&&deleted.querySelector('.auditValues dd').textContent==='測試學生乙','未顯示刪除前的資料');
+  assert(legacy.textContent.includes('沒有可顯示的欄位明細'),'舊紀錄缺少差異時沒有替代說明');
+ });
+ await test('每筆刪除和課程歷程都標示自己的帳號，不誤認其他操作者',async()=>{
+  cloudAdmin=true;cloudUser='current-user';
+  cloud={listAuditLogs:async()=>({done:true,rows:[
+   {uid:'current-user',email:'editor@example.test',revision:3,items:[
+    {t:'lesson',a:'delete',label:'第一堂',ids:['l1']},{t:'lesson',a:'delete',label:'第二堂',ids:['l2']}
+   ]},
+   {uid:'other-user',revision:2,items:[{t:'lesson',a:'update',label:'第一堂',ids:['l1']}]},
+   {revision:1,items:[{t:'lesson',a:'create',label:'第一堂',ids:['l1']}]}
+  ]})};
+  openAuditLog();await settle();
+  const [first,second,other,unknown]=$('auditList').querySelectorAll('.auditItem');
+  for(const item of [first,second]){
+   const actor=item.querySelector(':scope > .auditItemActor');
+   assert(actor?.getClientRects().length&&actor.querySelector('.auditSelf')?.textContent==='你'&&actor.textContent.includes('editor@example.test'),'單筆刪除未直接顯示目前登入帳號');
+  }
+  const history=first.querySelector('details.auditHistory');history.open=true;
+  assert(history.querySelector('.auditSelf')?.getClientRects().length,'展開課程歷程後未顯示自己的操作');
+  assert(!other.querySelector(':scope > .auditItemActor .auditSelf')&&other.querySelector(':scope > .auditItemActor').textContent.includes('other-user'),'其他帳號被誤標為你或沒有後備識別');
+  assert(unknown.querySelector(':scope > .auditItemActor').textContent==='操作者：未記錄','缺少身分的紀錄被錯誤歸屬');
+ });
  await test('操作紀錄每次只讀一頁，動作與對象必須符合相同項目',async()=>{
   const calls=[];cloudAdmin=true;cloudUser='admin';
   cloud={listAuditLogs:async options=>{calls.push(options);return {rows:[{email:'editor@example.test',at:new Date(),summary:'test',items:[{t:'student',a:'delete',label:'<img src=x onerror=alert(1)>'},{t:'coach',a:'update',label:'Coach'}]}],cursor:'next',done:false}}};
@@ -296,6 +347,23 @@
   $('auditFrom').value='2027-02-01';$('auditTo').value='2027-01-01';
   const invalidAt=calls.length;await loadAuditRows(true);await settle();
   assert(calls.length===invalidAt&&$('auditStatus').textContent.includes('不可晚於'),'無效日期仍讀取');
+ });
+ await test('操作紀錄每次開啟只查今天，仍可切換日期或清除篩選',async()=>{
+  const calls=[];cloudAdmin=true;cloudUser='admin';
+  cloud={listAuditLogs:async options=>{calls.push(options);return {rows:[],done:true,cursor:null}}};
+  const openToday=async()=>{
+   const before=calls.length;
+   openAuditLog();await settle();
+   assert(calls.length===before+1&&calls[before].from===today()&&calls[before].to===today(),'初次查詢未限定今天');
+   assert($('auditFrom').value===today()&&$('auditTo').value===today()&&$('auditTo').min===today(),'日期欄位未預填今天');
+   assert($('dialogBody').querySelector('[data-audit-days="1"]').getAttribute('aria-pressed')==='true','今天未標示為選取');
+  };
+  await openToday();
+  $('dialogBody').querySelector('[data-audit-days="7"]').click();await settle();
+  assert(calls[1].from===addDaysIso(today(),-6)&&calls[1].to===today(),'近 7 天未查詢正確日期');
+  $('auditReset').click();await settle();
+  assert(calls[2].from===''&&calls[2].to==='','清除條件後沒有解除日期限制');
+  closeModal();await openToday();
  });
  await test('操作紀錄日期下限、自動修正及重設保持一致',async()=>{
   const calls=[];cloudAdmin=true;cloudUser='admin';
