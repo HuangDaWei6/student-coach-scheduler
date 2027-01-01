@@ -5803,20 +5803,30 @@ function auditCalendarSlots(item){
   return [{...slot,start,previous,name:slot.name||'課程'}];
  });
 }
-function auditWeekFacts(item,slot){
+function auditWeekStudentNames(item){
+ const field=(item.ch||[]).find(c=>c.f==='學生');
+ if(field)return auditDisplay('學生',item.a==='delete'?field.from:field.to);
+ // A batch label describes only its representative lesson.
+ if(item.n>1)return '';
+ const label=String(item.label||'').match(/(?:^| )學生 (.+ \[[^\]\n]+\])$/);
+ return auditDisplay('學生',label?.[1]);
+}
+function auditWeekStudentLine(names){
+ return names?'<p class="auditWeekNote auditWeekStudents">學生：<strong>'+e(names)+'</strong></p>':'';
+}
+function auditWeekFacts(item,slot,students=auditWeekStudentNames(item)){
  const changes=auditChanges(item);
  if(item.a==='update'){
   const diff=slot?.previous?changes.filter(c=>c.f!=='日期'&&c.f!=='時間'&&(c.f!=='時長'||!auditSlotDuration(slot.minutes)||!auditSlotDuration(slot.previous.minutes))):changes;
   const coach=slot?.coach&&!changes.some(c=>c.f==='教練')?'<p class="auditWeekNote">教練：'+e(slot.coach)+'</p>':'';
-  return coach+auditCompactEdits(diff);
+  return coach+auditCompactEdits(diff)+(changes.some(c=>c.f==='學生')?'':auditWeekStudentLine(students));
  }
  const fields=new Map(changes.map(c=>[c.f,item.a==='delete'?c.from:c.to]));
- const tags=[fields.get('類型'),fields.get('班別'),(slot?.coach||fields.get('教練'))&&'教練：'+(slot?.coach||fields.get('教練')),
-  fields.get('學生')&&fields.get('學生')!==slot?.name&&'學生：'+fields.get('學生')].filter(Boolean);
+ const tags=[fields.get('類型'),fields.get('班別'),(slot?.coach||fields.get('教練'))&&'教練：'+(slot?.coach||fields.get('教練'))].filter(Boolean);
  if(!auditSlotDuration(slot?.minutes)&&fields.has('時長'))tags.push(fields.get('時長'));
  for(const [field,value] of fields)if(!['日期','時間','時長','課程名稱','教練','學生','類型','班別','備註'].includes(field))tags.push(field+'：'+value);
  const name=!slot&&(fields.get('課程名稱')||auditClean(item.label));
- return (name?'<p class="auditWeekName">'+e(name)+'</p>':'')+(tags.length?'<div class="auditWeekTags">'+tags.map(tag=>'<span class="auditLessonTag">'+e(tag)+'</span>').join('')+'</div>':'')+
+ return (name?'<p class="auditWeekName">'+e(name)+'</p>':'')+(tags.length?'<div class="auditWeekTags">'+tags.map(tag=>'<span class="auditLessonTag">'+e(tag)+'</span>').join('')+'</div>':'')+auditWeekStudentLine(students)+
   (fields.has('備註')?'<p class="auditWeekNote">備註：'+e(fields.get('備註'))+'</p>':'');
 }
 function auditWeekHistory(item){
@@ -5837,12 +5847,15 @@ function auditShowWeekDetail(key,scroll=false){
  if(!card){detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';return}
  const {slot,item,row}=card;
  const previous=slot.previous?'<p class="auditWeekNote">原時段：'+e(auditSlotRange(slot.previous))+'</p>':'';
- const name=slot.name==='課程'?'':'<p class="auditWeekName">'+e(slot.name)+'</p>';
+ const students=auditWeekStudentNames(item),courseField=(item.ch||[]).find(c=>c.f==='課程名稱');
+ const studentTitle=students&&(slot.name===students||students.split('、').includes(slot.name));
+ const course=courseField?auditClean(item.a==='delete'?courseField.from:courseField.to):slot.name==='課程'||studentTitle?'':slot.name;
+ const name=course?'<p class="auditWeekName">'+e(course)+'</p>':'';
  const batch=item.n>1?'<p class="auditWeekNote">批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+(!item.slots?.length?'｜代表課程':'')+'</p>':'';
  const choice=card.group.cards.length>1?'<label class="auditWeekChoice">重疊異動（'+card.group.cards.length+' 筆）<select id="auditWeekChoices">'+card.group.cards.map(c=>
   '<option value="'+e(c.key)+'"'+(c===card?' selected':'')+'>'+e(c.slot.time+' '+(AUDIT_VERBS[c.item.a]||c.item.a)+'｜'+c.slot.name)+'</option>').join('')+'</select></label>':'';
  detail.innerHTML='<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
-  choice+auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot)+batch+auditWeekHistory(item);
+  choice+auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot,students)+batch+auditWeekHistory(item);
  if(scroll&&matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'nearest'});
 }
 function renderAuditWeek(){

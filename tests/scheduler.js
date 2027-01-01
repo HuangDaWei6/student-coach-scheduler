@@ -449,11 +449,13 @@
   cloudAdmin=true;cloudUser='admin';
   const date='2027-01-01',email='admin@example.test';
   const removed={t:'lesson',a:'delete',ids:['l1'],label:date+' 14:00',ch:[
-   {f:'時間',from:'14:00',to:''},{f:'時長(分)',from:'60',to:''},{f:'類型',from:'group',to:''},{f:'班別',from:'regular',to:''}
+   {f:'時間',from:'14:00',to:''},{f:'時長(分)',from:'60',to:''},{f:'類型',from:'group',to:''},{f:'班別',from:'regular',to:''},
+   {f:'教練',from:'測試教練',to:''},{f:'學生',from:'品彥 [s1]',to:''}
   ]};
   cloud={listAuditLogs:async ({cursor})=>cursor?
    {done:true,rows:[{revision:1,at:new Date(2026,11,30,9,10),email:'older@example.test',items:[
-    {t:'lesson',a:'create',ids:['l1'],label:date+' 14:00',slots:[{date,time:'14:00',minutes:60,name:'兒童團體班',coach:'小白'}]}
+    {t:'lesson',a:'create',ids:['l1'],label:date+' 16:00',slots:[{date,time:'16:00',minutes:60,name:'兒童團體班',coach:'小白'}],
+     ch:[{f:'課程名稱',from:'',to:'兒童團體班'},{f:'學生',from:'',to:'<b>甲</b> [s1]、乙 [s2]'}]}
    ]}]}:{done:false,cursor:'next',rows:[{revision:2,at:new Date(2027,0,2,0,25),email,items:[removed]}]}};
   openAuditLog();await settle();
   const detail=()=>$('auditWeekDetail');
@@ -462,11 +464,15 @@
   assert(meta.matches('.auditWeekMeta')&&meta.firstElementChild.textContent.includes(email)&&meta.lastElementChild.textContent.includes('00:25'),'先顯示操作者及操作時間，再顯示課程');
   assert(occurrences(date+' 14:00–15:00')===1&&occurrences(email)===1,'側欄重複目前時段或操作者');
   assert(occurrences('團體課')===1&&occurrences('常態班')===1&&!detail().querySelector('.auditLesson,.auditWeekHistory,.auditWeekName'),'應保留班別，並隱藏重複課卡、通用名稱與單筆歷程');
+  const student=detail().querySelector('.auditWeekStudents');
+  assert(student.textContent==='學生：品彥'&&student.previousElementSibling.matches('.auditWeekTags')&&occurrences('品彥')===1,'學生姓名應在班別與教練下方獨立顯示');
   $('auditMore').click();await settle();
   const history=detail().querySelector('.auditWeekHistory');
   assert(history&&!history.open&&history.querySelectorAll('li').length===1,'較早操作應預設收合且只顯示其他紀錄');
   history.open=true;
   assert(history.textContent.includes('older@example.test')&&history.textContent.includes('新增')&&!history.textContent.includes(email)&&!history.textContent.includes('刪除'),'歷程重複本次操作或缺少先前紀錄');
+  const added=$('auditWeekCalendar').querySelector('.auditWeekEvent.create');added.click();
+  assert(detail().querySelector('.auditWeekName').textContent==='兒童團體班'&&detail().querySelector('.auditWeekStudents').textContent==='學生：<b>甲</b>、乙'&&!detail().querySelector('.auditWeekStudents b'),'課名和多人姓名須分開，且不得顯示編號或 HTML');
  });
  await test('每筆刪除和課程歷程都標示自己的帳號，不誤認其他操作者',async()=>{
   cloudAdmin=true;cloudUser='current-user';
