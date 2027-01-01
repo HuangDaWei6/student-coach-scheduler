@@ -717,6 +717,7 @@ body.calFullscreenLock{overflow:hidden}
   <div class="row cloudLeft">
    <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
    <button class="btn sm" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>使用說明</span></button>
+   <button class="btn sm" type="button" id="cloudUpgrade" hidden>升級課程儲存</button>
   </div>
   <div class="row cloudActions">
    <button class="btn sm" type="button" id="cloudPassword" hidden>變更密碼</button>
@@ -971,6 +972,7 @@ function setCloudWorkspace(visible){
  document.querySelector('.pill').textContent=visible?(cloudCanEdit?'雲端共用 · 可編輯':'雲端共用 · 唯讀'):'雲端排課';
 }
 function clearCloudWorkspace(){
+ $('cloudUpgrade').hidden=true;
  sideDrafts.clear();
  delete $('side').dataset.draftKey;
  cloudRevision=null;
@@ -1146,7 +1148,8 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    return;
   }
   if(!cloudResult.ok)throw cloudResult.err;
-  const {data,editable}=cloudResult.value;
+  const {data,editable,legacy=false}=cloudResult.value;
+  $('cloudUpgrade').hidden=!editable||!legacy;
   const roleChanged=editable!==cloudCanEdit;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
   if(cloudRevision===null||data.revision>cloudRevision||manual||roleChanged){
@@ -1193,7 +1196,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   }
  }
 }
-async function commitCloud(next){
+async function commitCloud(next,restoring=false){
  if(saving||!cloudUser||cloudRevision===null)return false;
  if(!cloudCanEdit){toast('此帳號只能查看資料。');return false}
  if(cloudOutdated){toast('請先點選「更新」取得最新資料，再重新送出。');return false}
@@ -1202,7 +1205,7 @@ async function commitCloud(next){
  saving=true;
  document.body.inert=true;
  try{
-  const data=await cloud.save(cloudRevision,validate(next));
+  const data=await cloud.save(cloudRevision,validate(next),validate(db),{replace:restoring});
   if(user!==cloudUser)return false;
   if(data===null){
    cloudOutdated=true;
@@ -1212,13 +1215,19 @@ async function commitCloud(next){
    toast(message);
    return false;
   }
-  cloudRevision=data;
+  cloudRevision=typeof data==='number'?data:data.revision;
   cloudLastSyncedAt=Date.now();
-  db=next;
+  db=typeof data==='number'?next:validate(data.records);
+  $('cloudUpgrade').hidden=true;
   cloudMessage('');
   return true;
  }catch(err){
   if(user!==cloudUser)return false;
+  if(err.code==='storage-upgrade-required'){
+   cloudMessage('請管理者先發布新版 Firestore 規則，再重試儲存。原資料與輸入皆保留。');
+   toast('尚未開通新版儲存權限，原輸入已保留。');
+   return false;
+  }
   if(err.code==='permission-denied'){
    permissionDenied=true;
    cloudCanEdit=false;
@@ -1262,33 +1271,26 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const workspace=firestoreSdk.doc(firestore,'scheduler','shared');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=1');
+ const store=createSchedulerStore(firestoreSdk,firestore,{
+  validate,makeId:freshId,
+  confirmMerge:(changes,merged,planned)=>{
+   const known=new Set(findDraftConflicts(changes,planned.schedules));
+   const added=findDraftConflicts(changes,merged.schedules).filter(message=>!known.has(message));
+   return !added.length||window.confirm('其他人的最新排課與這次變更有時段重疊：\n'+added.slice(0,8).join('\n')+'\n\n仍要儲存嗎？');
+  },
+  onMigration:(done,total)=>cloudMessage('正在核對課程儲存資料（'+done+'/'+total+'），請勿關閉頁面…')
+ });
  cloud={
-  async read(uid){
-   const membership=firestoreSdk.doc(firestore,'schedulerMembers',uid);
-   const [snapshot,member]=await Promise.all([
-    firestoreSdk.getDocFromServer(workspace),
-    firestoreSdk.getDocFromServer(membership)
-   ]);
-   return {
-    data:snapshot.data()??{revision:0,records:{students:[],coaches:[],schedules:[]}},
-    editable:member.data()?.canEdit===true
-   };
-  },
-  save(expected,records){
-   return firestoreSdk.runTransaction(firestore,async tx=>{
-    const snapshot=await tx.get(workspace);
-    if((snapshot.data()?.revision??0)!==expected)return null;
-    const revision=expected+1;
-    tx.set(workspace,{revision,records});
-    return revision;
-   });
-  },
+  read:uid=>store.read(uid),
+  save:(expected,records,baseline,options)=>store.save(cloudUser,expected,records,baseline,options),
+  reset:()=>store.reset(),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
  };
  authSdk.onAuthStateChanged(auth,account=>{
+  store.reset();
   cloudUser=account?.uid??null;
   cloudRead=null;
   cloudReadManual=false;
@@ -1355,6 +1357,13 @@ async function initializeCloud(config){
  });
  $('cloudRefresh').addEventListener('click',()=>{
   refreshCloud(true,true,true);
+ });
+ $('cloudUpgrade').addEventListener('click',async()=>{
+  if(hasCloudDraft()){toast('請先儲存或關閉編輯中的內容，再升級課程儲存。');return}
+  if(await commitCloud(db)){
+   render();
+   toast('課程已完成逐筆轉換與核對，原始資料快照已保留。');
+  }
  });
  setInterval(()=>refreshCloud(),20000);
  setInterval(()=>checkAppUpdateInBackground(),APP_VERSION_CHECK_INTERVAL);
@@ -1483,7 +1492,7 @@ async function commit(next,restoring=false,form=null){
   const conflicts=findDraftConflicts(changed,next.schedules);
   if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
  }
- if(cloud)return commitCloud(next);
+ if(cloud)return commitCloud(next,restoring);
  if(sessionOnly){db=next;return true}
  if(readFailed&&!restoring){showSaveError(form);return false}
  saving=true;

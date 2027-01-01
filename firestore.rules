@@ -6,6 +6,16 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid));
     }
 
+    function isEditor() {
+      return isMember()
+        && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('canEdit', false) == true;
+    }
+
+    function isBackupReader() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/schedulerBackupReaders/$(request.auth.uid));
+    }
+
     function validWorkspace() {
       let workspace = request.resource.data;
       return workspace.keys().hasOnly(['revision', 'records'])
@@ -17,12 +27,86 @@ service cloud.firestore {
         && workspace.records.schedules is list;
     }
 
+    match /schedulerMembers/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
     match /scheduler/shared {
-      allow get: if isMember();
-      allow create: if isMember() && validWorkspace()
-        && request.resource.data.revision == 1;
-      allow update: if isMember() && validWorkspace()
-        && request.resource.data.revision == resource.data.revision + 1;
+      allow get: if isMember() || isBackupReader();
+      allow create: if isEditor() && request.resource.data.revision == 1
+        && (validWorkspace() || (validV2() && readyGeneration()));
+      allow update: if isEditor()
+        && request.resource.data.revision == resource.data.revision + 1
+        && ((resource.data.get('schemaVersion', 1) != 2 && validWorkspace())
+          || (validV2() &&
+            ((resource.data.get('schemaVersion', 1) == 2 && request.resource.data.generation == resource.data.generation)
+            || (readyGeneration() && (resource.data.get('schemaVersion', 1) == 2
+              || getAfter(/databases/$(database)/documents/scheduler/legacy).data == resource.data)))));
+    }
+
+    function shared() {
+      return get(/databases/$(database)/documents/scheduler/shared).data;
+    }
+
+    function sharedAfter() {
+      return getAfter(/databases/$(database)/documents/scheduler/shared).data;
+    }
+
+    function validV2() {
+      let m = request.resource.data;
+      return m.keys().hasOnly(['schemaVersion', 'revision', 'generation', 'students', 'coaches'])
+        && m.schemaVersion == 2 && m.revision is int && m.revision > 0
+        && m.generation is string && m.generation.size() > 0
+        && m.students is list && m.coaches is list;
+    }
+
+    function readyGeneration() {
+      let m = request.resource.data;
+      let g = getAfter(/databases/$(database)/documents/scheduler/shared/generations/$(m.generation)).data;
+      return g.ready == true && g.baseRevision == m.revision - 1;
+    }
+
+    // Immutable pre-migration archive, preserving the original complete workspace.
+    match /scheduler/legacy {
+      allow get: if isMember() || isBackupReader();
+      allow create: if isEditor() && sharedAfter().schemaVersion == 2
+        && ((!exists(/databases/$(database)/documents/scheduler/shared)
+            && request.resource.data == {'revision': 0, 'records': {'students': [], 'coaches': [], 'schedules': []}})
+          || (shared().get('schemaVersion', 1) != 2 && request.resource.data == shared()));
+    }
+
+    match /scheduler/shared/generations/{generation} {
+      allow read: if isMember() || isBackupReader();
+      allow create: if isEditor() && request.resource.data.keys().hasOnly(['ready', 'baseRevision'])
+        && request.resource.data.ready == false
+        && request.resource.data.baseRevision == (exists(/databases/$(database)/documents/scheduler/shared) ? shared().revision : 0);
+      allow update: if isEditor() && resource.data.ready == false
+        && request.resource.data.keys().hasOnly(['ready', 'baseRevision', 'count'])
+        && request.resource.data.ready == true
+        && request.resource.data.baseRevision == resource.data.baseRevision
+        && request.resource.data.count is int && request.resource.data.count >= 0
+        && sharedAfter().generation == generation
+        && sharedAfter().revision == resource.data.baseRevision + 1;
+    }
+
+    match /scheduler/shared/generations/{generation}/schedules/{id} {
+      allow read: if isMember() || isBackupReader();
+      allow create, update: if isEditor() && validLessonEnvelope(generation);
+      // Physical deletes are denied; revisioned tombstones retain deletion events.
+    }
+
+    function validLessonEnvelope(generation) {
+      let d = request.resource.data;
+      let g = get(/databases/$(database)/documents/scheduler/shared/generations/$(generation)).data;
+      return d.keys().hasOnly(['revision', 'deleted', 'record'])
+        && d.revision is int && d.deleted is bool && d.record is map
+        && d.record.id is string && d.record.id.size() > 0
+        && ((g.ready == false && d.revision == g.baseRevision + 1
+            && (!exists(/databases/$(database)/documents/scheduler/shared) || shared().get('generation', '') != generation))
+          || (shared().get('schemaVersion', 1) == 2 && shared().generation == generation
+            && sharedAfter().generation == generation
+            && sharedAfter().revision == shared().revision + 1
+            && d.revision == sharedAfter().revision));
     }
   }
 }

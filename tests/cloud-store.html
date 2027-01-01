@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>儲存轉換測試</title>
+<h1>儲存轉換測試（虛構資料，不連線 Firebase）</h1><pre id="results">執行中…</pre>
+<script type="module">
+import {createSchedulerStore} from '../scheduler-store.js';
+import {runCloudStoreTests} from './cloud-store.js';
+try{
+ const results=await runCloudStoreTests(createSchedulerStore);
+ document.getElementById('results').textContent=results.join('\n');
+ document.title=results.every(s=>s.startsWith('PASS'))?'PASS 儲存轉換測試':'FAIL 儲存轉換測試';
+}catch(err){document.getElementById('results').textContent=err.stack;document.title='FAIL 儲存轉換測試'}
+</script></html>

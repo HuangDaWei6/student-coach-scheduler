@@ -131,6 +131,17 @@
   window.confirm=()=>false;await confirmAiScheduleDraft(0,'draft');assert(saves===0&&draft.status==='pending','AI 取消撞課後仍寫入');
   window.confirm=()=>true;await confirmAiScheduleDraft(0,'draft');assert(saves===1&&draft.status==='saved','AI 確認撞課後未儲存');
  });
+ await test('新版儲存結果保留其他人課程，整份還原會傳遞取代旗標',async()=>{
+  const existing=lesson('a'),remote=lesson('remote',{time:'15:00'});db.schedules=[existing];
+  cloudUser='test';cloudCanEdit=true;cloudRevision=2;let captured;
+  cloud={save:async(expected,next,baseline,options)=>{
+   captured={expected,baseline,options};
+   return {revision:3,records:{...next,schedules:[...next.schedules,remote]}};
+  }};
+  assert(await commit({...db,schedules:[{...existing,notes:'changed'}]},true),'新版儲存失敗');
+  assert(cloudRevision===3&&db.schedules.some(s=>s.id==='remote'),'他人的課程未保留');
+  assert(captured.options.replace===true&&captured.baseline.schedules[0].notes==='','缺少還原旗標或原始資料');
+ });
  await test('離開頁面偵測包含暫存頁籤草稿；帳號清除不留下草稿',()=>{
   click('selectCreateMode');type($('side').querySelector('[name="notes"]'),'離開提醒');
   click('students');assert(hasUnsavedInput(),'未偵測暫存頁籤草稿');

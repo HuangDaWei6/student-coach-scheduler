@@ -1,0 +1,30 @@
+name: Daily scheduler backup
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+      timezone: Asia/Taipei
+  workflow_dispatch:
+
+concurrency:
+  group: scheduler-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Back up Firestore and rotate release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_BACKUP_EMAIL: ${{ secrets.FIREBASE_BACKUP_EMAIL }}
+          FIREBASE_BACKUP_PASSWORD: ${{ secrets.FIREBASE_BACKUP_PASSWORD }}
+        run: python3 backup.py
