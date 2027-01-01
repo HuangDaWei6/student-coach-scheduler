@@ -313,7 +313,7 @@
  await test('每筆刪除和課程歷程都標示自己的帳號，不誤認其他操作者',async()=>{
   cloudAdmin=true;cloudUser='current-user';
   cloud={listAuditLogs:async()=>({done:true,rows:[
-   {uid:'current-user',email:'editor@example.test',revision:3,items:[
+   {uid:'current-user',email:'editor@example.test',at:new Date(2027,0,2,0,14,51),revision:3,items:[
     {t:'lesson',a:'delete',label:'第一堂',ids:['l1']},{t:'lesson',a:'delete',label:'第二堂',ids:['l2']}
    ]},
    {uid:'other-user',revision:2,items:[{t:'lesson',a:'update',label:'第一堂',ids:['l1']}]},
@@ -327,6 +327,9 @@
   }
   const history=first.querySelector('details.auditHistory');history.open=true;
   assert(history.querySelector('.auditSelf')?.getClientRects().length,'展開課程歷程後未顯示自己的操作');
+  const cardTime=first.closest('.auditCard').querySelector('.auditTime').textContent;
+  const historyMeta=history.querySelector('.auditSelf').closest('.auditHistoryMeta').textContent;
+  assert(/\b00:14$/.test(cardTime)&&/\b00:14(?!:)/.test(historyMeta),'操作紀錄及課程歷程應只顯示時分');
   assert(!other.querySelector(':scope > .auditItemActor .auditSelf')&&other.querySelector(':scope > .auditItemActor').textContent.includes('other-user'),'其他帳號被誤標為你或沒有後備識別');
   assert(unknown.querySelector(':scope > .auditItemActor').textContent==='操作者：未記錄','缺少身分的紀錄被錯誤歸屬');
  });

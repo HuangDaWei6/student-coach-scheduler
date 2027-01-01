@@ -5419,6 +5419,9 @@ function auditActorHtml(row){
  const self=!!cloudUser&&row.uid===cloudUser;
  return '<p class="auditItemActor">操作者：'+(self?'<span class="auditSelf">你</span>':'')+'<b>'+e(account||'未記錄')+'</b></p>';
 }
+function auditTimeLabel(at){
+ return at?.toLocaleString('zh-TW',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})||'時間待確認';
+}
 function auditHistory(item){
  if(item.t!=='lesson'||!item.ids?.length)return '';
  const ids=new Set(item.ids),events=[];
@@ -5427,10 +5430,10 @@ function auditHistory(item){
  }
  events.sort((a,b)=>(a.row.revision??0)-(b.row.revision??0)||(a.row.at?.getTime()||0)-(b.row.at?.getTime()||0));
  const sequence=events.map(v=>AUDIT_VERBS[v.item.a]||v.item.a).join(' → ');
- return '<details class="auditHistory"><summary>'+(item.ids.length>1?'這批課程':'同一課程')+'歷程 · '+events.length+' 次異動<br><span>'+e(sequence)+'</span></summary><p class="auditItemNote">依目前已載入的紀錄，由舊到新排列；可載入更多查找較早的操作。批次操作包含所選課程的交集。</p><ol>'+events.map(v=>'<li><div class="auditHistoryMeta"><span class="auditBadge '+(Object.hasOwn(AUDIT_VERBS,v.item.a)?v.item.a:'')+'">'+e(AUDIT_VERBS[v.item.a]||v.item.a)+'</span> '+e(v.row.at?.toLocaleString('zh-TW',{hour12:false})||'時間待確認')+auditActorHtml(v.row)+'</div><div class="auditItemLabel">'+e(auditClean(v.item.label))+'</div>'+auditDiffHtml(v.item)+'</li>').join('')+'</ol></details>';
+ return '<details class="auditHistory"><summary>'+(item.ids.length>1?'這批課程':'同一課程')+'歷程 · '+events.length+' 次異動<br><span>'+e(sequence)+'</span></summary><p class="auditItemNote">依目前已載入的紀錄，由舊到新排列；可載入更多查找較早的操作。批次操作包含所選課程的交集。</p><ol>'+events.map(v=>'<li><div class="auditHistoryMeta"><span class="auditBadge '+(Object.hasOwn(AUDIT_VERBS,v.item.a)?v.item.a:'')+'">'+e(AUDIT_VERBS[v.item.a]||v.item.a)+'</span> '+e(auditTimeLabel(v.row.at))+auditActorHtml(v.row)+'</div><div class="auditItemLabel">'+e(auditClean(v.item.label))+'</div>'+auditDiffHtml(v.item)+'</li>').join('')+'</ol></details>';
 }
 function auditRowHtml(row){
- const when=row.at?row.at.toLocaleString('zh-TW',{hour12:false}):'時間待確認';
+ const when=auditTimeLabel(row.at);
  const items=(row.items||[]).map(item=>{
   return '<section class="auditItem"><div class="auditItemTop"><span class="auditBadge '+(Object.hasOwn(AUDIT_VERBS,item.a)?item.a:'')+'">'+e(AUDIT_VERBS[item.a]||item.a)+'</span><b>'+e(AUDIT_TYPES[item.t]||item.t)+'</b></div><h4 class="auditItemLabel auditItemTitle">'+e(auditClean(item.label)||'未記錄對象名稱')+'</h4>'+auditActorHtml(row)+(item.n>1?'<p class="auditBatch"><strong>批次 '+e(item.n)+' 堂</strong>'+(item.range?' · '+e(item.range):'')+'｜以下為代表課程明細</p>':'')+auditDiffHtml(item)+auditHistory(item)+(item.t==='lesson'&&!item.ids?.length?'<p class="auditItemNote">舊版紀錄未保留課程關聯，無法可靠串接歷程。</p>':'')+'</section>';
  }).join('');
