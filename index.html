@@ -810,10 +810,13 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditCardHead strong{margin:0;font-size:12px}
 .auditTime{margin-inline-start:auto}
 .auditLessonItem{padding:8px 10px}
-.auditLesson{--audit-accent:#6b7191;--audit-tint:#f6f7fb;padding:8px 10px;border-inline-start:3px solid var(--audit-accent);border-radius:8px;background:var(--audit-tint);font-size:13px;overflow-wrap:anywhere}
-.auditLesson.create,.auditWeekDetail[data-audit-tone=create]{--audit-accent:#2e8b67;--audit-tint:#f0faf5}
-.auditLesson.update,.auditWeekDetail[data-audit-tone=update]{--audit-accent:#ac771f;--audit-tint:#fffaee}
-.auditLesson.delete,.auditWeekDetail[data-audit-tone=delete]{--audit-accent:#b74e60;--audit-tint:#fff4f5}
+.auditLesson{--audit-accent:var(--audit-action-accent,#6b7191);--audit-tint:#f6f7fb;padding:8px 10px;border-inline-start:3px solid var(--audit-accent);border-radius:8px;background:var(--audit-tint);font-size:13px;overflow-wrap:anywhere}
+.auditLesson.create,[data-audit-tone=create]{--audit-action-accent:#2e8b67}
+.auditLesson.update,[data-audit-tone=update]{--audit-action-accent:#ac771f}
+.auditLesson.delete,[data-audit-tone=delete]{--audit-action-accent:#b74e60}
+.auditLesson.create{--audit-tint:#f0faf5}
+.auditLesson.update{--audit-tint:#fffaee}
+.auditLesson.delete{--audit-tint:#fff4f5}
 .auditLessonHead,.auditLessonTags{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .auditLessonHead h4{margin:0;font-size:14px;color:#23283e}
 .auditLessonTags{margin-top:4px}
@@ -847,10 +850,10 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekLane.weekend{background:repeating-linear-gradient(to bottom,#faf9ff 0 39px,#eaedf6 39px 40px)}
 .auditWeekTimes span{display:block;height:40px;padding:2px 4px;color:#52607a;text-align:right}
 .auditWeekEvent{position:absolute;inset-inline:2px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;border:1px solid var(--audit-accent);padding:2px 4px;color:#202843;font:inherit;font-size:11px;line-height:1.2;text-align:left;overflow:hidden;cursor:pointer}
-.auditWeekEvent.auditStackEvent,.auditStackLegend,.auditWeekDetail[data-audit-tone=stack]{--audit-accent:#6746aa;--audit-tint:#f0e9fc}
+.auditWeekEvent.auditStackEvent,.auditStackLegend{--audit-accent:#6746aa;--audit-tint:#f0e9fc}
 .auditStackLegend{background:var(--audit-tint);color:var(--audit-accent)}
-.auditWeekEvent[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--audit-accent)}
-.auditWeekEvent:focus-visible{outline:2px solid #423695;outline-offset:-2px;z-index:1}
+.auditWeekEvent[aria-pressed=true]{border-color:var(--audit-action-accent,var(--audit-accent));box-shadow:inset 0 0 0 3px var(--audit-action-accent,var(--audit-accent))}
+.auditWeekEvent:focus-visible{outline:2px solid var(--audit-action-accent,#423695);outline-offset:-2px;z-index:1}
 .auditWeekEvent span,.auditWeekEvent strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .auditWeekEvent .auditStackHead{display:flex;justify-content:space-between;align-items:baseline;gap:3px;width:100%;line-height:1.28}
 .auditStackTotal{color:#505b75;font-size:10px;font-weight:600}
@@ -862,7 +865,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditStackCount .auditStackShort{display:none}
 .auditWeekEvent .auditStackContext{margin-top:3px;color:#525b73;font-size:10px;line-height:1.2}
 .auditWeekDetail{min-width:0;padding:12px;background:#fafaff;border-inline-start:1px solid #dfe3ef;border-radius:0 10px 10px 0;overflow-wrap:anywhere;font-size:13px}
-.auditWeekDetail[data-audit-tone]{box-shadow:inset 0 0 0 4px var(--audit-accent,#6b7191)}
+.auditWeekDetail[data-audit-tone]{box-shadow:inset 0 0 0 4px var(--audit-action-accent,#6b7191)}
 .auditWeekDetail p,.auditWeekDetail h4{margin:0}
 .auditWeekDetail .auditWeekSlot{margin-top:5px;font-size:15px;line-height:1.45;color:#23283e}
 .auditWeekDetail .auditWeekName{font-weight:600;margin-top:3px}
@@ -874,7 +877,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekDetail .auditWeekOverlapTitle{margin:0 0 8px;color:#525b73;font-weight:600}
 .auditWeekEntries{display:grid;gap:8px;list-style:none;padding:0;margin:0}
 .auditWeekEntry{min-width:0;padding:8px;border:1px solid #e4e6f0;border-inline-start:3px solid transparent;border-radius:8px;background:#fff}
-.auditWeekEntry[aria-current=true]{border-inline-start-color:#6151b7;background:#f8f6ff}
+.auditWeekEntry[aria-current=true]{border-inline-start-color:var(--audit-action-accent,#6151b7);background:#f8f6ff}
 .auditWeekEntry .auditWeekMeta{margin-bottom:6px;padding-bottom:5px}
 .auditWeekEntryPick{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .auditWeekBatch{margin-top:5px;color:#525b73;font-size:12px}
@@ -5915,12 +5918,14 @@ function auditShowWeekDetail(key,scroll=false){
  if(!detail)return;
  const changed=state.selectedWeekCard!==key;
  state.selectedWeekCard=card?key:null;
+ const tone=card?auditActionClass(card.item):'';
  const calendar=$('auditWeekCalendar');
  let selected;
  calendar.querySelectorAll('[data-audit-slot]').forEach(btn=>{
   const active=btn.dataset.auditSlot===card?.group.key;
   btn.setAttribute('aria-pressed',String(active));
-  if(active)selected=btn;
+  if(active){btn.dataset.auditTone=tone;selected=btn}
+  else delete btn.dataset.auditTone;
  });
  updateAuditEventNavigation();
  if(!card){
@@ -5931,7 +5936,7 @@ function auditShowWeekDetail(key,scroll=false){
   return;
  }
  const {group}=card,overlap=group.cards.length>1,reused=detail.dataset.auditGroup===group.key;
- detail.dataset.auditTone=overlap?'stack':auditActionClass(card.item);
+ detail.dataset.auditTone=tone;
  if(!reused){
   detail.dataset.auditGroup=group.key;
   detail.classList.toggle('hasOverlap',overlap);

@@ -451,6 +451,7 @@
   assert(arrow($('auditFrom'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'日期欄內的方向鍵誤切異動');
   scroller().focus();
   assert(!arrow(scroller(),'ArrowRight')&&heading().startsWith(monday+' 14:00')&&range().includes('03/08'),'右鍵必須切到同週較新的異動，不應切到下週');
+  assert($('auditWeekDetail').dataset.auditTone==='delete'&&getComputedStyle(group).borderTopColor==='rgb(183, 78, 96)','鍵盤選到刪除時，重疊卡及明細應一起切換刪除色');
   const batchPicker=activeDetail().querySelector('.auditWeekBatch'),position=$('auditWeekPosition').textContent;
   batchPicker.open=true;
   const batchButtons=batchPicker.querySelectorAll('[data-audit-batch-slot]');
@@ -493,7 +494,11 @@
   assert($('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li').length===3,'點卡仍須看到三筆完整異動');
   assert(card.getAttribute('aria-pressed')==='true'&&getComputedStyle(card).boxShadow.includes('0px 0px 0px 3px'),'選中的重疊異動應加粗內框');
   const detailRing=()=>getComputedStyle($('auditWeekDetail')).boxShadow;
-  assert(detailRing().includes(getComputedStyle(card).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'多筆明細應有與週曆卡同色的粗框');
+  assert(getComputedStyle(card).borderTopColor===getComputedStyle(ordinary).borderTopColor&&detailRing().includes(getComputedStyle(card).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'選到新增時，左右粗框都應使用新增色');
+  $('auditWeekDetail').querySelector('.auditWeekEntryPick:has(.auditBadge.update)').click();
+  const updatedFrame=getComputedStyle(card).borderTopColor;
+  assert(updatedFrame==='rgb(172, 119, 31)'&&detailRing().includes(updatedFrame)&&getComputedStyle($('auditWeekDetail').querySelector('.auditWeekEntry[aria-current="true"]')).borderInlineStartColor===updatedFrame,'同一張多筆卡選到修改時，左右框應切換為修改色');
+  assert(getComputedStyle(card).backgroundColor===getComputedStyle(sameAction).backgroundColor,'切換異動時多筆卡的底色仍應保持一致');
   ordinary.click();
   assert(getComputedStyle(card).boxShadow==='none'&&getComputedStyle(ordinary).boxShadow.includes('0px 0px 0px 3px'),'加粗框應隨選取切換到單筆異動');
   assert(detailRing().includes(getComputedStyle(ordinary).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'右側粗框應隨所選卡片變色');
