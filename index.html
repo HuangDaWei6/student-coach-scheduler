@@ -3834,7 +3834,7 @@ function renderAiDraftCard(draft,msgIdx){
     '<div class="aiDraftChipsBox">'+
      (studentChips?'<div class="aiDraftChips">'+studentChips+'</div>':'')+
      (quickStudents?'<div class="aiDraftQuickRow"><span>快速加入：</span>'+quickStudents+'</div>':'')+
-     '<input type="text" class="aiDraftControl" list="'+stuListId+'" autocomplete="off" data-ai-draft-field="addStudent" '+dataAttrs+' placeholder="'+e(stuPlaceholder)+'"'+(availableStudents.length?'':' disabled')+'>'+stuDatalist+'
+     '<input type="text" class="aiDraftControl" list="'+stuListId+'" autocomplete="off" data-ai-draft-field="addStudent" '+dataAttrs+' placeholder="'+e(stuPlaceholder)+'"'+(availableStudents.length?'':' disabled')+'>'+stuDatalist+
     '</div>'+
     ((draft.studentNotices||[]).map(n=>'<span class="aiDraftHint">'+e(n)+'</span>').join(''))+
    '</div>'+
