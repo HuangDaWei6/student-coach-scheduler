@@ -624,6 +624,7 @@ body.calFullscreenLock{overflow:hidden}
 .aiDraftRow strong{min-width:0;overflow-wrap:anywhere;color:#1e233a;font-weight:700}
 .aiDraftForm{display:grid;gap:8px;min-width:0}
 .aiDraftPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.aiDraftRangeBtn{text-align:left;cursor:pointer}
 .aiDraftField{display:grid;gap:3px;min-width:0;max-width:100%}
 .aiDraftControl[type=date]{display:block;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:34px;text-align:left}
 .aiDraftForm{min-width:0;max-width:100%;overflow:hidden}
@@ -3795,7 +3796,7 @@ function renderAiDraftCard(draft,msgIdx){
    }
   }
   const pairsHtml=isCampDr
-   ?'<div class="aiDraftPair">'+dateField+endField+'</div><div class="aiDraftPair">'+timeField+durField+'</div>'+campChipsHtml
+   ?'<div class="aiDraftField'+((evalRes.missingKeys.has('date')||evalRes.missingKeys.has('weeks'))?' missing':'')+'"><label>起始～結束日期 <em>*</em></label><button type="button" class="aiDraftControl aiDraftRangeBtn" data-act="aiDraftRangePicker" '+dataAttrs+' aria-haspopup="dialog">'+e(formatCampDateRange(draft.date,draft.campEndDate))+'</button>'+(draft.dateNotice?'<span class="aiDraftHint">'+e(draft.dateNotice)+'</span>':'')+'</div><div class="aiDraftPair">'+timeField+durField+'</div>'+campChipsHtml
    :'<div class="aiDraftPair">'+dateField+timeField+'</div><div class="aiDraftPair">'+durField+weeksField+'</div>';
   const formHtml='<div class="aiDraftForm">'+
    '<div class="aiDraftField">'+
@@ -5954,6 +5955,23 @@ document.addEventListener('click',ev=>{
   const mIdx=Number(btn.dataset.msgIdx),dId=btn.dataset.draftId||'';
   const draft=findAiDraft(mIdx,dId);
   if(draft&&draft.status==='pending'){draft.editing=!draft.editing;rerenderAiDraftCard(mIdx,dId)}
+  return;
+ }
+ if(act==='aiDraftRangePicker'){
+  const draft=findAiDraft(Number(btn.dataset.msgIdx),btn.dataset.draftId||'');
+  if(!draft)return;
+  const msgIdx=Number(btn.dataset.msgIdx),draftId=btn.dataset.draftId||'';
+  pickerPreviousFocus=btn;
+  openDateRangePicker({
+   title:'選擇起始與結束日期',
+   start:validDate(draft.date)?draft.date:defaultCampMonday(),
+   end:validDate(draft.campEndDate)?draft.campEndDate:defaultCampEndDate(validDate(draft.date)?draft.date:defaultCampMonday()),
+   min:today(),
+   onSelect:(start,end)=>{
+    updateAiDraftField(msgIdx,draftId,'date',start,{rerender:false});
+    updateAiDraftField(msgIdx,draftId,'campEndDate',end);
+   }
+  });
   return;
  }
  if(act==='aiDraftSetMode'){
