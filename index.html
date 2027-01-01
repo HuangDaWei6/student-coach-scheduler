@@ -1001,7 +1001,8 @@ function hasUnsavedInput(){
 }
 function requestCloseModal(){
  const form=$('dialogBody').querySelector('form');
- if(form&&formHasUnsavedInput(form)&&!window.confirm('尚有未儲存的輸入，確定放棄並關閉嗎？'))return;
+ const skipConfirm=form&&form.dataset.group==='schedules'&&!form.dataset.id;
+ if(form&&!skipConfirm&&formHasUnsavedInput(form)&&!window.confirm('尚有未儲存的輸入，確定放棄並關閉嗎？'))return;
  closeModal();
 }
 window.addEventListener('beforeunload',ev=>{
@@ -2043,7 +2044,10 @@ function openCreateFromCalendar(date,time=''){
  if(!canEdit()||!validDate(date))return;
  const draft={date};
  if(validLessonTime(time)&&selectableLessonTime(date,time))draft.time=time;
+ const previousMode=createScheduleType;
+ createScheduleType='personal';
  openModal('新增課程',makeForm('schedules',null,draft));
+ createScheduleType=previousMode;
  refreshCampPreview($('dialogBody').querySelector('form'));
 }
 function makeForm(group,item,draft=null){
