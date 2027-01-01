@@ -624,7 +624,9 @@ body.calFullscreenLock{overflow:hidden}
 .aiDraftRow strong{min-width:0;overflow-wrap:anywhere;color:#1e233a;font-weight:700}
 .aiDraftForm{display:grid;gap:8px;min-width:0}
 .aiDraftPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
-.aiDraftField{display:grid;gap:3px;min-width:0}
+.aiDraftField{display:grid;gap:3px;min-width:0;max-width:100%}
+.aiDraftControl[type=date]{display:block;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:34px;text-align:left}
+.aiDraftForm{min-width:0;max-width:100%;overflow:hidden}
 .aiDraftField>label,.aiDraftFieldLabel{font-size:11.5px;font-weight:700;color:#52607d;display:flex;align-items:center;gap:4px}
 .aiDraftField.missing>label,.aiDraftField.missing>.aiDraftFieldLabel{color:#b45309}
 .aiDraftField>label em,.aiDraftFieldLabel em{font-style:normal;color:#cb5353;font-weight:800}
@@ -3610,7 +3612,9 @@ function updateAiDraftField(msgIdx,draftId,fieldName,value,{rerender=true}={}){
  if(!draft||draft.kind!=='create'||draft.status!=='pending')return;
  if(fieldName==='mode'){
   if(value==='personal'||value==='group')draft.mode=value;
-  if(value==='personal')draft.groupPattern='regular';
+  if(value==='personal'||(value==='group'&&draft.mode!=='group'))draft.groupPattern='regular';
+  if(value==='regular'){draft.mode='group';draft.groupPattern='regular';}
+  if(value==='camp'){draft.mode='group';draft.groupPattern='camp';if(!validDate(draft.campEndDate)||draft.campEndDate<draft.date)draft.campEndDate=validDate(draft.date)?defaultCampEndDate(draft.date):'';}
  }else if(fieldName==='campEndDate'){
   draft.campEndDate=String(value||'').trim();
  }else if(fieldName==='date'){
@@ -3764,6 +3768,35 @@ function renderAiDraftCard(draft,msgIdx){
    ?'<option value="">+ 選擇加入學生…</option>'+availableStudents.map(st=>'<option value="'+e(st.id)+'">'+e(st.name)+'</option>').join('')
    :'<option value="">'+(db.students.length?'名單中的學生皆已加入':'尚無學生資料，請先至學生名單新增')+'</option>';
 
+  const isCampDr=isGroup&&draft.groupPattern==='camp';
+  const patternHtml='<div class="aiDraftField"><span class="aiDraftFieldLabel">排課方式 <em>*</em></span><div class="aiDraftModeToggle" role="group" aria-label="排課方式">'+
+   '<button type="button" class="aiDraftModeBtn'+(!isCampDr?' active':'')+'" data-act="aiDraftSetMode" data-mode="regular" '+dataAttrs+' aria-pressed="'+(!isCampDr)+'">常態班<small style="display:block;font-weight:500">每週固定日</small></button>'+
+   '<button type="button" class="aiDraftModeBtn group'+(isCampDr?' active':'')+'" data-act="aiDraftSetMode" data-mode="camp" '+dataAttrs+' aria-pressed="'+isCampDr+'">育樂營<small style="display:block;font-weight:500">連續幾天為一期</small></button>'+
+  '</div></div>';
+  const dateField='<div class="aiDraftField'+(evalRes.missingKeys.has('date')?' missing':'')+'"><label>'+(isCampDr?'起始日期':'上課日期')+' <em>*</em></label>'+
+   '<input type="date" class="aiDraftControl" min="'+today()+'" value="'+e(draft.date||'')+'" data-ai-draft-field="date" '+dataAttrs+'>'+(draft.dateNotice?'<span class="aiDraftHint">'+e(draft.dateNotice)+'</span>':'')+'</div>';
+  const timeField='<div class="aiDraftField'+(evalRes.missingKeys.has('time')?' missing':'')+'"><label>'+(isCampDr?'上課時間':'開始時間')+' <em>*</em></label>'+
+   '<select class="aiDraftControl" data-ai-draft-field="time" '+dataAttrs+'>'+lessonTimeOptions(timeDateForOpts,draft.time||'')+'</select>'+(draft.timeNotice?'<span class="aiDraftHint">'+e(draft.timeNotice)+'</span>':'')+'</div>';
+  const durField='<div class="aiDraftField'+(evalRes.missingKeys.has('duration')?' missing':'')+'"><label>課程時數</label>'+
+   '<select class="aiDraftControl" data-ai-draft-field="durationMinutes" '+dataAttrs+'>'+lessonDurationOptions(Number(draft.durationMinutes)||durationRange.min)+'</select></div>';
+  const endField='<div class="aiDraftField'+(evalRes.missingKeys.has('weeks')?' missing':'')+'"><label>結束日期 <em>*</em></label>'+
+   '<input type="date" class="aiDraftControl" min="'+e(draft.date||today())+'" value="'+e(draft.campEndDate||'')+'" data-ai-draft-field="campEndDate" '+dataAttrs+'></div>';
+  const weeksField='<div class="aiDraftField'+(evalRes.missingKeys.has('weeks')?' missing':'')+'"><label>總週數</label>'+
+   '<input type="number" class="aiDraftControl" min="1" max="52" step="1" value="'+e(draft.repeatWeeks||1)+'" data-ai-draft-field="repeatWeeks" '+dataAttrs+'></div>';
+  let campChipsHtml='';
+  if(isCampDr&&validDate(draft.date)&&validDate(draft.campEndDate)){
+   const plan=campPlanDates(draft.date,draft.campEndDate,campDateOverrides,campExtraDates);
+   if(plan&&!plan.tooLong){
+    const act=plan.items.filter(i=>i.active);
+    campChipsHtml='<div class="aiDraftField"><span class="aiDraftFieldLabel">排課日期（共 '+act.length+' 堂）</span><div class="campDateChips">'+
+     act.map(i=>'<span class="campDateChip">'+Number(i.date.slice(5,7))+'/'+Number(i.date.slice(8,10))+'('+weekdays[i.dow]+') ✓</span>').join('')+'</div></div>';
+   }else if(plan&&plan.tooLong){
+    campChipsHtml='<span class="aiDraftHint">單次育樂營區間最多 '+campMaxRangeDays+' 天</span>';
+   }
+  }
+  const pairsHtml=isCampDr
+   ?'<div class="aiDraftPair">'+dateField+endField+'</div><div class="aiDraftPair">'+timeField+durField+'</div>'+campChipsHtml
+   :'<div class="aiDraftPair">'+dateField+timeField+'</div><div class="aiDraftPair">'+durField+weeksField+'</div>';
   const formHtml='<div class="aiDraftForm">'+
    '<div class="aiDraftField">'+
     '<span class="aiDraftFieldLabel">課程類型 <em>*</em></span>'+
@@ -3772,31 +3805,9 @@ function renderAiDraftCard(draft,msgIdx){
      '<button type="button" class="aiDraftModeBtn group'+(draft.mode==='group'?' active':'')+'" data-act="aiDraftSetMode" data-mode="group" '+dataAttrs+' aria-pressed="'+(draft.mode==='group')+'">團體課</button>'+
     '</div>'+
    '</div>'+
+   (isGroup?patternHtml:'')+
    (isGroup?'<div class="aiDraftField"><label>團體課名稱</label><input type="text" class="aiDraftControl" data-ai-draft-field="courseName" '+dataAttrs+' value="'+e(draft.courseName||'')+'" placeholder="例如：週五兒童初階班（選填）"></div>':'')+
-   '<div class="aiDraftPair">'+
-    '<div class="aiDraftField'+(evalRes.missingKeys.has('date')?' missing':'')+'">'+
-     '<label>上課日期 <em>*</em></label>'+
-     '<input type="date" class="aiDraftControl" min="'+today()+'" value="'+e(draft.date||'')+'" data-ai-draft-field="date" '+dataAttrs+'>'+
-     (draft.dateNotice?'<span class="aiDraftHint">'+e(draft.dateNotice)+'</span>':'')+
-    '</div>'+
-    '<div class="aiDraftField'+(evalRes.missingKeys.has('time')?' missing':'')+'">'+
-     '<label>開始時間 <em>*</em></label>'+
-     '<select class="aiDraftControl" data-ai-draft-field="time" '+dataAttrs+'>'+lessonTimeOptions(timeDateForOpts,draft.time||'')+'</select>'+
-     (draft.timeNotice?'<span class="aiDraftHint">'+e(draft.timeNotice)+'</span>':'')+
-    '</div>'+
-   '</div>'+
-   '<div class="aiDraftPair">'+
-    '<div class="aiDraftField'+(evalRes.missingKeys.has('duration')?' missing':'')+'">'+
-     '<label>課程時數</label>'+
-     '<select class="aiDraftControl" data-ai-draft-field="durationMinutes" '+dataAttrs+'>'+lessonDurationOptions(Number(draft.durationMinutes)||durationRange.min)+'</select>'+
-    '</div>'+
-    '<div class="aiDraftField'+(evalRes.missingKeys.has('weeks')?' missing':'')+'">'+
-     (isGroup&&draft.groupPattern==='camp'
-      ?'<label>結束日期 <em>*</em></label><input type="date" class="aiDraftControl" min="'+e(draft.date||today())+'" value="'+e(draft.campEndDate||'')+'" data-ai-draft-field="campEndDate" '+dataAttrs+'>'
-      :'<label>總週數</label>'+
-     '<input type="number" class="aiDraftControl" min="1" max="52" step="1" value="'+e(draft.repeatWeeks||1)+'" data-ai-draft-field="repeatWeeks" '+dataAttrs+'>')+
-    '</div>'+
-   '</div>'+
+   pairsHtml+
    '<div class="aiDraftField'+(evalRes.missingKeys.has('coach')?' missing':'')+'">'+
     '<label>授課教練</label>'+
     '<select class="aiDraftControl" data-ai-draft-field="coachId" '+dataAttrs+'>'+options(coachList,draft.coachId||'','（留白：待確認教練）')+'</select>'+
