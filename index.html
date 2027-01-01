@@ -82,6 +82,7 @@
 @media(prefers-reduced-motion:reduce){.tourSpot,.tourCard,.tourDot{transition:none}}
 #cloudRefresh{position:relative}
 #cloudRefresh.hasUpdate{background:#fff4db;border-color:#e09b28;color:#7c4605;box-shadow:0 2px 10px #d98a1c29}
+#cloudRefresh.hasUpdate{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:25;box-shadow:0 4px 16px #d98a1c55}
 #cloudRefresh.hasUpdate:hover:enabled{filter:none;background:#ffebbf;border-color:#cf8514}
 #cloudRefresh.hasUpdate::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#e5483b;border:2px solid #f6f7fb;box-shadow:0 0 0 0 #e5483b7a;animation:updatePulse 2s ease-out infinite}
 .updateBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:99px;background:#e5483b;color:white;font-size:10.5px;font-weight:700;line-height:1.35;letter-spacing:.2px}
