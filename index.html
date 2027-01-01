@@ -6988,12 +6988,11 @@ document.addEventListener('submit',async ev=>{
    return;
   }
   const model=form.elements.namedItem('model').value;
-  try{
-   localStorage.setItem(AI_PREFERENCES_KEY,JSON.stringify({
-    workerUrl:cfg.fromFile?cfg.localUrl:normalized,
-    model:isAiModelOption(model)?model:''
-   }));
-  }catch{toast('無法寫入本機瀏覽器儲存空間。');return}
+  if(!cfg.fromFile&&normalized!==cfg.localUrl){
+   try{localStorage.setItem(AI_PREFERENCES_KEY,JSON.stringify({workerUrl:normalized}))}
+   catch{toast('無法寫入本機瀏覽器儲存空間。');return}
+  }
+  aiModelOverride=isAiModelOption(model)?model:'';
   closeModal();
   renderAiAssistant();
   toast('已儲存本機 AI 設定。');
