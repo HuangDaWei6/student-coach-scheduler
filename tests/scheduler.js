@@ -377,10 +377,10 @@
  await test('Clicking a week timeline slot prefills date and snapped time',()=>{
   const date=addDaysIso(today(),10);
   calendarDate=date;calendarView='week';render();
-  const lane=$('content').querySelector('.weekDayLane[data-act="createFromCalendar"][data-date="'+date+'"]');
-  assert(lane,'找不到週檢視日欄');
-  lane.getBoundingClientRect=()=>({top:0,left:0,right:80,bottom:600,width:80,height:600,x:0,y:0,toJSON(){}});
-  lane.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:40,clientY:75}));
+  const lane=$('content').querySelector('.weekDayLane[data-date="'+date+'"]');
+  const slot=lane?.querySelector('.weekHourSlot[data-time="10:30"]');
+  assert(slot,'找不到週檢視 10:30 時段格');
+  slot.click();
   const first=$('dialogBody').querySelector('form');
   assert(!$('overlay').hidden&&first.elements.namedItem('mode')?.value==='personal','點擊後應預設個教課');
   assert(first.elements.namedItem('date').value===date,'週檢視未帶入日期');

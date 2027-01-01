@@ -475,11 +475,12 @@ body.calFullscreenLock{overflow:hidden}
 .weekDayLane:last-child{border-right:0}
 .weekDayLane.weekend{background-color:#fbfbfe}
 .weekDayLane.isToday{background-color:#f9f8ff}
-.day[data-act="createFromCalendar"],.weekDayLane[data-act="createFromCalendar"]{cursor:pointer}
+.day[data-act="createFromCalendar"]{cursor:pointer}
 .day[data-act="createFromCalendar"]:hover{background:#f3f1ff}
 .day.outside[data-act="createFromCalendar"]:hover{background:#eceef8}
-.weekDayLane[data-act="createFromCalendar"]:hover{background-color:#f4f3ff}
-.weekDayLane.isToday[data-act="createFromCalendar"]:hover{background-color:#f3f1ff}
+.weekHourSlot{position:absolute;left:0;right:0;z-index:1;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
+.weekHourSlot:hover:enabled{filter:none;background:#e4defc}
+.weekHourSlot:focus-visible{outline:2px solid #9a90ef;outline-offset:-2px}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
 .weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
@@ -4940,8 +4941,16 @@ function renderWeekBoard(rows,{first,last},showType,colors){
   }).join('');
   const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
    ?'<div class="weekNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"></div>':'';
-  const createAttr=canEdit()?' data-act="createFromCalendar" data-date="'+e(key)+'" title="點擊空白處新增課程"':'';
-  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'"'+createAttr+'>'+blocksHtml+nowLine+'</div>';
+  let slotsHtml='';
+  if(canEdit()){
+   const slotH=hourH/2;
+   for(let m=startHour*60;m<endHour*60;m+=30){
+    const t=pad(Math.floor(m/60))+':'+pad(m%60);
+    const top=((m-startHour*60)/60)*hourH;
+    slotsHtml+='<button type="button" class="weekHourSlot" data-act="createFromCalendar" data-date="'+e(key)+'" data-time="'+t+'" style="top:'+top+'px;height:'+slotH+'px" title="點擊新增 '+t+' 課程" aria-label="新增 '+dateLabel(date)+' '+t+' 課程"></button>';
+   }
+  }
+  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'" data-date="'+e(key)+'">'+slotsHtml+blocksHtml+nowLine+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll">'+headsHtml+untimedHtml+
   '<div class="weekBoardGrid" data-start-hour="'+startHour+'" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
@@ -6472,7 +6481,7 @@ document.addEventListener('click',ev=>{
  }
  if(act==='createFromCalendar'){
   const date=btn.dataset.date;
-  const time=btn.classList.contains('weekDayLane')?snapWeekBoardTime(btn,ev.clientY):'';
+  const time=btn.dataset.time||(btn.classList.contains('weekDayLane')?snapWeekBoardTime(btn,ev.clientY):'');
   openCreateFromCalendar(date,time);
   return;
  }
