@@ -172,6 +172,13 @@ body.calFullscreenLock{overflow:hidden}
 .coachHours .head .row{align-items:flex-end}
 .coachHours .head .pickerTrigger,.coachHours .head .btn{height:40px;border-radius:7px;font-size:13px}
 .coachHours .head .btn{padding:0 12px;white-space:nowrap}
+.coachExportList{display:grid;gap:6px;max-height:min(52dvh,360px);overflow:auto;margin:0;padding:2px 0 6px}
+.coachExportChoice{display:flex;align-items:center;gap:10px;width:100%;margin:0;border:1px solid #e4e7f0;border-radius:10px;padding:10px 12px;background:white;cursor:pointer;font-weight:500}
+.coachExportChoice:hover{background:#f8f9fe}
+.coachExportChoice:has(input:checked){border-color:#b5adeb;background:#f4f3ff;box-shadow:0 0 0 2px #584bcc22}
+.coachExportChoice input{accent-color:#584bcc;flex:none}
+.coachExportChoice .meta{margin-left:auto;text-align:right;font-size:12px;color:#626980;font-weight:500}
+.coachExportChoice .meta strong{display:block;color:#1e233a}
 @media(max-width:420px){.bar{gap:8px}.bar .row{gap:5px;flex-wrap:nowrap}.brand{font-size:19px;gap:8px}.logo{width:35px;height:35px}.pill{padding:4px 7px;white-space:nowrap}.tabs{gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;white-space:nowrap;gap:4px;font-size:12.5px;padding:10px 2px}.tabs button .ico{display:none}}
 .upcomingHeadMain{display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex:1;min-width:0}
 .upcomingHeadMain .analyticsHeadTitle{flex:0 0 auto}
@@ -1069,7 +1076,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
 let cloudCanEdit=false,cloudAdmin=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','exportCoachHoursPick','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
  const fields=[...form.elements].filter(el=>el.name&&!['submit','button','reset'].includes(el.type));
  const ignored=form.dataset.id?[]:['mode','groupPattern'];
@@ -4526,7 +4533,7 @@ function monthlyCoachHours(){
  const amountNote=report.missingRates?'<br><small class="muted">已設定時薪者的金額</small>':'';
  const footer='<tfoot><tr><th scope="row">合計</th><td><strong>'+hoursLabel(report.minutes)+'</strong></td><td><strong>'+currency.format(report.amount)+'</strong>'+amountNote+'</td></tr></tfoot>';
  const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleCoachHours',coachHoursExpanded?'收合教練時數':'顯示其餘 '+hiddenCount+' 位教練','','btn sm','aria-expanded="'+coachHoursExpanded+'"')+'</div>':'';
- return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+pickerField('月份','<input class="pickerNative" type="month" data-coach-month value="'+e(coachHoursMonth)+'" required tabindex="-1" aria-hidden="true">',formatPickerMonth(coachHoursMonth),'選擇統計月份')+(canEdit()?button('exportCoachHours','匯出 Excel','download','btn sm',report.entries.length?'':'disabled'):'')+'</div></div>'+
+ return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+pickerField('月份','<input class="pickerNative" type="month" data-coach-month value="'+e(coachHoursMonth)+'" required tabindex="-1" aria-hidden="true">',formatPickerMonth(coachHoursMonth),'選擇統計月份')+(canEdit()?button('exportCoachHours','匯出全部','download','btn sm',report.entries.length?'':'disabled')+button('exportCoachHoursPick','匯出指定教練','download','btn sm',report.entries.length?'':'disabled'):'')+'</div></div>'+
   (report.entries.length?'<table><thead><tr><th scope="col">教練</th><th scope="col">時數</th><th scope="col">總金額</th></tr></thead><tbody>'+rows+'</tbody>'+footer+'</table>'+toggle:empty('這個月沒有教練時數','','calendar'))+'</section>';
 }
 // An XLSX file is a ZIP package of XML parts. Store the small report uncompressed.
@@ -4691,6 +4698,198 @@ function studentNames(s){
 function firstStudentName(s){
  const first=studentsIn(s)[0];
  return first?(db.students.find(student=>student.id===first.id)?.name||first.name):'';
+}
+const payFromMinutes=(rate,minutes)=>rate===undefined?null:Math.round(Math.round(rate*100)*minutes/60)/100;
+function coachHoursLessonSubject(s){
+ const names=studentNames(s);
+ const kind=lessonKind(s);
+ if(kind==='personal')return names||'（未填學生）';
+ const n=studentsIn(s).length;
+ const title=(s.courseName||'').trim()||names||lessonKindLabel(kind);
+ return n?title+'（'+n+' 人）':title;
+}
+function safeSheetName(text){
+ return (String(text||'工作表').replace(/[:\\/?*\[\]]/g,' ').trim()||'工作表').slice(0,31);
+}
+function safeFilePart(text){
+ return String(text||'教練').replace(/[\\/:*?"<>|]/g,' ').trim()||'教練';
+}
+function coachHoursDetail(coachId){
+ const fromRoster=db.coaches.find(coach=>coach.id===coachId);
+ const fallback=db.schedules.find(s=>s.coachId===coachId);
+ const name=fromRoster?.name||fallback?.coachName||'教練';
+ const hourlyRate=fromRoster?.hourlyRate;
+ const lessons=db.schedules.filter(s=>s.coachId===coachId&&s.date.startsWith(coachHoursMonth+'-'))
+  .slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ const kinds={personal:{count:0,minutes:0},group:{count:0,minutes:0},camp:{count:0,minutes:0}};
+ const rows=lessons.map(s=>{
+  const kind=lessonKind(s);
+  const minutes=lessonDuration(s);
+  kinds[kind].count++;
+  kinds[kind].minutes+=minutes;
+  const d=new Date(s.date+'T12:00:00');
+  return {date:s.date,weekday:weekdays[d.getDay()],time:lessonTimeLabel(s),minutes,hours:minutes/60,kind,kindLabel:lessonKindLabel(kind),subject:coachHoursLessonSubject(s),amount:payFromMinutes(hourlyRate,minutes)};
+ });
+ const minutes=rows.reduce((sum,row)=>sum+row.minutes,0);
+ return {id:coachId,name,hourlyRate,month:coachHoursMonth,monthLabel:formatPickerMonth(coachHoursMonth),rows,kinds,minutes,count:rows.length,amount:payFromMinutes(hourlyRate,minutes),kindAmounts:{personal:payFromMinutes(hourlyRate,kinds.personal.minutes),group:payFromMinutes(hourlyRate,kinds.group.minutes),camp:payFromMinutes(hourlyRate,kinds.camp.minutes)}};
+}
+function packXlsxWorkbook(sheetName,sheetXml,stylesXml){
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rels='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const packageRels='http://schemas.openxmlformats.org/package/2006/relationships';
+ return workbookZip({
+  '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+  '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+rels+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="'+main+'" xmlns:r="'+rels+'"><sheets><sheet name="'+xmlSheetName(sheetName)+'" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="'+packageRels+'"><Relationship Id="rId1" Type="'+rels+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rels+'/styles" Target="styles.xml"/></Relationships>',
+  'xl/styles.xml':stylesXml,
+  'xl/worksheets/sheet1.xml':sheetXml
+ });
+}
+function xmlSheetName(name){
+ return e(safeSheetName(name)).replace(/'/g,'&apos;');
+}
+function exportCoachHoursDetail(coachId){
+ const report=coachHoursDetail(coachId);
+ const xmlText=value=>e(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
+ const fonts=['<font><sz val="11"/><color rgb="FF1E293B"/><name val="Microsoft JhengHei"/></font>'];
+ const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
+ const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+ const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+ const fontMap=new Map(),fillMap=new Map(),borderMap=new Map(),xfMap=new Map();
+ const addItem=(list,map,xml)=>{if(map.has(xml))return map.get(xml);const id=list.length;list.push(xml);map.set(xml,id);return id};
+ const makeFont=({size=11,color='FF1E293B',bold=false,italic=false}={})=>addItem(fonts,fontMap,'<font>'+(bold?'<b/>':'')+(italic?'<i/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Microsoft JhengHei"/></font>');
+ const makeFill=rgb=>addItem(fills,fillMap,'<fill><patternFill patternType="solid"><fgColor rgb="'+rgb+'"/><bgColor indexed="64"/></patternFill></fill>');
+ const sideXml=(tag,spec)=>spec?'<'+tag+' style="'+spec.style+'"><color rgb="'+spec.color+'"/></'+tag+'>':'<'+tag+'/>';
+ const makeBorder=({left,right,top,bottom}={})=>addItem(borders,borderMap,'<border>'+sideXml('left',left)+sideXml('right',right)+sideXml('top',top)+sideXml('bottom',bottom)+'<diagonal/></border>');
+ const makeXf=({numFmtId=0,fontId=0,fillId=0,borderId=0,h='left',v='center',indent=0,wrap=false}={})=>addItem(xfs,xfMap,'<xf numFmtId="'+numFmtId+'" fontId="'+fontId+'" fillId="'+fillId+'" borderId="'+borderId+'" xfId="0"'+(numFmtId?' applyNumberFormat="1"':'')+' applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+h+'" vertical="'+v+'"'+(indent?' indent="'+indent+'"':'')+(wrap?' wrapText="1"':'')+'/></xf>');
+ const hoursFmtId=val=>{const rem=Math.abs(Math.round(val*100))%100;return rem===0?164:rem%10===0?165:166};
+ const moneyFmtId=val=>Math.abs(Math.round(val*100))%100===0?167:168;
+ const thinGrid={style:'thin',color:'FFE2E8F0'};
+ const dataBorder=makeBorder({left:thinGrid,right:thinGrid,top:thinGrid,bottom:thinGrid});
+ const titleFont=makeFont({size:16,color:'FFFFFFFF',bold:true});
+ const titleFill=makeFill('FF2C3A57');
+ const titleXf=makeXf({fontId:titleFont,fillId:titleFill,borderId:0,h:'left',indent:1});
+ const metaLabelFont=makeFont({size:11,color:'FF64748B',bold:true});
+ const metaValueFont=makeFont({size:12,color:'FF1E293B',bold:true});
+ const metaFill=makeFill('FFF1F5F9');
+ const metaLabelXf=makeXf({fontId:metaLabelFont,fillId:metaFill,borderId:dataBorder,h:'center'});
+ const metaValueXf=makeXf({fontId:metaValueFont,fillId:metaFill,borderId:dataBorder,h:'left',indent:1});
+ const headFont=makeFont({size:12,color:'FFFFFFFF',bold:true});
+ const headFill=makeFill('FF2C3A57');
+ const headXf=makeXf({fontId:headFont,fillId:headFill,borderId:dataBorder,h:'center'});
+ const evenFill=makeFill('FFFFFFFF');
+ const oddFill=makeFill('FFF8FAFC');
+ const centerFont=makeFont({size:11,color:'FF1E293B'});
+ const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
+ const kindStyle={
+  personal:{fill:makeFill('FFEEEAFD'),font:makeFont({size:11,color:'FF403293',bold:true})},
+  group:{fill:makeFill('FFD5EFE5'),font:makeFont({size:11,color:'FF175C48',bold:true})},
+  camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})}
+ };
+ const totalFill=makeFill('FF1E293B');
+ const totalFont=makeFont({size:13,color:'FFFFFFFF',bold:true});
+ const totalDivider={style:'thin',color:'FF334155'};
+ const totalBorder=makeBorder({left:totalDivider,right:totalDivider,top:{style:'thick',color:'FF0F172A'},bottom:{style:'double',color:'FF0F172A'}});
+ const sectionFont=makeFont({size:12,color:'FF1E293B',bold:true});
+ const cellStr=(ref,styleId,text)=>'<c r="'+ref+'" s="'+styleId+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(text)+'</t></is></c>';
+ const cellNum=(ref,styleId,value)=>'<c r="'+ref+'" s="'+styleId+'"><v>'+value+'</v></c>';
+ const amountCell=(ref,styleId,missingXf,value)=>{
+  if(value===null)return cellStr(ref,missingXf,'未設定時薪');
+  return cellNum(ref,styleId,value);
+ };
+ const sheetRows=[];
+ sheetRows.push('<row r="1" ht="32" customHeight="1">'+cellStr('A1',titleXf,'指定教練時數明細')+'</row>');
+ const rateXf=report.hourlyRate===undefined?makeXf({fontId:missingFont,fillId:metaFill,borderId:dataBorder,h:'left',indent:1}):makeXf({numFmtId:moneyFmtId(report.hourlyRate),fontId:metaValueFont,fillId:metaFill,borderId:dataBorder,h:'left',indent:1});
+ sheetRows.push('<row r="2" ht="24" customHeight="1">'+cellStr('A2',metaLabelXf,'教練')+cellStr('B2',metaValueXf,report.name)+cellStr('C2',metaLabelXf,'月份')+cellStr('D2',metaValueXf,report.monthLabel)+cellStr('E2',metaLabelXf,'時薪')+(report.hourlyRate===undefined?cellStr('F2',rateXf,'未設定時薪'):cellNum('F2',rateXf,report.hourlyRate))+cellStr('G2',metaValueXf,report.count+' 堂')+'</row>');
+ sheetRows.push('<row r="3" ht="10" customHeight="1"></row>');
+ const headers=['日期','星期','時間','時數','類型','課程／學生','堂數金額'];
+ sheetRows.push('<row r="4" ht="28" customHeight="1">'+headers.map((h,i)=>cellStr(String.fromCharCode(65+i)+'4',headXf,h)).join('')+'</row>');
+ let nextRow=5;
+ report.rows.forEach((row,idx)=>{
+  const rowNum=nextRow++;
+  const rowFill=idx%2?oddFill:evenFill;
+  const ks=kindStyle[row.kind];
+  const baseXf=makeXf({fontId:centerFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+  const subjectXf=makeXf({fontId:centerFont,fillId:rowFill,borderId:dataBorder,h:'left',indent:1});
+  const hoursXf=makeXf({numFmtId:hoursFmtId(row.hours),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  const kindXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  const moneyXf=makeXf({numFmtId:row.amount===null?0:moneyFmtId(row.amount),fontId:row.amount?centerFont:missingFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
+  const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+  sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,baseXf,row.date)+cellStr('B'+rowNum,baseXf,row.weekday)+cellStr('C'+rowNum,baseXf,row.time)+cellNum('D'+rowNum,hoursXf,row.hours)+cellStr('E'+rowNum,kindXf,row.kindLabel)+cellStr('F'+rowNum,subjectXf,row.subject)+amountCell('G'+rowNum,moneyXf,missingXf,row.amount)+'</row>');
+ });
+ nextRow++;
+ const sectionXf=makeXf({fontId:sectionFont,fillId:0,borderId:0,h:'left'});
+ sheetRows.push('<row r="'+nextRow+'" ht="26" customHeight="1">'+cellStr('A'+nextRow,sectionXf,'統整')+'</row>');
+ nextRow++;
+ const sumHead=nextRow;
+ sheetRows.push('<row r="'+sumHead+'" ht="26" customHeight="1">'+cellStr('A'+sumHead,headXf,'類型')+cellStr('B'+sumHead,headXf,'堂數')+cellStr('C'+sumHead,headXf,'')+cellStr('D'+sumHead,headXf,'時數')+cellStr('E'+sumHead,headXf,'')+cellStr('F'+sumHead,headXf,'')+cellStr('G'+sumHead,headXf,'金額')+'</row>');
+ nextRow++;
+ const kindOrder=[['personal','個教'],['group','團體課'],['camp','育樂營']];
+ for(const [kind,label] of kindOrder){
+  const ks=kindStyle[kind];
+  const info=report.kinds[kind];
+  const hours=info.minutes/60;
+  const amount=report.kindAmounts[kind];
+  const labelXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'left',indent:1});
+  const countXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  const moneyXf=makeXf({numFmtId:amount===null?0:moneyFmtId(amount),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'right',indent:1});
+  const missingXf=makeXf({fontId:missingFont,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  const emptyXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
+  sheetRows.push('<row r="'+nextRow+'" ht="24" customHeight="1">'+cellStr('A'+nextRow,labelXf,label)+cellNum('B'+nextRow,countXf,info.count)+cellStr('C'+nextRow,emptyXf,'')+cellNum('D'+nextRow,hoursXf,hours)+cellStr('E'+nextRow,emptyXf,'')+cellStr('F'+nextRow,emptyXf,'')+amountCell('G'+nextRow,moneyXf,missingXf,amount)+'</row>');
+  nextRow++;
+ }
+ const totalHours=report.minutes/60;
+ const totalLabelXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'left',indent:1});
+ const totalCountXf=makeXf({numFmtId:164,fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
+ const totalHoursXf=makeXf({numFmtId:hoursFmtId(totalHours),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
+ const totalMoneyXf=makeXf({numFmtId:report.amount===null?0:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
+ const totalMissingXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
+ sheetRows.push('<row r="'+nextRow+'" ht="32" customHeight="1">'+cellStr('A'+nextRow,totalLabelXf,'合計')+cellNum('B'+nextRow,totalCountXf,report.count)+cellStr('C'+nextRow,totalLabelXf,'')+cellNum('D'+nextRow,totalHoursXf,totalHours)+cellStr('E'+nextRow,totalLabelXf,'')+cellStr('F'+nextRow,totalLabelXf,'')+amountCell('G'+nextRow,totalMoneyXf,totalMissingXf,report.amount)+'</row>');
+ const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="'+main+'">'+
+  '<numFmts count="5">'+
+   '<numFmt numFmtId="164" formatCode="#,##0"/>'+
+   '<numFmt numFmtId="165" formatCode="#,##0.0"/>'+
+   '<numFmt numFmtId="166" formatCode="#,##0.00"/>'+
+   '<numFmt numFmtId="167" formatCode="&quot;$&quot;#,##0"/>'+
+   '<numFmt numFmtId="168" formatCode="&quot;$&quot;#,##0.00"/>'+
+  '</numFmts>'+
+  '<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'+
+  '<fills count="'+fills.length+'">'+fills.join('')+'</fills>'+
+  '<borders count="'+borders.length+'">'+borders.join('')+'</borders>'+
+  '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+  '<cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs>'+
+  '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'+
+ '</styleSheet>';
+ const colF=Math.min(44,Math.max(22,...report.rows.map(x=>[...x.subject].length*1.7+8),18));
+ const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+main+'">'+
+  '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
+  '<cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="12" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="'+colF+'" customWidth="1"/><col min="7" max="7" width="16" customWidth="1"/></cols>'+
+  '<sheetData>'+sheetRows.join('')+'</sheetData>'+
+  '<mergeCells count="1"><mergeCell ref="A1:G1"/></mergeCells>'+
+ '</worksheet>';
+ const file=packXlsxWorkbook(report.name+'-'+report.month,sheetXml,stylesXml);
+ downloadFile(file,'教練時數-'+safeFilePart(report.name)+'-'+report.month+'.xlsx');
+}
+function openExportCoachHoursPicker(){
+ const report=coachHoursReport();
+ if(!report.entries.length)return;
+ const counts=new Map();
+ for(const s of db.schedules){
+  if(!s.coachId||!s.date.startsWith(coachHoursMonth+'-'))continue;
+  counts.set(s.coachId,(counts.get(s.coachId)||0)+1);
+ }
+ const sorted=[...report.entries].sort((a,b)=>b.minutes-a.minutes||a.name.localeCompare(b.name,'zh-Hant'));
+ const defaultId=(sorted.find(entry=>entry.minutes>0)||sorted[0]).id;
+ const items=sorted.map(entry=>{
+  const count=counts.get(entry.id)||0;
+  const money=entry.amount===null?(entry.minutes?'未設定時薪':currency.format(0)):currency.format(entry.amount);
+  const sub=count?count+' 堂'+(entry.hourlyRate===undefined&&entry.minutes?' · 金額無法試算':''):(entry.minutes?'':'這個月沒有課程');
+  return '<label class="coachExportChoice"><input type="radio" name="coachId" value="'+e(entry.id)+'"'+(entry.id===defaultId?' checked':'')+'><span>'+e(entry.name)+'</span><span class="meta"><strong>'+hoursLabel(entry.minutes)+' · '+money+'</strong>'+e(sub)+'</span></label>';
+ }).join('');
+ openModal('匯出指定教練','<form class="form" data-export-coach-hours><p class="muted">月份：'+e(formatPickerMonth(coachHoursMonth))+'。選擇一位教練後匯出該月明細。</p><div class="coachExportList" role="radiogroup" aria-label="選擇教練">'+items+'</div><div class="actions">'+button('close','取消')+'<button type="submit" class="btn primary">'+icon('download')+'匯出 Excel</button></div></form>');
 }
 const classesForTab=()=>tab==='overview'?db.schedules:db.schedules.filter(s=>isGroupClass(s)===groupMode);
 const lessonTitle=s=>s.courseName||studentNames(s);
@@ -6575,6 +6774,16 @@ document.addEventListener('submit',async ev=>{
   toast('已儲存本機 AI 設定。');
   return;
  }
+ if(form.matches('form[data-export-coach-hours]')){
+  ev.preventDefault();
+  if(!canEdit())return;
+  const coachId=form.elements.namedItem('coachId')?.value;
+  if(!coachId){toast('請選擇一位教練。');return}
+  exportCoachHoursDetail(coachId);
+  closeModal();
+  toast('已匯出指定教練時數');
+  return;
+ }
  if(form.matches('form[data-bulk-students]')){
   ev.preventDefault();
   if(!canEdit())return;
@@ -7277,6 +7486,7 @@ document.addEventListener('click',ev=>{
  if(act==='import'){$('file').click();return}
  if(act==='exportLocal'){exportLocalBackup();return}
  if(act==='exportCoachHours'){exportCoachHours();return}
+ if(act==='exportCoachHoursPick'){openExportCoachHoursPicker();return}
  if(act==='toggleRoster'){rosterExpanded[tab]=!rosterExpanded[tab];renderContent();restoreFocus($('content').querySelector('[data-act="toggleRoster"]'),ev);return}
  if(act==='toggleCoachHours'){coachHoursExpanded=!coachHoursExpanded;renderContent();restoreFocus($('content').querySelector('[data-act="toggleCoachHours"]'),ev);return}
  if(act==='analyticsPeriod'){analyticsPeriod=btn.dataset.period;analyticsCoachesExpanded=false;analyticsStudentsExpanded=false;analyticsSalaryExpanded=false;preserveScroll(()=>renderStats());restoreFocus($('analytics').querySelector('[data-act="analyticsPeriod"][data-period="'+analyticsPeriod+'"]'),ev);return}

@@ -787,6 +787,44 @@
   assert(calendarDate===addDaysIso(today(),10),'開啟視窗時按 T 不應跳回今天');
   closeModal();
  });
+ await test('指定教練可匯出該月個教、團體課與育樂營明細',()=>{
+  const month=today().slice(0,7);
+  const day=month+'-10';
+  coachHoursMonth=month;
+  db.schedules=[
+   lesson('p1',{date:day,time:'18:00',durationMinutes:60}),
+   lesson('g1',{date:day,time:'16:00',durationMinutes:90,mode:'group',courseName:'初階班',participants:[{id:'s1',name:'測試學生甲'},{id:'s2',name:'測試學生乙'}]}),
+   lesson('camp1',{date:day,time:'09:00',durationMinutes:180,mode:'group',groupType:'camp',courseName:'寒假營',seriesId:'ser1',participants:[{id:'s1',name:'測試學生甲'},{id:'s2',name:'測試學生乙'}]}),
+   lesson('other',{date:day,time:'11:00',coachId:'c2',coachName:'測試教練乙'})
+  ];
+  const detail=coachHoursDetail('c1');
+  assert(detail.rows.length===3,'應列出該教練三堂課');
+  assert(detail.kinds.personal.count===1&&detail.kinds.group.count===1&&detail.kinds.camp.count===1,'育樂營應單獨統計');
+  assert(detail.minutes===330,'時數應加總個教、團體課與育樂營');
+  assert(detail.amount===payFromMinutes(500,330),'總金額應與總表同一算法');
+  assert(detail.rows.some(row=>row.kind==='camp'&&row.subject.includes('寒假營')&&row.subject.includes('2 人')),'育樂營應含課名與人數');
+  assert(detail.rows.some(row=>row.kind==='personal'&&row.subject==='測試學生甲'),'個教應列學生姓名');
+  assert(coachHoursForMonth().find(entry=>entry.id==='c1').amount===detail.amount,'指定教練合計應與總表該列相同');
+  tab='coaches';render();
+  const allBtn=document.querySelector('[data-act="exportCoachHours"]');
+  const pickBtn=document.querySelector('[data-act="exportCoachHoursPick"]');
+  assert(allBtn&&allBtn.textContent.includes('匯出全部'),'總表按鈕應改為匯出全部');
+  assert(pickBtn&&pickBtn.textContent.includes('匯出指定教練'),'應有匯出指定教練按鈕');
+  const saved=downloadFile;
+  const files=[];
+  downloadFile=(file,name)=>files.push({file,name});
+  try{
+   pickBtn.click();
+   const form=$('dialogBody').querySelector('form[data-export-coach-hours]');
+   assert(form,'應開啟指定教練視窗');
+   form.requestSubmit();
+   assert(files.length===1&&files[0].name==='教練時數-測試教練甲-'+month+'.xlsx','檔名應含教練與月份');
+   assert(files[0].file.type.includes('spreadsheet'),'應為 Excel 檔');
+  }finally{
+   downloadFile=saved;
+   closeModal();
+  }
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
