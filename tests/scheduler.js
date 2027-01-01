@@ -315,9 +315,15 @@
    assert(ids(blocks[0])==='live,later,untimed','Live, later and untimed lessons must stay upcoming');
    assert(ids(blocks[1])==='ended','Only today’s ended lessons belong in the middle');
    assert(ids(blocks[2])==='tomorrow,day-after','Future section must contain only tomorrow and the day after');
+   assert(blocks[2].querySelectorAll('.dayBreak').length===1,'Different dates need exactly one divider');
+   assert(blocks[2].querySelector('.dayBreak').dataset.id==='day-after','Divider must precede the next date');
+   assert(getComputedStyle(blocks[2].querySelector('.dayBreak')).borderTopWidth==='4px','Date divider must be visibly thicker');
+   assert(!blocks[0].querySelector('.dayBreak'),'Same-day lessons must not have date dividers');
    clock=new NativeDate(2027,0,15,20,30).getTime();renderUpcoming();blocks=sections();
    assert(ids(blocks[0])==='later,untimed','Lesson must leave upcoming at exact end');
-   assert(ids(blocks[1])==='live,ended','Ended lessons must be sorted most recent first');
+   assert(ids(blocks[1])==='ended,live','Ended lessons must be sorted from earliest to latest');
+   db.schedules.push(lesson('long',{date:today(),time:'13:00',durationMinutes:180}));renderUpcoming();
+   assert(ids(sections()[1])==='long,ended,live','Ended lessons must sort by start time even when end times differ');
    db.schedules=[lesson('overnight',{date:addDaysIso(today(),-1),time:'23:30',durationMinutes:120})];
    clock=new NativeDate(2027,0,15,0,30).getTime();renderUpcoming();
    assert(ids(sections()[0])==='overnight','An ongoing overnight lesson must stay upcoming');

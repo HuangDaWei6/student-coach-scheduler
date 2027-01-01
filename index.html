@@ -715,6 +715,8 @@ body.calFullscreenLock{overflow:hidden}
 /* Private activity history */
 .dialog.wide:has(.auditHero){width:min(960px,100%)}
 .auditHero{padding:22px;border-radius:18px;background:linear-gradient(120deg,#efedff,#f5f9ff);margin-bottom:18px}.auditHero h3{font-size:23px;margin:8px 0}.auditHero p{margin:0;color:#666b80;line-height:1.7}.auditPrivate{font-size:12px;font-weight:700;color:#6550ae;letter-spacing:1px}.auditFilters{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr 1fr;gap:10px;padding:16px;background:#f7f8fb;border:1px solid #e8eaf1;border-radius:14px}.auditFilters label{display:grid;gap:6px;font-size:12px;color:#676d83}.auditFilters input,.auditFilters select{width:100%;min-width:0;margin:0}.auditToolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 18px}.auditToolbar .row{gap:6px;flex-wrap:wrap}.auditQuick{border:1px solid #e1e3ee;background:white;border-radius:20px;padding:6px 12px;color:#555d76;cursor:pointer;font:inherit;font-size:12px}.auditQuick[aria-pressed=true]{background:#eeeaff;border-color:#9e8bdc;color:#59428e}.auditCard{border:1px solid #e4e7f0;border-radius:16px;background:white;margin:12px 0;overflow:hidden}.auditCardHead{display:flex;justify-content:space-between;gap:12px;padding:16px 18px;background:#fafbfe;border-bottom:1px solid #edf0f6}.auditCardHead strong{display:block;font-size:15px;margin:5px 0}.auditActor{color:#788097;font-size:12px;overflow-wrap:anywhere}.auditTime{font-size:12px;color:#666f88;text-align:right;white-space:nowrap}.auditTime span{display:block;color:#9299ac;font-size:11px;margin-top:5px}.auditItem{padding:15px 18px;border-top:1px solid #edf0f6}.auditItem:first-of-type{border-top:0}.auditItem summary{cursor:pointer;display:flex;align-items:flex-start;gap:10px;list-style:none;line-height:1.6}.auditItem summary::after{content:'展開明細 ＋';margin-left:auto;color:#9097aa;font-size:11px;white-space:nowrap}.auditItem[open] summary::after{content:'收合明細 −'}.auditItemLabel{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.auditBadge{display:inline-block;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;white-space:nowrap;background:#edf0f6;color:#56617e}.auditBadge.create{background:#e7f6ee;color:#267452}.auditBadge.update{background:#fff3d9;color:#91631e}.auditBadge.delete{background:#ffebed;color:#ad4356}.auditDiff{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1fr);gap:1px;background:#e9ecf3;border:1px solid #e9ecf3;border-radius:10px;overflow:hidden;margin-top:12px;font-size:12px}.auditDiff>div{padding:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}.auditDiff .auditDiffHead{background:#f5f6fa;font-weight:600;color:#68728a}.auditDiff .auditBefore{background:#fff8f8;color:#975965}.auditDiff .auditAfter{background:#f3fbf7;color:#287250}.auditEmpty{text-align:center;border:1px dashed #d8ddea;border-radius:16px;padding:40px 20px;color:#8a92a7}.auditEmpty strong{display:block;color:#515b76;margin:12px 0 6px}.auditFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;font-size:12px;color:#798198}.auditCount{font-size:12px;color:#778198}.auditItemNote{margin:10px 0 0;color:#8b93a6;font-size:11px}@media(max-width:640px){.auditFilters{grid-template-columns:1fr 1fr}.auditFilters label:nth-child(3){grid-column:1/-1}.auditToolbar{align-items:flex-start;flex-direction:column}.auditHero{padding:18px}.auditCardHead{padding:14px;flex-direction:column}.auditTime{text-align:left}.auditTime span{display:inline;margin-left:8px}.auditItem{padding:12px}.auditDiff{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr)}.auditDiff>div{padding:8px 6px}.auditItem summary::after{content:'＋'}.auditItem[open] summary::after{content:'−'}.auditFoot{align-items:flex-start;flex-direction:column}}
+
+.upcomingRow.dayBreak{border-top:4px solid #8c97b3}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -2547,7 +2549,7 @@ function renderUpcoming(){
   else if(win.state==='ongoing'||(win.state==='upcoming'&&s.date===todayStr))soonEntries.push({s,win});
   else if(win.state==='upcoming'&&s.date>=tomorrowStr&&s.date<=dayAfterStr)futureEntries.push({s,win});
  }
- endedEntries.sort((a,b)=>b.win.endMs-a.win.endMs||b.win.startMs-a.win.startMs);
+ endedEntries.sort((a,b)=>a.win.startMs-b.win.startMs||a.win.endMs-b.win.endMs);
  soonEntries.sort((a,b)=>{
   if(a.win.state!==b.win.state)return a.win.state==='ongoing'?-1:1;
   if(a.win.state==='ongoing')return a.win.endMs-b.win.endMs||a.win.startMs-b.win.startMs;
@@ -2588,7 +2590,7 @@ function renderUpcoming(){
  upcomingEl.hidden=false;
  const head='<div class="upcomingPanelHead between"><span class="upcomingHeadMain"><span class="analyticsHeadTitle">'+icon('clock')+'<span>目前與接下來的課程</span></span><span class="upcomingHeadSummary">'+summary+'</span></span></div>';
  const colors=coachColors();
- function renderRow({s,win}){
+ function renderRow({s,win},dayBreak=false){
   const live=win.state==='ongoing',done=win.state==='past';
   const groupClass=isGroupClass(s);
   const d=new Date(s.date+'T12:00:00');
@@ -2616,7 +2618,7 @@ function renderUpcoming(){
   const coachInfo=s.coachId?'<span class="upcomingCoach">'+coachSwatch(hue)+e(coachName(s))+'</span>':'<span class="tag pending">待確認教練</span>';
   const styleAttr=!live&&!done&&hue!==null?' style="--row-accent:hsl('+hue+' 62% 45%)"':'';
   const progress=live?'<div class="upcomingProgress" aria-hidden="true"><i style="width:'+win.progress+'%"></i></div>':'';
-  const cls=live?' live':done?' done':!s.coachId?' unassigned':'';
+  const cls=(live?' live':done?' done':!s.coachId?' unassigned':'')+(dayBreak?' dayBreak':'');
   return '<button type="button" class="upcomingRow'+cls+'" role="listitem" data-act="viewLesson" data-id="'+e(s.id)+'"'+styleAttr+'>'+
    '<div class="upcomingColTime"><span class="upcomingTimeTag'+(live?' live':'')+'">'+(live?'<i class="liveDot"></i>':'')+e(timeText)+'</span><span class="upcomingDur">'+durationLabel(lessonDuration(s))+'</span></div>'+
    '<div class="upcomingColMain"><div class="upcomingTitleRow">'+typeTag+'<strong>'+e(lessonTitle(s))+'</strong></div>'+subRow+'</div>'+
@@ -2628,7 +2630,7 @@ function renderUpcoming(){
   const visible=expanded?list:list.slice(0,defaultUpcomingLimit);
   const hiddenCount=Math.max(0,list.length-defaultUpcomingLimit);
   const toggle=hiddenCount?'<div class="upcomingMore">'+button(toggleAct,expanded?'收合':'顯示其餘 '+hiddenCount+' 堂','','btn sm','aria-expanded="'+expanded+'"')+'</div>':'';
-  const body=list.length?'<div class="upcomingList" role="list">'+visible.map(renderRow).join('')+'</div>'+toggle:'<div class="upcomingEmpty">'+icon('calendar')+'<span>'+emptyText+'</span></div>';
+  const body=list.length?'<div class="upcomingList" role="list">'+visible.map((entry,i)=>renderRow(entry,i>0&&entry.s.date!==visible[i-1].s.date)).join('')+'</div>'+toggle:'<div class="upcomingEmpty">'+icon('calendar')+'<span>'+emptyText+'</span></div>';
   return '<div class="upcomingSection"><div class="upcomingSecHead"><span>'+title+'<small>'+sub+'</small></span><span class="muted">共 '+list.length+' 堂</span></div>'+body+'</div>';
  }
  $('upcoming').innerHTML=head+
