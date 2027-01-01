@@ -1139,7 +1139,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    cloud.read(cloudUser).then(value=>({ok:true,value}),err=>({ok:false,err}))
   ]);
   if(cloudRead!==request||saving)return;
-  if(versionResult.hasUpdate&&!hasCloudDraft()){
+  if(versionResult.hasUpdate&&(!hasCloudDraft()||(manual&&window.confirm('發現新版本，但目前有尚未儲存的輸入。\n按「確定」將放棄這些輸入並立即更新程式；按「取消」則保留輸入、稍後再更新。')))){
    reloading=true;
    toast('發現新版本，正在更新程式…');
    reloadLatestApp(versionResult.hash);
@@ -1170,6 +1170,8 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    if(appJustUpdated){
     appJustUpdated=false;
     toast('已更新至最新版本');
+   }else if(notify&&versionResult.hasUpdate){
+    toast('已同步資料，但新版本尚未載入（仍有未儲存的輸入），處理後請再點「更新」。');
    }else if(notify){
     toast('資料已更新');
    }
