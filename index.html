@@ -811,9 +811,9 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditTime{margin-inline-start:auto}
 .auditLessonItem{padding:8px 10px}
 .auditLesson{--audit-accent:#6b7191;--audit-tint:#f6f7fb;padding:8px 10px;border-inline-start:3px solid var(--audit-accent);border-radius:8px;background:var(--audit-tint);font-size:13px;overflow-wrap:anywhere}
-.auditLesson.create{--audit-accent:#2e8b67;--audit-tint:#f0faf5}
-.auditLesson.update{--audit-accent:#ac771f;--audit-tint:#fffaee}
-.auditLesson.delete{--audit-accent:#b74e60;--audit-tint:#fff4f5}
+.auditLesson.create,.auditWeekDetail[data-audit-tone=create]{--audit-accent:#2e8b67;--audit-tint:#f0faf5}
+.auditLesson.update,.auditWeekDetail[data-audit-tone=update]{--audit-accent:#ac771f;--audit-tint:#fffaee}
+.auditLesson.delete,.auditWeekDetail[data-audit-tone=delete]{--audit-accent:#b74e60;--audit-tint:#fff4f5}
 .auditLessonHead,.auditLessonTags{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .auditLessonHead h4{margin:0;font-size:14px;color:#23283e}
 .auditLessonTags{margin-top:4px}
@@ -847,7 +847,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekLane.weekend{background:repeating-linear-gradient(to bottom,#faf9ff 0 39px,#eaedf6 39px 40px)}
 .auditWeekTimes span{display:block;height:40px;padding:2px 4px;color:#52607a;text-align:right}
 .auditWeekEvent{position:absolute;inset-inline:2px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;border:1px solid var(--audit-accent);padding:2px 4px;color:#202843;font:inherit;font-size:11px;line-height:1.2;text-align:left;overflow:hidden;cursor:pointer}
-.auditWeekEvent.auditStackEvent,.auditStackLegend{--audit-accent:#6746aa;--audit-tint:#f0e9fc}
+.auditWeekEvent.auditStackEvent,.auditStackLegend,.auditWeekDetail[data-audit-tone=stack]{--audit-accent:#6746aa;--audit-tint:#f0e9fc}
 .auditStackLegend{background:var(--audit-tint);color:var(--audit-accent)}
 .auditWeekEvent[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--audit-accent)}
 .auditWeekEvent:focus-visible{outline:2px solid #423695;outline-offset:-2px;z-index:1}
@@ -862,6 +862,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditStackCount .auditStackShort{display:none}
 .auditWeekEvent .auditStackContext{margin-top:3px;color:#525b73;font-size:10px;line-height:1.2}
 .auditWeekDetail{min-width:0;padding:12px;background:#fafaff;border-inline-start:1px solid #dfe3ef;border-radius:0 10px 10px 0;overflow-wrap:anywhere;font-size:13px}
+.auditWeekDetail[data-audit-tone]{box-shadow:inset 0 0 0 4px var(--audit-accent,#6b7191)}
 .auditWeekDetail p,.auditWeekDetail h4{margin:0}
 .auditWeekDetail .auditWeekSlot{margin-top:5px;font-size:15px;line-height:1.45;color:#23283e}
 .auditWeekDetail .auditWeekName{font-weight:600;margin-top:3px}
@@ -5924,11 +5925,13 @@ function auditShowWeekDetail(key,scroll=false){
  updateAuditEventNavigation();
  if(!card){
   delete detail.dataset.auditGroup;
+  delete detail.dataset.auditTone;
   detail.classList.remove('hasOverlap');
   detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';
   return;
  }
  const {group}=card,overlap=group.cards.length>1,reused=detail.dataset.auditGroup===group.key;
+ detail.dataset.auditTone=overlap?'stack':auditActionClass(card.item);
  if(!reused){
   detail.dataset.auditGroup=group.key;
   detail.classList.toggle('hasOverlap',overlap);

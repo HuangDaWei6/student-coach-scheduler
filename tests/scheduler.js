@@ -492,8 +492,11 @@
   card.click();
   assert($('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li').length===3,'點卡仍須看到三筆完整異動');
   assert(card.getAttribute('aria-pressed')==='true'&&getComputedStyle(card).boxShadow.includes('0px 0px 0px 3px'),'選中的重疊異動應加粗內框');
+  const detailRing=()=>getComputedStyle($('auditWeekDetail')).boxShadow;
+  assert(detailRing().includes(getComputedStyle(card).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'多筆明細應有與週曆卡同色的粗框');
   ordinary.click();
   assert(getComputedStyle(card).boxShadow==='none'&&getComputedStyle(ordinary).boxShadow.includes('0px 0px 0px 3px'),'加粗框應隨選取切換到單筆異動');
+  assert(detailRing().includes(getComputedStyle(ordinary).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'右側粗框應隨所選卡片變色');
  });
  await test('重疊異動的其他歷程不重複列出同組紀錄',async()=>{
   cloudAdmin=true;cloudUser='admin';
