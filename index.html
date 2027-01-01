@@ -472,6 +472,11 @@ body.calFullscreenLock{overflow:hidden}
 .weekDayLane:last-child{border-right:0}
 .weekDayLane.weekend{background-color:#fbfbfe}
 .weekDayLane.isToday{background-color:#f9f8ff}
+.day[data-act="createFromCalendar"],.weekDayLane[data-act="createFromCalendar"]{cursor:pointer}
+.day[data-act="createFromCalendar"]:hover{background:#f3f1ff}
+.day.outside[data-act="createFromCalendar"]:hover{background:#eceef8}
+.weekDayLane[data-act="createFromCalendar"]:hover{background-color:#f4f3ff}
+.weekDayLane.isToday[data-act="createFromCalendar"]:hover{background-color:#f3f1ff}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
 .weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
@@ -958,7 +963,7 @@ const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
 let cloudCanEdit=false,cloudAdmin=false;
 const canEdit=()=>!cloud||cloudCanEdit;
-const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate']);
+const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
  const fields=[...form.elements].filter(el=>el.name&&!['submit','button','reset'].includes(el.type));
  const ignored=form.dataset.id?[]:['mode','groupPattern'];
@@ -2006,6 +2011,41 @@ function lessonDurationOptions(selected){
  }
  return html;
 }
+function renderScheduleCreateForm(inModal,draft){
+ const body=makeForm('schedules',null,draft);
+ if(inModal){
+  $('dialogBody').innerHTML=body;
+  const form=$('dialogBody').querySelector('form');
+  updateParticipantValidity(form);
+  refreshCampPreview(form);
+  return form;
+ }
+ $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+body;
+ const form=$('side').querySelector('form');
+ updateParticipantValidity(form);
+ refreshCampPreview(form);
+ return form;
+}
+function snapWeekBoardTime(lane,clientY){
+ const grid=lane?.closest('.weekBoardGrid');
+ if(!grid)return '';
+ const startHour=Number(grid.dataset.startHour);
+ if(!Number.isFinite(startHour))return '';
+ const hourH=parseFloat(getComputedStyle(grid).getPropertyValue('--hour-h'))||50;
+ const rect=lane.getBoundingClientRect();
+ if(!(rect.height>0)||!Number.isFinite(clientY))return '';
+ const y=Math.max(0,Math.min(rect.height,clientY-rect.top));
+ let minutes=Math.round((startHour*60+y/hourH*60)/30)*30;
+ minutes=Math.max(7*60,Math.min(23*60+30,minutes));
+ return pad(Math.floor(minutes/60))+':'+pad(minutes%60);
+}
+function openCreateFromCalendar(date,time=''){
+ if(!canEdit()||!validDate(date))return;
+ const draft={date};
+ if(validLessonTime(time)&&selectableLessonTime(date,time))draft.time=time;
+ openModal('新增課程',makeForm('schedules',null,draft));
+ refreshCampPreview($('dialogBody').querySelector('form'));
+}
 function makeForm(group,item,draft=null){
  const template=document.createElement('template');
  template.innerHTML=buildForm(group,item);
@@ -2025,7 +2065,9 @@ function buildForm(group,item,draft=null){
     '<button type="button" class="modeChoice group'+(selectedMode==='group'?' active':'')+'" data-act="selectCreateMode" data-mode="group" aria-pressed="'+(selectedMode==='group')+'">團體課</button>'+
    '</div><input type="hidden" name="mode" value="'+e(selectedMode)+'"></div>';
    if(!selectedMode){
-    return '<form class="form" data-group="schedules" data-id="">'+body+'<p class="modePrompt">請先選擇「個教課」或「團體課」，再填寫下方課程內容。</p></form>';
+    const hiddenDate=validDate(s.date)?'<input type="hidden" name="date" value="'+e(s.date)+'">':'';
+    const hiddenTime=validLessonTime(s.time)?'<input type="hidden" name="time" value="'+e(s.time)+'">':'';
+    return '<form class="form" data-group="schedules" data-id="">'+body+hiddenDate+hiddenTime+'<p class="modePrompt">請先選擇「個教課」或「團體課」，再填寫下方課程內容。</p></form>';
    }
   }else{
    body+='<input type="hidden" name="mode" value="'+(groupClass?'group':'personal')+'">';
@@ -4891,10 +4933,11 @@ function renderWeekBoard(rows,{first,last},showType,colors){
   }).join('');
   const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
    ?'<div class="weekNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"></div>':'';
-  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'">'+blocksHtml+nowLine+'</div>';
+  const createAttr=canEdit()?' data-act="createFromCalendar" data-date="'+e(key)+'" title="點擊空白處新增課程"':'';
+  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'"'+createAttr+'>'+blocksHtml+nowLine+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll">'+headsHtml+untimedHtml+
-  '<div class="weekBoardGrid" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
+  '<div class="weekBoardGrid" data-start-hour="'+startHour+'" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
   '</div></div></div></div>';
 }
 function clusterMonthDayLessons(dayList){
@@ -5039,7 +5082,8 @@ function calendar(rows,{first,last},showType,colors){
  for(let date=start;date<=end;date=moveDays(date,1)){
   const key=iso(date),outside=date<first||date>last,weekend=date.getDay()===0||date.getDay()===6;
   const label=calendarView==='week'?(date.getMonth()+1)+'/'+date.getDate():date.getDate();
-  html+='<div class="day '+(outside?'outside':weekend?'weekend':'')+'"><button type="button" class="num numBtn '+(key===currentDay?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button><div class="dayEvents">'+(groupsByDate.get(key)||'')+'</div></div>';
+  const createAttr=canEdit()?' data-act="createFromCalendar" data-date="'+e(key)+'" title="點擊空白處新增課程"':'';
+  html+='<div class="day '+(outside?'outside':weekend?'weekend':'')+'"'+createAttr+'><button type="button" class="num numBtn '+(key===currentDay?'today':'')+'" data-act="openDay" data-date="'+e(key)+'" aria-label="檢視 '+dateLabel(date)+' 教練時間軸" title="點擊開啟 '+dateLabel(date)+' 教練時間軸">'+label+'</button><div class="dayEvents">'+(groupsByDate.get(key)||'')+'</div></div>';
  }
  return '<div class="scroll" tabindex="0" aria-label="課程'+calendarLabels[calendarView]+'檢視"><div class="calendar'+(calendarView==='week'?' week':'')+'" style="--weeks:'+weeks+'">'+html+'</div></div>';
 }
@@ -6084,8 +6128,9 @@ document.addEventListener('submit',async ev=>{
  if(id&&group==='coaches')next.schedules=db.schedules.map(s=>s.coachId===id?{...s,coachName:record.name}:s);
  if(!await commit(next,false,form))return;
  form.dataset.saved='true';
- const quickAdd=!id&&form.closest('#dialogBody')&&(tab==='schedules'||tab==='overview');
- if(id||quickAdd)closeModal();
+ const inModal=!!form.closest('#dialogBody');
+ const quickAdd=!id&&inModal&&(group==='students'||group==='coaches')&&(tab==='schedules'||tab==='overview');
+ if(id||inModal)closeModal();
  if(quickAdd){
   const scheduleForm=$('side').querySelector('form');
   if(group==='students'){
@@ -6418,6 +6463,12 @@ document.addEventListener('click',ev=>{
   openScheduleDetailModal({kind:'now',date:btn.dataset.date||today()});
   return;
  }
+ if(act==='createFromCalendar'){
+  const date=btn.dataset.date;
+  const time=btn.classList.contains('weekDayLane')?snapWeekBoardTime(btn,ev.clientY):'';
+  openCreateFromCalendar(date,time);
+  return;
+ }
  if(act==='openDay'){
   if(validDate(btn.dataset.date))calendarDate=btn.dataset.date;
   calendarView='day';
@@ -6482,22 +6533,20 @@ document.addEventListener('click',ev=>{
  if(act==='selectCreateMode'){
   const nextMode=btn.dataset.mode;
   if(nextMode!=='group'&&nextMode!=='personal')return;
-  const form=$('side').querySelector('form[data-group="schedules"]');
-  const hadFields=!!form?.elements.namedItem('coachId');
-  const draft=hadFields?readScheduleDraft(form):null;
+  const inModal=!!btn.closest('#dialogBody');
+  const form=btn.closest('form');
+  const draft=form?readScheduleDraft(form):null;
   createScheduleType=nextMode;
   if(nextMode==='personal')resetGroupCampState();
-  $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
-  const nextForm=$('side').querySelector('form');
-  updateParticipantValidity(nextForm);
-  refreshCampPreview(nextForm);
+  renderScheduleCreateForm(inModal,draft);
   return;
  }
  if(act==='selectGroupPattern'){
   const nextPattern=btn.dataset.pattern;
   if(nextPattern!=='regular'&&nextPattern!=='camp')return;
   if(nextPattern===createGroupPattern)return;
-  const form=$('side').querySelector('form[data-group="schedules"]');
+  const inModal=!!btn.closest('#dialogBody');
+  const form=btn.closest('form');
   const draft=form?readScheduleDraft(form):null;
   createGroupPattern=nextPattern;
   campDateOverrides=new Map();
@@ -6506,10 +6555,7 @@ document.addEventListener('click',ev=>{
    if(!validDate(draft.date)||draft.date===today())draft.date=defaultCampMonday();
    draft.campEndDate=defaultCampEndDate(draft.date);
   }
-  $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
-  const nextForm=$('side').querySelector('form');
-  updateParticipantValidity(nextForm);
-  refreshCampPreview(nextForm);
+  renderScheduleCreateForm(inModal,draft);
   return;
  }
  if(act==='selectEditGroupType'){

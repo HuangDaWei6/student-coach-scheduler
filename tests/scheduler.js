@@ -11,6 +11,7 @@
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
+  calendarView='month';calendarDate=today();calendarFullscreen=false;
   aiDraft='';aiMessages=[];prompts=[];window.confirm=message=>{prompts.push(message);return true};
   $('workspace').hidden=false;render();
  }
@@ -354,6 +355,40 @@
   }finally{
    window.Date=NativeDate;upcomingPanelExpanded=false;upcomingSoonExpanded=false;upcomingEndedExpanded=false;upcomingFutureExpanded=false;
   }
+ });
+ await test('Clicking a month calendar day opens add-lesson with that date only',()=>{
+  const date=addDaysIso(today(),10);
+  calendarDate=date;calendarView='month';render();
+  const day=$('content').querySelector('.day[data-act="createFromCalendar"][data-date="'+date+'"]');
+  assert(day,'找不到月曆日期格');
+  day.click();
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent==='新增課程','未跳出新增課程');
+  const first=$('dialogBody').querySelector('form');
+  assert(first.elements.namedItem('date').value===date,'月曆未帶入日期');
+  assert((first.elements.namedItem('time')?.value||'')==='','月曆不應預填時間');
+  first.querySelector('[data-mode="personal"]').click();
+  const form=$('dialogBody').querySelector('form');
+  assert(form.elements.date.value===date&&form.elements.time.value==='','選擇類型後應保留日期、時間仍可自選');
+  closeModal();
+  $('content').querySelector('.day[data-date="'+date+'"] [data-act="openDay"]').click();
+  assert(calendarView==='day'&&calendarDate===date,'點日期數字仍應進入日檢視');
+ });
+ await test('Clicking a week timeline slot prefills date and snapped time',()=>{
+  const date=addDaysIso(today(),10);
+  calendarDate=date;calendarView='week';render();
+  const lane=$('content').querySelector('.weekDayLane[data-act="createFromCalendar"][data-date="'+date+'"]');
+  assert(lane,'找不到週檢視日欄');
+  lane.getBoundingClientRect=()=>({top:0,left:0,right:80,bottom:600,width:80,height:600,x:0,y:0,toJSON(){}});
+  lane.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:40,clientY:75}));
+  const first=$('dialogBody').querySelector('form');
+  assert(!$('overlay').hidden&&first.elements.namedItem('date').value===date,'週檢視未帶入日期');
+  assert(first.elements.namedItem('time').value==='10:30','週檢視應依點擊位置帶入最接近的半點時間');
+  first.querySelector('[data-mode="personal"]').click();
+  const form=$('dialogBody').querySelector('form');
+  assert(form.elements.date.value===date&&form.elements.time.value==='10:30','選擇類型後應保留日期與時間');
+  form.elements.time.value='14:00';
+  syncPickerLabel(form.elements.time);
+  assert(form.elements.time.value==='14:00','預填時間仍可調整');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
