@@ -151,7 +151,7 @@ async function callGemini(model, payload, apiKey) {
 }
 
 function supportsThinkingDisable(model) {
-  return !noThinkingModels.has(model) && /^gemini-(2\.5|3(\.\d+)?)-/i.test(model);
+  return !noThinkingModels.has(model) && /^gemini-2\.5-/i.test(model);
 }
 
 export default {
@@ -244,6 +244,10 @@ export default {
       geminiPayload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
+    if (/^gemini-3(?:\.\d+)?-/i.test(model)) {
+      geminiPayload.generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+    }
+
     let result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
     if (!result.ok && result.status === 400 && geminiPayload.generationConfig.thinkingConfig) {
       const msg = String(result.data?.error?.message || '');
@@ -260,7 +264,7 @@ export default {
         if (supportsThinkingDisable(model)) {
           geminiPayload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
         } else {
-          delete geminiPayload.generationConfig.thinkingConfig;
+          geminiPayload.generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
         }
         result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
         if (!result.ok && result.status === 400 && geminiPayload.generationConfig.thinkingConfig && /thinking/i.test(String(result.data?.error?.message || ''))) {
@@ -269,6 +273,12 @@ export default {
           result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
         }
       }
+    }
+
+    // One bounded retry for transient provider capacity errors; never retry auth or quota errors.
+    if (!result.ok && (result.status === 503 || result.status === 502)) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      result = await callGemini(model, geminiPayload, env.GEMINI_API_KEY);
     }
 
     if (!result.ok) {
