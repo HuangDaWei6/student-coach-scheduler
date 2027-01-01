@@ -2871,6 +2871,7 @@ const AI_MODEL_OPTIONS=[
  {id:AI_WORKERS_MODEL,name:'gpt-oss-20b（Cloudflare）'}
 ];
 const isAiModelOption=value=>AI_MODEL_OPTIONS.some(option=>option.id===value);
+const aiModelDisplayName=model=>AI_MODEL_OPTIONS.find(option=>option.id===model)?.name||model;
 const AI_MAX_HISTORY_TURNS=15;
 const AI_MAX_TOOL_ROUNDS=4;
 let aiMessages=[],aiPanelExpanded=false,aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
@@ -3938,7 +3939,7 @@ function openAiProxyModal(){
  const body='<form class="form" data-ai-proxy-form>'+
   '<p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">'+e(sourceNote)+'</p>'+
   field('Cloudflare Workers 代理網址','<input name="workerUrl" type="url" value="'+e(cfg.workerUrl)+'" placeholder="https://scheduler-ai-proxy.你的帳號.workers.dev"'+(cfg.fromFile?' readonly':'')+'>'+(cfg.fromFile?'<small>由 index.html 的 aiConfig 統一管理。</small>':'<small>僅儲存在這台裝置供搶先測試，詳見專案內的 AI_PROXY.md。</small>'))+
-  field('AI 模型','<select name="model">'+options(AI_MODEL_OPTIONS,cfg.modelOverride,'使用網站預設（'+e(AI_MODEL_OPTIONS.find(option=>option.id===cfg.defaultModel)?.name||cfg.defaultModel)+'）')+'</select><small>此設定只套用於目前瀏覽器，儲存後從下一次提問開始使用。</small>')+
+  field('AI 模型','<select name="model">'+options(AI_MODEL_OPTIONS,cfg.modelOverride,'使用網站預設（'+e(aiModelDisplayName(cfg.defaultModel))+'）')+'</select><small>此設定只套用於目前瀏覽器，儲存後從下一次提問開始使用。</small>')+
   '<div id="aiProxyTestResult" class="hint" role="status" hidden></div>'+
   '<div class="actions row">'+
    button('testAiProxy','測試連線','','btn sm')+
@@ -4376,7 +4377,7 @@ function renderAiAssistant(){
  const statusPill=!isCloudReady
   ?'<span class="aiStatusPill warn">需登入<span class="aiStatusLong">雲端帳號</span></span>'
   :isReady
-   ?'<span class="aiStatusPill ready">已連線<span class="aiModelSuffix"> · '+e(cfg.model)+'</span></span>'
+   ?'<span class="aiStatusPill ready">已連線<span class="aiModelSuffix"> · '+e(aiModelDisplayName(cfg.model))+'</span></span>'
    :'<span class="aiStatusPill warn">待設定<span class="aiStatusLong">代理網址</span></span>';
  const toggleBtn='<button type="button" class="analyticsToggleBtn aiToggleBtn" data-act="toggleAiPanel" aria-expanded="'+aiPanelExpanded+'" aria-controls="aiCardBody"><span>'+(aiPanelExpanded?'收起':'展開')+'</span>'+icon('down')+'</button>';
  if(!aiPanelExpanded){

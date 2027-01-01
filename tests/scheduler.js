@@ -72,6 +72,7 @@
    click('testAiProxy');await settle();
    assert($('aiProxyTestResult').textContent.includes('Workers AI 綁定已就緒'),'測試沒有檢查 Workers AI 綁定');
    form().requestSubmit();
+   assert($('aiAssistant').querySelector('.aiModelSuffix').textContent.trim()==='· gpt-oss-20b（Cloudflare）','狀態標籤應顯示模型名稱而非 API ID');
    await askAi('還有別的嗎？');
    assert(requests[3].model==='@cf/openai/gpt-oss-20b','送出的請求未使用 gpt-oss-20b');
    openAiProxyModal();
