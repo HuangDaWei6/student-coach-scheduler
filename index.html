@@ -922,23 +922,44 @@ let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=
 let cloudCanEdit=false,cloudAdmin=false;
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate']);
-const dirtyForms=new WeakSet();
+function formInputSnapshot(form){
+ const fields=[...form.elements].filter(el=>el.name&&!['submit','button','reset'].includes(el.type));
+ const ignored=form.dataset.id?[]:['mode','groupPattern','allowBackfill'];
+ return JSON.stringify(fields.filter(el=>!ignored.includes(el.name)).map(el=>[
+  el.name,el.type==='checkbox'||el.type==='radio'?el.checked:el.value
+ ]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+}
+function formHasUnsavedInput(form,overrides=campDateOverrides,extras=campExtraDates){
+ if(!form||form.dataset.saved==='true')return false;
+ let baseline=form.dataset.inputBaseline;
+ if(baseline===undefined){
+  const initial=form.cloneNode(true);initial.reset();
+  baseline=formInputSnapshot(initial);
+ }
+ if(formInputSnapshot(form)!==baseline)return true;
+ if(form.elements.groupPattern?.value==='camp'){
+  const {date,campEndDate}=form.elements;
+  const active=(map,set)=>(campPlanDates(date.value,campEndDate.value,map,set)?.items||[]).filter(d=>d.active).map(d=>d.date).sort();
+  return JSON.stringify(active(overrides,extras))!==JSON.stringify(active(new Map(),new Set()));
+ }
+ return false;
+}
 const sideDrafts=new Map();
 const sideDraftKey=()=>tab==='schedules'&&groupMode?'groupSchedules':tab;
 function stashSideDraft(){
  const side=$('side'),form=side.querySelector('form[data-group]'),key=side.dataset.draftKey;
- if(key&&form&&dirtyForms.has(form)){
+ if(key&&form&&formHasUnsavedInput(form)){
   sideDrafts.set(key,{nodes:[...side.childNodes],mode:createScheduleType,pattern:createGroupPattern,overrides:new Map(campDateOverrides),extras:new Set(campExtraDates)});
   side.replaceChildren();
  }else if(key){sideDrafts.delete(key)}
  delete side.dataset.draftKey;
 }
 function hasUnsavedInput(){
- return sideDrafts.size>0||[...document.querySelectorAll('form[data-group],form[data-bulk-students]')].some(form=>dirtyForms.has(form))||!!aiDraft?.trim()||aiMessages.some(msg=>msg.drafts?.some(d=>d.status==='pending'));
+ return [...sideDrafts.values()].some(draft=>draft.nodes.some(node=>node.matches?.('form')&&formHasUnsavedInput(node,draft.overrides,draft.extras)))||[...document.querySelectorAll('form[data-group],form[data-bulk-students]')].some(form=>formHasUnsavedInput(form))||!!aiDraft?.trim()||aiMessages.some(msg=>msg.drafts?.some(d=>d.status==='pending'));
 }
 function requestCloseModal(){
  const form=$('dialogBody').querySelector('form');
- if(form&&dirtyForms.has(form)&&!window.confirm('尚有未儲存的輸入，確定放棄並關閉嗎？'))return;
+ if(form&&formHasUnsavedInput(form)&&!window.confirm('尚有未儲存的輸入，確定放棄並關閉嗎？'))return;
  closeModal();
 }
 window.addEventListener('beforeunload',ev=>{
@@ -960,12 +981,12 @@ document.addEventListener('input',ev=>{
  }
  const form=input.closest('form[data-group],form[data-bulk-students]');
  if(!form)return;
- dirtyForms.add(form);
+
  if(input.matches('[data-participant-search]'))refreshParticipantResults(form);
  if(form.dataset.group==='schedules'&&input.name==='repeatWeeks')refreshCampPreview(form);
 });
 function hasCloudDraft(){
- return !!modalAction||!!$('dialogBody').querySelector('form')||hasUnsavedInput();
+ return hasUnsavedInput();
 }
 function cloudMessage(message){
  $('cloudStatus').textContent=message;
@@ -1841,7 +1862,7 @@ function addParticipant(form,person){
  search.value='';
  refreshParticipantResults(form);
  updateParticipantValidity(form);
- dirtyForms.add(form);
+
  refreshCampPreview(form);
  search.blur();
 }
@@ -1862,6 +1883,12 @@ function lessonDurationOptions(selected){
  return html;
 }
 function makeForm(group,item,draft=null){
+ const template=document.createElement('template');
+ template.innerHTML=buildForm(group,item);
+ const baseline=formInputSnapshot(template.content.querySelector('form'));
+ return buildForm(group,item,draft).replace('<form ','<form data-input-baseline="'+e(baseline)+'" ');
+}
+function buildForm(group,item,draft=null){
  const s=item||draft||{},isSchedule=group==='schedules',isStudent=group==='students',name=isStudent?'學生':'教練';
  const selectedMode=isSchedule?(item?(isGroupClass(item)?'group':'personal'):createScheduleType):'';
  const groupClass=isSchedule&&selectedMode==='group';
@@ -1901,7 +1928,7 @@ function makeForm(group,item,draft=null){
   if(groupClass&&item){
    body+='<input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'">';
   }
-  
+
    const date=s.date||(isCampCreate?defaultCampMonday():today());
   const durVal=lessonDuration(s);
   const durLabel=legacyDuration(durVal)?'保留原時數（'+durationLabel(durVal)+'）':durationLabel(durVal);
@@ -3633,7 +3660,7 @@ function editAiScheduleDraft(msgIdx,draftId){
  $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,formDraft);
  const form=$('side').querySelector('form');
  if(form){
-  dirtyForms.add(form);
+
   updateParticipantValidity(form);
  }
  $('side').scrollIntoView({behavior:'smooth',block:'start'});
@@ -5866,7 +5893,7 @@ document.addEventListener('submit',async ev=>{
  }
  if(id&&group==='coaches')next.schedules=db.schedules.map(s=>s.coachId===id?{...s,coachName:record.name}:s);
  if(!await commit(next,false,form))return;
- dirtyForms.delete(form);
+ form.dataset.saved='true';
  const quickAdd=!id&&form.closest('#dialogBody')&&(tab==='schedules'||tab==='overview');
  if(id||quickAdd)closeModal();
  if(quickAdd){
@@ -5882,7 +5909,7 @@ document.addEventListener('submit',async ev=>{
    syncPickerLabel(select);
    refreshCampPreview(scheduleForm);
   }
-  dirtyForms.add(scheduleForm);
+
   renderStats();
  }else{
   if(group==='schedules'){
@@ -6247,7 +6274,7 @@ document.addEventListener('click',ev=>{
    btn.closest('.selectedStudent').remove();
    refreshParticipantResults(form);
    updateParticipantValidity(form);
-   dirtyForms.add(form);
+
    refreshCampPreview(form);
    form.querySelector('[data-participant-search]').focus();
   }
@@ -6263,7 +6290,6 @@ document.addEventListener('click',ev=>{
   if(nextMode==='personal')resetGroupCampState();
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
   const nextForm=$('side').querySelector('form');
-  if(nextForm)dirtyForms.add(nextForm);
   updateParticipantValidity(nextForm);
   refreshCampPreview(nextForm);
   return;
@@ -6283,7 +6309,6 @@ document.addEventListener('click',ev=>{
   }
   $('side').innerHTML='<div class="head between"><div class="sideTitle"><span class="sideIcon">'+icon('plus')+'</span><h2>新增課程</h2></div></div>'+makeForm('schedules',null,draft);
   const nextForm=$('side').querySelector('form');
-  if(nextForm)dirtyForms.add(nextForm);
   updateParticipantValidity(nextForm);
   refreshCampPreview(nextForm);
   return;
@@ -6312,7 +6337,7 @@ document.addEventListener('click',ev=>{
    const titleEl=seriesNote.querySelector('[data-edit-series-title]');
    if(titleEl)titleEl.textContent=(isCamp?'所屬育樂營批次':'所屬批次排課')+'：共 '+(seriesNote.dataset.seriesLen||'')+' 堂';
   }
-  dirtyForms.add(form);
+
   return;
  }
  if(act==='openCampRangePicker'){
@@ -6330,7 +6355,7 @@ document.addEventListener('click',ev=>{
     if(startInput)startInput.value=start;
     if(endInput)endInput.value=end;
     campDateOverrides=new Map();
-    dirtyForms.add(form);
+
     refreshCampPreview(form);
    }
   });
@@ -6346,7 +6371,7 @@ document.addEventListener('click',ev=>{
    const nextActive=btn.getAttribute('aria-pressed')!=='true';
    campDateOverrides.set(date,nextActive);
   }
-  dirtyForms.add(form);
+
   refreshCampPreview(form);
   return;
  }
@@ -6366,7 +6391,7 @@ document.addEventListener('click',ev=>{
     }else{
      campExtraDates.add(val);
     }
-    if(form){dirtyForms.add(form);refreshCampPreview(form)}
+    if(form){refreshCampPreview(form)}
    }
   });
   return;
@@ -6459,8 +6484,7 @@ document.addEventListener('click',ev=>{
  if(act==='openSideForm'){sideFormOpen[tab]=true;render();return}
  if(act==='closeSideForm'){
   const form=$('side').querySelector('form');
-  if(form&&dirtyForms.has(form)&&!window.confirm('收合會放棄此表單尚未儲存的輸入，確定收合嗎？'))return;
-  if(form)dirtyForms.delete(form);
+  if(form&&formHasUnsavedInput(form)&&!window.confirm('收合會放棄此表單尚未儲存的輸入，確定收合嗎？'))return;
   sideDrafts.delete(sideDraftKey());
   sideFormOpen[tab]=false;render();$('side').querySelector('[data-act="openSideForm"]')?.focus();return}
  if(act==='rosterActions'){
@@ -6484,8 +6508,6 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
  const input=ev.target;
- const changedForm=input.closest('form[data-group],form[data-bulk-students]');
- if(changedForm)dirtyForms.add(changedForm);
  if(input.matches('[data-ai-draft-field]')){
   const fieldName=input.dataset.aiDraftField;
   if(fieldName==='courseName'||fieldName==='notes'){

@@ -20,6 +20,37 @@
  const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
  const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
  function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
+ await test('Only actual changes warn; search and reverted input stay clean',()=>{
+  assert(!hasCloudDraft(),'initial');click('selectCreateMode');
+  let form=$('side').querySelector('form');assert(!hasCloudDraft(),'mode');
+  type(form.querySelector('[data-participant-search]'),'search');assert(!hasUnsavedInput(),'search');
+  type(form.elements.notes,'draft');assert(hasUnsavedInput(),'notes');
+  type(form.elements.notes,'');assert(!hasUnsavedInput(),'reverted notes');
+  addParticipant(form,db.students[0]);assert(hasUnsavedInput(),'participant');
+  form.querySelector('[data-act="removeParticipant"]').click();assert(!hasUnsavedInput(),'removed participant');
+  createScheduleType='group';createGroupPattern='camp';render();
+  form=$('side').querySelector('form');assert(!hasUnsavedInput(),'default camp');
+  campDateOverrides.set(form.elements.date.value,false);assert(hasUnsavedInput(),'camp date');
+  campDateOverrides.set(form.elements.date.value,true);assert(!hasUnsavedInput(),'reverted camp date');
+ });
+ await test('Unchanged edit dialogs and reverted fields do not warn',()=>{
+  const target=lesson('a');db.schedules=[target];const form=edit(target);
+  assert(!hasCloudDraft(),'open dialog');type(form.elements.notes,'changed');assert(hasCloudDraft(),'edit');
+  type(form.elements.notes,'');assert(!hasCloudDraft(),'reverted notes');
+  form.elements.time.value='11:00';assert(hasCloudDraft(),'time');
+  form.elements.time.value=target.time;assert(!hasCloudDraft(),'reverted time');
+  requestCloseModal();assert(prompts.length===0,'close prompt');
+ });
+ await test('Real drafts survive mode and tab changes; bulk and AI drafts warn',()=>{
+  click('selectCreateMode');type($('side').querySelector('[name="notes"]'),'keep');
+  document.querySelector('[data-mode="group"]').click();assert(hasUnsavedInput(),'mode draft');
+  click('students');assert(hasUnsavedInput(),'tab draft');sideDrafts.clear();
+  click('bulkAddStudents');const form=$('dialogBody').querySelector('form');
+  assert(!hasCloudDraft(),'empty bulk');type(form.elements.names,'new student');assert(hasCloudDraft(),'bulk');
+  type(form.elements.names,'');assert(!hasCloudDraft(),'cleared bulk');closeModal();
+  aiDraft='draft';assert(hasUnsavedInput(),'AI input');aiDraft='';
+  aiMessages=[{drafts:[{status:'pending'}]}];assert(hasUnsavedInput(),'AI pending');
+ });
  await test('教練、學生重疊分別提醒；相接時段不撞課',()=>{
   const a=lesson('a'),b=lesson('b',{time:'10:30'});
   assert(findDraftConflicts([b],[a]).length===2,'應分別提醒教練與學生');
