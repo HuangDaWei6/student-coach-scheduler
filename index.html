@@ -4630,11 +4630,22 @@ function exportCoachHours(){
  const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
  const evenFill=makeFill('FFFFFFFF');
  const oddFill=makeFill('FFF8FAFC');
- const topFill=makeFill('FFD7E3F4');
+ const topFill=makeFill('FFC5D8F4');
+ const topNameFill=makeFill('FF1E3A5F');
+ const bannerFill=makeFill('FF1E3A5F');
  const kindStyle={
   personal:{fill:makeFill('FFEEEAFD'),font:makeFont({size:11,color:'FF403293',bold:true})},
   group:{fill:makeFill('FFD5EFE5'),font:makeFont({size:11,color:'FF175C48',bold:true})},
   camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})}
+ };
+ const navy={style:'medium',color:'FF1E3A5F'};
+ const innerTop={style:'thin',color:'FF8AA4C8'};
+ const boxBorder=(first,last,col)=>{
+  const left=col===0?navy:innerTop;
+  const right=col===7?navy:innerTop;
+  const top=first?navy:innerTop;
+  const bottom=last?navy:innerTop;
+  return makeBorder({left,right,top,bottom});
  };
  const totalFill=makeFill('FF1E293B');
  const totalDivider={style:'thin',color:'FF334155'};
@@ -4642,9 +4653,9 @@ function exportCoachHours(){
  const totalFont=makeFont({size:13,color:'FFFFFFFF',bold:true});
  const cellStr=(ref,styleId,text)=>'<c r="'+ref+'" s="'+styleId+'" t="inlineStr"><is><t xml:space="preserve">'+xmlText(text)+'</t></is></c>';
  const cellNum=(ref,styleId,value,formula='')=>'<c r="'+ref+'" s="'+styleId+'">'+(formula?'<f>'+formula+'</f>':'')+'<v>'+value+'</v></c>';
- const hoursCell=(ref,minutes,fill,font)=>{
+ const hoursCell=(ref,minutes,fill,font,border=dataBorder)=>{
   const hours=minutes/60;
-  return cellNum(ref,makeXf({numFmtId:hoursFmtId(hours),fontId:minutes>0?font:zeroNumFont,fillId:fill,borderId:dataBorder,h:'center'}),hours);
+  return cellNum(ref,makeXf({numFmtId:hoursFmtId(hours),fontId:minutes>0?font:zeroNumFont,fillId:fill,borderId:border,h:'center'}),hours);
  };
  const priorityNames=['大維','阿如','小白'];
  const priorityIndex=name=>{
@@ -4669,27 +4680,41 @@ function exportCoachHours(){
   '<row r="3" ht="10" customHeight="1"></row>',
   '<row r="4" ht="28" customHeight="1">'+headers.map((label,idx)=>cellStr(String.fromCharCode(65+idx)+'4',headXf,label)).join('')+'</row>'
  ];
- let nextRow=5,lastDataRow=4;
- const pushCoachRow=(entry,rowFill)=>{
+ const merges=['A1:H1'];
+ let nextRow=5,firstDataRow=0,lastDataRow=4;
+ const pushCoachRow=(entry,rowFill,box)=>{
   const rowNum=nextRow++;
+  if(!firstDataRow)firstDataRow=rowNum;
   lastDataRow=rowNum;
-  const nameXf=makeXf({fontId:nameFont,fillId:rowFill,borderId:dataBorder,h:'left',indent:1});
-  const countXf=makeXf({numFmtId:164,fontId:entry.count?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'center'});
-  const totalHoursXf=makeXf({numFmtId:hoursFmtId(entry.minutes/60),fontId:entry.minutes?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'center'});
+  const b=col=>box?boxBorder(box.first,box.last,col):dataBorder;
+  const nameFill=box?topNameFill:rowFill;
+  const nameFace=box?makeFont({size:11,color:'FFFFFFFF',bold:true}):nameFont;
+  const nameXf=makeXf({fontId:nameFace,fillId:nameFill,borderId:b(0),h:'left',indent:1});
+  const countXf=makeXf({numFmtId:164,fontId:entry.count?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(1),h:'center'});
+  const totalHoursXf=makeXf({numFmtId:hoursFmtId(entry.minutes/60),fontId:entry.minutes?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(5),h:'center'});
   let rateCell,amountCell;
   if(entry.hourlyRate===undefined){
-   const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:dataBorder,h:'center'});
-   rateCell=cellStr('G'+rowNum,missingXf,'未設定時薪');
-   amountCell=cellStr('H'+rowNum,missingXf,'未設定時薪');
+   const missingRateXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:b(6),h:'center'});
+   const missingAmtXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:b(7),h:'center'});
+   rateCell=cellStr('G'+rowNum,missingRateXf,'未設定時薪');
+   amountCell=cellStr('H'+rowNum,missingAmtXf,'未設定時薪');
   }else{
-   const rateXf=makeXf({numFmtId:moneyFmtId(entry.hourlyRate),fontId:activeNumFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
-   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount?activeNumFont:zeroNumFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
+   const rateXf=makeXf({numFmtId:moneyFmtId(entry.hourlyRate),fontId:activeNumFont,fillId:rowFill,borderId:b(6),h:'right',indent:1});
+   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(7),h:'right',indent:1});
    rateCell=cellNum('G'+rowNum,rateXf,entry.hourlyRate);
    amountCell=cellNum('H'+rowNum,amountXf,entry.amount);
   }
-  sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,countXf,entry.count)+hoursCell('C'+rowNum,entry.personalMinutes,kindStyle.personal.fill,kindStyle.personal.font)+hoursCell('D'+rowNum,entry.groupMinutes,kindStyle.group.fill,kindStyle.group.font)+hoursCell('E'+rowNum,entry.campMinutes,kindStyle.camp.fill,kindStyle.camp.font)+cellNum('F'+rowNum,totalHoursXf,entry.minutes/60)+rateCell+amountCell+'</row>');
+  sheetRows.push('<row r="'+rowNum+'" ht="'+(box?26:24)+'" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,countXf,entry.count)+hoursCell('C'+rowNum,entry.personalMinutes,kindStyle.personal.fill,kindStyle.personal.font,b(2))+hoursCell('D'+rowNum,entry.groupMinutes,kindStyle.group.fill,kindStyle.group.font,b(3))+hoursCell('E'+rowNum,entry.campMinutes,kindStyle.camp.fill,kindStyle.camp.font,b(4))+cellNum('F'+rowNum,totalHoursXf,entry.minutes/60)+rateCell+amountCell+'</row>');
  };
- topEntries.forEach(entry=>pushCoachRow(entry,topFill));
+ if(topEntries.length){
+  const bannerFont=makeFont({size:11,color:'FFFFFFFF',bold:true});
+  const bannerXf=makeXf({fontId:bannerFont,fillId:bannerFill,borderId:boxBorder(true,false,0),h:'left',indent:1});
+  const bannerPad=col=>makeXf({fontId:bannerFont,fillId:bannerFill,borderId:boxBorder(true,false,col),h:'center'});
+  const bannerRow=nextRow++;
+  merges.push('A'+bannerRow+':H'+bannerRow);
+  sheetRows.push('<row r="'+bannerRow+'" ht="22" customHeight="1">'+cellStr('A'+bannerRow,bannerXf,'主要教練')+[1,2,3,4,5,6,7].map(col=>cellStr(String.fromCharCode(65+col)+bannerRow,bannerPad(col),'')).join('')+'</row>');
+  topEntries.forEach((entry,idx)=>pushCoachRow(entry,topFill,{first:false,last:idx===topEntries.length-1}));
+ }
  otherEntries.forEach((entry,idx)=>pushCoachRow(entry,idx%2?oddFill:evenFill));
  const totalRowNum=nextRow++;
  const totalLabelXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'left',indent:1});
@@ -4700,7 +4725,7 @@ function exportCoachHours(){
  const totalHoursXf=makeXf({numFmtId:hoursFmtId(report.minutes/60),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
  const totalBlankXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
  const totalMoneyXf=makeXf({numFmtId:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
- const sum=(col,styleId,value)=>lastDataRow>=5?cellNum(col+totalRowNum,styleId,value,'SUM('+col+'5:'+col+lastDataRow+')'):cellNum(col+totalRowNum,styleId,0);
+ const sum=(col,styleId,value)=>firstDataRow?cellNum(col+totalRowNum,styleId,value,'SUM('+col+firstDataRow+':'+col+lastDataRow+')'):cellNum(col+totalRowNum,styleId,0);
  sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+sum('B',totalCountXf,report.count)+sum('C',totalPersonalXf,report.personalMinutes/60)+sum('D',totalGroupXf,report.groupMinutes/60)+sum('E',totalCampXf,report.campMinutes/60)+sum('F',totalHoursXf,report.minutes/60)+cellStr('G'+totalRowNum,totalBlankXf,'')+sum('H',totalMoneyXf,report.amount)+'</row>');
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="'+main+'">'+
@@ -4723,7 +4748,7 @@ function exportCoachHours(){
   '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
   '<cols><col min="1" max="1" width="'+colAWidth+'" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="5" width="14" customWidth="1"/><col min="6" max="6" width="12" customWidth="1"/><col min="7" max="8" width="16" customWidth="1"/></cols>'+
   '<sheetData>'+sheetRows.join('')+'</sheetData>'+
-  '<mergeCells count="1"><mergeCell ref="A1:H1"/></mergeCells>'+
+  '<mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+
  '</worksheet>';
  const file=packXlsxWorkbook('全部-'+coachHoursMonth,sheetXml,stylesXml);
  downloadFile(file,'教練時數-'+coachHoursMonth+'.xlsx');
