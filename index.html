@@ -942,6 +942,9 @@ window.addEventListener('beforeunload',ev=>{
  if(!hasUnsavedInput())return;
  ev.preventDefault();ev.returnValue='';
 });
+document.addEventListener('focusin',ev=>{
+ if(ev.target.matches?.('[data-participant-search]')&&ev.target.form)refreshParticipantResults(ev.target.form);
+});
 document.addEventListener('input',ev=>{
  const input=ev.target;
  if(input.matches('[data-ai-input]')){aiDraft=input.value;return}
@@ -1787,11 +1790,10 @@ function refreshParticipantResults(form){
  const search=form.querySelector('[data-participant-search]');
  const query=search.value.trim().normalize('NFKC').toLowerCase();
  const results=form.querySelector('.participantResults');
- if(!query){results.replaceChildren();return}
  const lesson=db.schedules.find(s=>s.id===form.dataset.id);
  const selected=new Set(new FormData(form).getAll('participantId'));
- const matches=members('students',lesson).filter(person=>!selected.has(person.id)&&person.name.normalize('NFKC').toLowerCase().includes(query));
- results.innerHTML=matches.map(person=>button('addParticipant',e(person.name),'','btn sm','data-id="'+e(person.id)+'"')).join('')||'<p class="muted" role="status">找不到可加入的學生。</p>';
+ const matches=members('students',lesson).filter(person=>!selected.has(person.id)&&(!query||person.name.normalize('NFKC').toLowerCase().includes(query)));
+ results.innerHTML=matches.map(person=>button('addParticipant',e(person.name),'','btn sm','data-id="'+e(person.id)+'"')).join('')||'<p class="muted" role="status">'+(query?'找不到可加入的學生。':'沒有可加入的學生。')+'</p>';
 }
 function updateParticipantValidity(form){
  const search=form?.querySelector('[data-participant-search]');
@@ -1847,7 +1849,7 @@ function makeForm(group,item,draft=null){
   if(groupClass)body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
-  body+='<fieldset class="participants"><legend>參加學生 <span aria-hidden="true">*</span></legend><p class="muted">必填，至少加入 '+minimum+' 位學生</p>'+field('搜尋學生','<input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" placeholder="輸入姓名搜尋">')+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
+  body+='<fieldset class="participants"><legend>參加學生 <span aria-hidden="true">*</span></legend><p class="muted">必填，至少加入 '+minimum+' 位學生</p>'+field('搜尋學生','<input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" placeholder="點選選單或輸入姓名搜尋">')+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
  if(!item)body+=button('addStudent','新增學生','plus','btn sm');
  const coachList=members('coaches',s);
  const coachSelectedLabel=coachList.find(c=>c.id===s.coachId)?.name||'（留白：待確認）';
