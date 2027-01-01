@@ -7,21 +7,28 @@
  * 3. 自動記錄不支援 thinkingConfig 的模型，避免重複試探延遲
  *
  * 必要環境變數（Cloudflare Workers Settings → Variables and Secrets）：
- * - GEMINI_API_KEY      (Secret) Google AI Studio 取得的 Gemini API Key
+ * - OPENAI_API_KEY      (Secret) 使用 GPT-6 Luna 時需要
+ * - GEMINI_API_KEY      (Secret) 使用 Gemini 時需要
  * - FIREBASE_API_KEY    (Secret/Text) 與 index.html 中 firebaseConfig.apiKey 相同
  * - FIREBASE_PROJECT_ID (Text)   例如 class-scheduling-dashboard
  *
  * 選用環境變數：
+ * - AI_MODEL            (Text) Worker 的預設模型（例如 gpt-6-luna）
  * - GEMINI_MODEL        (Text)   預設 gemini-3.5-flash-lite
  * - ALLOWED_ORIGIN      (Text)   允許的前端網域，逗號分隔（例如 https://huangdawei6.github.io）
  */
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const LUNA_MODEL = 'gpt-6-luna';
 
-function isAllowedModel(name) {
+function isGeminiModel(name) {
   return typeof name === 'string'
     && name.length <= 64
     && /^gemini-[0-9]+(?:\.[0-9]+)?-[a-z0-9-]+$/i.test(name);
+}
+
+function isAllowedModel(name) {
+  return name === LUNA_MODEL || isGeminiModel(name);
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -69,7 +76,9 @@ function jsonResponse(request, env, status, payload) {
 // Bound both response headers and body reads so an upstream stall returns an error.
 async function fetchWithTimeout(url, options = {}) {
   const controller = new AbortController();
-  const stage = String(url).includes('generativelanguage') ? 'Google AI' : 'Firebase 登入驗證';
+  const host = new URL(url).hostname;
+  const stage = host === 'api.openai.com' ? 'OpenAI' :
+    host === 'generativelanguage.googleapis.com' ? 'Google AI' : 'Firebase 登入驗證';
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal });
@@ -154,6 +163,110 @@ function supportsThinkingDisable(model) {
   return !noThinkingModels.has(model) && /^gemini-2\.5-/i.test(model);
 }
 
+// Keep the browser's provider-neutral behavior via its existing Gemini-shaped contract.
+function toJsonSchema(schema = {}) {
+  const { type, properties, items, ...rest } = schema;
+  return {
+    ...rest,
+    ...(type ? { type: type.toLowerCase() } : {}),
+    ...(properties ? { properties: Object.fromEntries(
+      Object.entries(properties).map(([name, value]) => [name, toJsonSchema(value)])
+    ) } : {}),
+    ...(items ? { items: toJsonSchema(items) } : {})
+  };
+}
+
+function toLunaInput(contents) {
+  const input = [];
+  let pendingCalls = [];
+  for (const { role, parts } of contents) {
+    if (!Array.isArray(parts)) throw new Error('對話內容格式錯誤。');
+    const calls = [];
+    for (const part of parts) {
+      if (typeof part.text === 'string' && part.text) {
+        input.push({ role: role === 'model' ? 'assistant' : 'user', content: part.text });
+      } else if (role === 'model' && part.functionCall) {
+        const { id, name, args } = part.functionCall;
+        if (!id || !name) throw new Error('工具呼叫缺少識別碼或名稱。');
+        calls.push({ type: 'function_call', call_id: id, name, arguments: JSON.stringify(args ?? {}) });
+        input.push(calls.at(-1));
+      } else if (role === 'user' && part.functionResponse) {
+        const { name, response } = part.functionResponse;
+        const call = pendingCalls.shift();
+        if (!call || call.name !== name) throw new Error('工具結果與呼叫不符。');
+        input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(response ?? null) });
+      }
+    }
+    if (pendingCalls.length) throw new Error('缺少工具結果。');
+    pendingCalls = calls;
+  }
+  if (pendingCalls.length) throw new Error('缺少工具結果。');
+  return input;
+}
+
+async function callLuna(request, env, body, maxOutputTokens) {
+  let payload;
+  try {
+    payload = {
+      model: LUNA_MODEL,
+      store: false,
+      // No reasoning items to persist between stateless tool rounds.
+      reasoning: { effort: 'none' },
+      max_output_tokens: maxOutputTokens,
+      input: toLunaInput(body.contents)
+    };
+    const instructions = body.systemInstruction?.parts?.map(part => part.text).filter(Boolean).join('\n');
+    if (instructions) payload.instructions = instructions;
+    const tools = (body.tools ?? []).flatMap(tool => tool.functionDeclarations ?? []).map(tool => ({
+      type: 'function',
+      name: tool.name,
+      description: tool.description,
+      parameters: toJsonSchema(tool.parameters),
+      strict: false // The scheduling tools intentionally have optional fields.
+    }));
+    if (tools.length) payload.tools = tools;
+  } catch {
+    return jsonResponse(request, env, 400, { error: 'OpenAI 對話或工具格式錯誤，請清空對話後重試。' });
+  }
+
+  const response = await fetchWithTimeout('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const error = response.status === 429
+      ? 'OpenAI 目前請求過多或額度不足，請稍後再試或檢查 API 帳務。'
+      : `OpenAI API 回覆失敗（HTTP ${response.status}），請確認金鑰和 GPT-6 Luna 使用權限。`;
+    // Do not surface the provider's 401 as a Firebase login failure.
+    return jsonResponse(request, env, response.status === 429 ? 429 : 502, { error });
+  }
+  const data = await response.json();
+  if (data.status !== 'completed') {
+    return jsonResponse(request, env, 502, { error: 'GPT-6 Luna 未完成回覆，請縮小查詢範圍或重試。' });
+  }
+  const parts = [];
+  for (const item of data.output ?? []) {
+    if (item.type === 'message') {
+      for (const content of item.content ?? []) {
+        if (content.type === 'output_text') parts.push({ text: content.text });
+        if (content.type === 'refusal') parts.push({ text: content.refusal });
+      }
+    } else if (item.type === 'function_call') {
+      const args = JSON.parse(item.arguments);
+      if (!item.call_id || !item.name || !args || typeof args !== 'object' || Array.isArray(args)) {
+        throw new Error('GPT-6 Luna 回傳無效的工具呼叫。');
+      }
+      parts.push({ functionCall: { id: item.call_id, name: item.name, args } });
+    }
+  }
+  return jsonResponse(request, env, 200, {
+    model: LUNA_MODEL,
+    candidates: [{ content: { role: 'model', parts } }],
+    usageMetadata: data.usage ? { totalTokenCount: data.usage.total_tokens } : null
+  });
+}
+
 export default {
   async fetch(request, env) {
     try {
@@ -162,7 +275,10 @@ export default {
     }
 
     const url = new URL(request.url);
-    const defaultModel = isAllowedModel(env.GEMINI_MODEL) ? env.GEMINI_MODEL : DEFAULT_MODEL;
+    const geminiModel = isGeminiModel(env.GEMINI_MODEL) ? env.GEMINI_MODEL : DEFAULT_MODEL;
+    const defaultModel = isAllowedModel(env.AI_MODEL) ? env.AI_MODEL : geminiModel;
+    const firebaseConfigured = Boolean(env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID);
+    const providerKey = model => model === LUNA_MODEL ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
 
     if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       return jsonResponse(request, env, 200, {
@@ -170,7 +286,11 @@ export default {
         service: 'scheduler-ai-proxy',
         model: defaultModel,
         fastMode: true,
-        configured: Boolean(env.GEMINI_API_KEY && env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID)
+        configured: Boolean(firebaseConfigured && env[providerKey(defaultModel)]),
+        providers: {
+          openai: Boolean(firebaseConfigured && env.OPENAI_API_KEY),
+          gemini: Boolean(firebaseConfigured && env.GEMINI_API_KEY)
+        }
       });
     }
 
@@ -178,8 +298,8 @@ export default {
       return jsonResponse(request, env, 405, { error: '僅支援 POST 請求。' });
     }
 
-    if (!env.GEMINI_API_KEY || !env.FIREBASE_API_KEY || !env.FIREBASE_PROJECT_ID) {
-      return jsonResponse(request, env, 500, { error: '代理伺服器尚未完成環境變數設定（GEMINI_API_KEY / FIREBASE_API_KEY / FIREBASE_PROJECT_ID）。' });
+    if (!firebaseConfigured) {
+      return jsonResponse(request, env, 500, { error: '代理伺服器尚未設定 FIREBASE_API_KEY 或 FIREBASE_PROJECT_ID。' });
     }
 
     const configuredOrigin = (env.ALLOWED_ORIGIN || '').trim();
@@ -219,12 +339,17 @@ export default {
     }
 
     let model = isAllowedModel(body.model) ? body.model : defaultModel;
+    if (!env[providerKey(model)]) {
+      return jsonResponse(request, env, 500, { error: `代理伺服器尚未設定 ${providerKey(model)}。` });
+    }
 
     const clientGen = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
     const requestedMax = Number(clientGen.maxOutputTokens);
     const maxOutputTokens = Number.isFinite(requestedMax) && requestedMax > 0
       ? Math.min(Math.round(requestedMax), MAX_OUTPUT_TOKENS)
       : 512;
+    if (model === LUNA_MODEL) return await callLuna(request, env, body, Math.max(16, maxOutputTokens));
+
     const requestedTemp = Number(clientGen.temperature);
     const temperature = Number.isFinite(requestedTemp) && requestedTemp >= 0 && requestedTemp <= 1
       ? requestedTemp

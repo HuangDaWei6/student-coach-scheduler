@@ -16,7 +16,7 @@
 <script type="application/json" id="aiConfig">
 {
   "workerUrl": "https://scheduler-ai-proxy.huangdaweileechongwei.workers.dev",
-  "model": "gemini-3.5-flash-lite"
+  "model": "gpt-6-luna"
 }
 </script>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&amp;display=swap">
@@ -2919,7 +2919,7 @@ function normalizeWorkerUrl(raw){
  }catch{return ''}
 }
 function getAiConfig(){
- let fileCfg={workerUrl:'',model:'gemini-3.5-flash-lite'};
+ let fileCfg={workerUrl:'',model:'gpt-6-luna'};
  try{
   const raw=$('aiConfig')?.textContent;
   if(raw)fileCfg={...fileCfg,...JSON.parse(raw)};
@@ -2932,7 +2932,7 @@ function getAiConfig(){
   workerUrl:fileUrl||localUrl,
   fromFile:Boolean(fileUrl),
   localUrl,
-  model:typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gemini-3.5-flash-lite'
+  model:typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gpt-6-luna'
  };
 }
 function resetAiChat(shouldRender=true){
@@ -3701,7 +3701,7 @@ async function callAiProxy(payload,signal){
   controller.signal.addEventListener('abort',()=>signal?.removeEventListener('abort',abort),{once:true});
  });
  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{
-  reject(Error('AI 請求超過 45 秒未完成，可能是登入驗證或 Google AI 服務無回應，請稍後重試。'));
+  reject(Error('AI 請求超過 45 秒未完成，可能是登入驗證或 AI 服務無回應，請稍後重試。'));
   controller.abort();
  },45000)});
  try{return await Promise.race([callAiProxyOnce(payload,controller.signal),cancelled,timeout])}
@@ -3722,6 +3722,7 @@ async function callAiProxyOnce(payload,signal,retried=false){
  if(res.status===401&&!retried)return callAiProxyOnce(payload,signal,true);
  const data=await res.json().catch(()=>({}));
  if(!res.ok)throw Error(data?.error||'AI 代理回應錯誤（HTTP '+res.status+'）。');
+ if(cfg.model==='gpt-6-luna'&&data.model!==cfg.model)throw Error('代理尚未回傳 GPT-6 Luna，請更新 Cloudflare Worker 後再試。');
  return data;
 }
 async function askAi(question,{retryIndex=-1}={}){
@@ -6733,9 +6734,14 @@ document.addEventListener('click',ev=>{
   fetch(url+'/health').then(async res=>{
    const data=await res.json().catch(()=>({}));
    if(res.ok&&data?.ok){
-    box.textContent=data.configured
-     ?'連線成功！模型：'+(data.model||'gemini-3.5-flash-lite')+'，環境變數已就緒。'
-     :'已連上 Worker，但尚未完成環境變數設定（GEMINI_API_KEY / FIREBASE_API_KEY / FIREBASE_PROJECT_ID）。';
+    const model=getAiConfig().model;
+    const isLuna=model==='gpt-6-luna';
+    const providerReady=data.providers?.[isLuna?'openai':'gemini']??data.configured;
+    box.textContent=isLuna&&!data.providers
+     ?'已連上 Worker，但此版本不支援 GPT-6 Luna，請更新 ai-proxy/worker.js。'
+     :providerReady
+      ?'連線成功！模型：'+model+'，代理環境變數已就緒。'
+      :'已連上 Worker，但尚未設定 '+(isLuna?'OPENAI_API_KEY':'GEMINI_API_KEY')+' 或 Firebase 環境變數。';
    }else{
     box.textContent='連線異常（HTTP '+res.status+'），請確認已部署 ai-proxy/worker.js。';
    }
