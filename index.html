@@ -3656,12 +3656,13 @@ function updateAiDraftField(msgIdx,draftId,fieldName,value,{rerender=true}={}){
   draft.suggestedCoaches=[];
  }else if(fieldName==='addStudent'){
   const sid=String(value||'').trim();
-  const st=sid?db.students.find(s=>s.id===sid):null;
+  const taken=new Set((draft.participants||[]).map(p=>p.id));
+  const st=sid?(db.students.find(s=>s.id===sid)||db.students.find(s=>s.name===sid&&!taken.has(s.id))||db.students.find(s=>s.name.trim().toLowerCase()===sid.toLowerCase()&&!taken.has(s.id))):null;
   if(st&&!(draft.participants||[]).some(p=>p.id===st.id)){
    draft.participants=[...(draft.participants||[]),{id:st.id,name:st.name}];
   }
   draft.studentNotices=[];
-  draft.suggestedStudents=(draft.suggestedStudents||[]).filter(s=>s.id!==sid);
+  draft.suggestedStudents=(draft.suggestedStudents||[]).filter(s=>s.id!==(st?.id||sid));
  }else if(fieldName==='removeStudent'){
   const sid=String(value||'').trim();
   draft.participants=(draft.participants||[]).filter(p=>p.id!==sid);
@@ -3776,9 +3777,9 @@ function renderAiDraftCard(draft,msgIdx){
    '<button type="button" class="aiDraftQuickBtn" data-act="aiDraftSetCoach" data-coach-id="'+e(c.id)+'" '+dataAttrs+'>'+e(c.name)+'</button>'
   ).join('');
   const coachList=members('coaches',draft);
-  const stuSelectOpts=availableStudents.length
-   ?'<option value="">+ 選擇加入學生…</option>'+availableStudents.map(st=>'<option value="'+e(st.id)+'">'+e(st.name)+'</option>').join('')
-   :'<option value="">'+(db.students.length?'名單中的學生皆已加入':'尚無學生資料，請先至學生名單新增')+'</option>';
+  const stuListId='aiStuList-'+e(draft.id||msgIdx||'x');
+  const stuPlaceholder=availableStudents.length?'+ 輸入姓名搜尋並加入學生…':(db.students.length?'名單中的學生皆已加入':'尚無學生資料，請先至學生名單新增');
+  const stuDatalist='<datalist id="'+stuListId+'">'+availableStudents.map(st=>'<option value="'+e(st.name)+'"></option>').join('')+'</datalist>';
 
   const isCampDr=isGroup&&draft.groupPattern==='camp';
   const patternHtml='<div class="aiDraftField"><span class="aiDraftFieldLabel">排課方式 <em>*</em></span><div class="aiDraftModeToggle" role="group" aria-label="排課方式">'+
@@ -3831,7 +3832,7 @@ function renderAiDraftCard(draft,msgIdx){
     '<div class="aiDraftChipsBox">'+
      (studentChips?'<div class="aiDraftChips">'+studentChips+'</div>':'')+
      (quickStudents?'<div class="aiDraftQuickRow"><span>快速加入：</span>'+quickStudents+'</div>':'')+
-     '<select class="aiDraftControl" data-ai-draft-field="addStudent" '+dataAttrs+(availableStudents.length?'':' disabled')+'>'+stuSelectOpts+'</select>'+
+     '<input type="text" class="aiDraftControl" list="'+stuListId+'" autocomplete="off" data-ai-draft-field="addStudent" '+dataAttrs+' placeholder="'+e(stuPlaceholder)+'"'+(availableStudents.length?'':' disabled')+'>'+stuDatalist+'
     '</div>'+
     ((draft.studentNotices||[]).map(n=>'<span class="aiDraftHint">'+e(n)+'</span>').join(''))+
    '</div>'+
