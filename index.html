@@ -235,8 +235,8 @@ body.calFullscreenLock{overflow:hidden}
 .dayUntimedChip{border:1px solid #ebd295;border-left:3px solid hsl(var(--coach-hue,38) 62% 40%);background:white;border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;color:#20253c;display:inline-flex;align-items:center;gap:6px}
 .dayBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%}
 .dayBoardInner{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));grid-template-rows:auto var(--total-h,456px);min-width:calc(58px + var(--cols,1) * 124px);background:white}
-.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);border-top:1px solid #cfd4e8;border-bottom:1px solid #cfd4e8;border-right:1px solid #cfd4e8;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a14}
-.dayCoachHead{border:0;border-top:1px solid #cfd4e8;border-bottom:1px solid #cfd4e8;border-right:1px solid #e3e6f2;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
+.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);border-top:1px solid #cfd4e8;border-bottom:2px solid #cfd4e8;border-right:1px solid #cfd4e8;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a14}
+.dayCoachHead{border:0;border-top:1px solid #cfd4e8;border-bottom:2px solid #cfd4e8;border-right:1px solid #e3e6f2;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
 .dayCoachHead:last-of-type{border-right:0}
 .dayBoardScroll :is(.dayCorner,.dayCoachHead){top:var(--day-header-top,0px)}
 .dayCoachHead:hover:enabled{filter:none;background:#eff0fa}
@@ -252,7 +252,11 @@ body.calFullscreenLock{overflow:hidden}
 .dayHourTick:hover:enabled{filter:none;background:#efedfe;color:#5146cc}
 .dayHourTick span{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 .dayHourTick small{font-size:9.5px;color:#858ca2;margin-top:2px;font-weight:600}
-.dayCoachLane{position:relative;border-right:1px solid #dde1f0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,76px) / 2 - 1px),#eceff8 calc(var(--hour-h,76px) / 2 - 1px),#eceff8 calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) - 1px),#cfd4e8 calc(var(--hour-h,76px) - 1px),#cfd4e8 var(--hour-h,76px))}
+.dayCoachLane{position:relative;border-right:1px solid #dde1f0}
+.laneGrid{position:absolute;inset:0;pointer-events:none;z-index:1}
+.laneHourLine,.laneHalfLine{position:absolute;left:0;right:0;height:0;display:block}
+.laneHourLine{border-top:2px solid #cfd4e8}
+.laneHalfLine{border-top:1px solid #eceff8}
 .dayCoachLane:last-child{border-right:0}
 .dayCoachLane.isLiveCol{background-color:#fbfefc}
 .dayNowLine{position:absolute;left:0;right:-1px;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
@@ -457,7 +461,7 @@ body.calFullscreenLock{overflow:hidden}
 .calendar.weekTimeline{display:block;min-width:0}
 .weekBoard{display:flex;flex-direction:column;min-width:0;background:white}
 .weekBoardScroll{overflow-x:hidden;overflow-y:auto;max-width:100%}
-.weekBoardHeads{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-top:1px solid #cfd4e8;border-bottom:1px solid #cfd4e8;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);position:sticky;top:0;z-index:8}
+.weekBoardHeads{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-top:1px solid #cfd4e8;border-bottom:2px solid #cfd4e8;background:linear-gradient(180deg,#fafbff 0%,#f4f5fc 100%);position:sticky;top:0;z-index:8}
 .weekCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #cfd4e8;padding:7px 2px}
 .weekDayHead{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-right:1px solid #e3e6f2;min-width:0}
 .weekDayHead:last-child{border-right:0}
@@ -467,27 +471,27 @@ body.calFullscreenLock{overflow:hidden}
 .weekUntimedCorner{display:grid;place-items:center;font-size:10px;font-weight:700;color:#8a5d11;border-right:1px solid #f0dfba;padding:4px 2px}
 .weekUntimedCell{padding:3px 2px;border-right:1px solid #f3e6c7;display:flex;flex-direction:column;gap:2px;min-width:0}
 .weekUntimedCell:last-child{border-right:0}
-.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,520px);background:white;border-bottom:1px solid #cfd4e8}
+.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,520px);background:white;border-bottom:2px solid #cfd4e8}
 .weekTimeAxis{position:relative;border-right:1px solid #cfd4e8;background:#fafbfe}
 .weekHourTick{position:absolute;left:0;right:0;height:var(--hour-h,52px);border-top:1px solid #e7eaf4;padding:3px 6px 0 0;text-align:right;font-size:10.5px;font-weight:600;color:#7c849c;font-variant-numeric:tabular-nums;line-height:1.1}
 .weekHourTick:first-child{border-top:0}
-.weekDayLane{position:relative;border-right:1px solid #dde1f0;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,52px) / 2 - 1px),#eceff8 calc(var(--hour-h,52px) / 2 - 1px),#eceff8 calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) - 1px),#cfd4e8 calc(var(--hour-h,52px) - 1px),#cfd4e8 var(--hour-h,52px))}
+.weekDayLane{position:relative;border-right:1px solid #dde1f0;min-width:0}
 .weekDayLane:last-child{border-right:0}
 .weekDayLane.weekend{background-color:#fbfbfe}
 .weekDayLane.isToday{background-color:#f9f8ff}
 .day[data-act="createFromCalendar"]{cursor:pointer}
 .day[data-act="createFromCalendar"]:hover{background:#f3f1ff}
 .day.outside[data-act="createFromCalendar"]:hover{background:#eceef8}
-.weekHourSlot{position:absolute;left:0;right:0;z-index:1;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
-.weekHourSlot::after{content:"";position:absolute;inset:2px 3px;border-radius:5px;background:transparent;transition:background .12s ease,box-shadow .12s ease}
+.weekHourSlot{position:absolute;left:0;right:0;z-index:2;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
+.weekHourSlot::after{content:"";position:absolute;inset:3px 3px 2px;border-radius:5px;background:transparent;transition:background .12s ease,box-shadow .12s ease}
 .weekHourSlot:hover:enabled{filter:none}
 .weekHourSlot:hover:enabled::after{background:#f0edff;box-shadow:inset 0 0 0 1px #c7bff6}
 .weekHourSlot:focus-visible{outline:none}
 .weekHourSlot:focus-visible::after{background:#f0edff;box-shadow:inset 0 0 0 2px #8c81e6}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
-.weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
-.weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(2 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
+.weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
+.weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(3 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
 .weekBlock.pending{border-color:#ee8f96;border-left-color:#d4202f;border-left-width:4px;background:#ffdfe1;box-shadow:0 0 0 1px #d4202f33}
 .weekBlock.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
 .weekBlock.pending .eventCoachBadge{background:#d4202f;color:white}
@@ -4775,12 +4779,16 @@ function renderDailyBoard(rows,dateStr,showType,colors){
  const nowTop=hasNowLine?((nowMin-startHour*60)/60)*hourH:0;
  const nowLineHtml=hasNowLine?'<div class="dayNowLine" style="top:'+nowTop+'px"></div>':'';
  const nowTagHtml=hasNowLine?'<span class="dayNowTag" style="top:'+Math.max(8,Math.min(totalH-8,nowTop))+'px">'+pad(now.getHours())+':'+pad(now.getMinutes())+'</span>':'';
- let ticksHtml='';
+ let ticksHtml='',gridLinesHtml='';
  for(let h=startHour;h<endHour;h++){
+  const top=(h-startHour)*hourH;
   const cnt=timedRows.filter(s=>lessonOverlapsHour(s,h)).length;
-  ticksHtml+='<button type="button" class="dayHourTick" style="top:'+((h-startHour)*hourH)+'px" data-act="inspectHour" data-date="'+e(dateStr)+'" data-hour="'+h+'" title="查看 '+pad(h)+':00–'+pad(h+1)+':00 所有上課教練">'+
+  ticksHtml+='<button type="button" class="dayHourTick" style="top:'+top+'px" data-act="inspectHour" data-date="'+e(dateStr)+'" data-hour="'+h+'" title="查看 '+pad(h)+':00–'+pad(h+1)+':00 所有上課教練">'+
    '<span>'+pad(h)+':00</span>'+(cnt?'<small>'+cnt+'堂</small>':'')+'</button>';
+  if(h>startHour)gridLinesHtml+='<i class="laneHourLine" style="top:'+top+'px"></i>';
+  gridLinesHtml+='<i class="laneHalfLine" style="top:'+(top+hourH/2)+'px"></i>';
  }
+ const laneGridHtml='<div class="laneGrid" aria-hidden="true">'+gridLinesHtml+'</div>';
  const lanesHtml=cols.map(col=>{
   const mine=timedRows.filter(s=>(s.coachId||'')===col.id);
   const liveCol=isToday&&mine.some(s=>lessonWindow(s,now,todayStr).state==='ongoing');
@@ -4808,7 +4816,7 @@ function renderDailyBoard(rows,dateStr,showType,colors){
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
   }).join('');
-  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+blocks+nowLineHtml+'</div>';
+  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+laneGridHtml+blocks+nowLineHtml+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程日檢視"><div class="calendar daily"><div class="dailyBoard">'+nowBar+untimedBar+
   '<div class="dayBoardScroll"><div class="dayBoardInner" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px">'+headsHtml+
@@ -4889,10 +4897,14 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    return button('inspectLesson','<div class="eventHead"><span class="eventTime"><span class="eventStart">未定</span></span>'+typeBadge+'</div><b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }).join('')+'</div>';
  }).join('')+'</div>':'';
- let ticksHtml='';
+ let ticksHtml='',gridLinesHtml='';
  for(let h=startHour;h<endHour;h++){
-  ticksHtml+='<div class="weekHourTick" style="top:'+((h-startHour)*hourH)+'px">'+pad(h)+':00</div>';
+  const top=(h-startHour)*hourH;
+  ticksHtml+='<div class="weekHourTick" style="top:'+top+'px">'+pad(h)+':00</div>';
+  if(h>startHour)gridLinesHtml+='<i class="laneHourLine" style="top:'+top+'px"></i>';
+  gridLinesHtml+='<i class="laneHalfLine" style="top:'+(top+hourH/2)+'px"></i>';
  }
+ const laneGridHtml='<div class="laneGrid" aria-hidden="true">'+gridLinesHtml+'</div>';
  const lanesHtml=days.map(date=>{
   const key=iso(date),weekend=date.getDay()===0||date.getDay()===6,isToday=key===todayStr;
   const dayTimed=timedRows.filter(s=>s.date===key);
@@ -4956,7 +4968,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
     slotsHtml+='<button type="button" class="weekHourSlot" data-act="createFromCalendar" data-date="'+e(key)+'" data-time="'+t+'" style="top:'+top+'px;height:'+slotH+'px" title="點擊新增 '+t+' 課程" aria-label="新增 '+dateLabel(date)+' '+t+' 課程"></button>';
    }
   }
-  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'" data-date="'+e(key)+'">'+slotsHtml+blocksHtml+nowLine+'</div>';
+  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'" data-date="'+e(key)+'">'+laneGridHtml+slotsHtml+blocksHtml+nowLine+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll">'+headsHtml+untimedHtml+
   '<div class="weekBoardGrid" data-start-hour="'+startHour+'" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
