@@ -397,20 +397,20 @@
   assert(history.querySelector('li h4').textContent===added.querySelector('h4').textContent,'展開後未顯示較早的課程異動');
   assert($('auditList').scrollWidth<=$('auditList').clientWidth,'摘要卡造成橫向溢出');
  });
- await test('操作週曆依課程時段定位、顯示改期前後，切週不改操作日期篩選',async()=>{
+ await test('操作週曆左右鍵依操作順序逐筆切換，跨週跳過空週',async()=>{
   cloudAdmin=true;cloudUser='admin';
-  const monday='2027-03-08',next=addDaysIso(monday,7);
+  const monday='2027-03-08',next=addDaysIso(monday,7),sparse=addDaysIso(monday,-35);
   const slot=(date,time,name)=>({date,time,minutes:60,name,coach:'小白'});
   const calls=[];
   cloud={listAuditLogs:async options=>{
    calls.push(options);
-   if(options.cursor)return {done:true,rows:[{items:[{t:'lesson',a:'create',label:monday+' 16:00 分頁課程'}]}]};
+   if(options.cursor)return {done:true,rows:[{at:new Date(2026,11,31,9),items:[{t:'lesson',a:'create',label:monday+' 16:00 分頁課程'}]}]};
    return {done:false,cursor:'next',rows:[{uid:'actor',email:'editor@example.test',at:new Date(2027,0,2,9,16),items:[
     {t:'lesson',a:'delete',n:2,slots:[slot(monday,'14:00','刪除班'),slot(next,'14:00','下週刪除班')]},
     {t:'lesson',a:'update',slots:[slot(monday,'14:30','<b>改期班</b>')],ch:[{f:'日期',from:'2027-03-07',to:monday},{f:'時間',from:'10:00',to:'14:30'}]},
     {t:'lesson',a:'update',label:monday+' 23:30 舊班',ch:[{f:'備註',from:'',to:'晚一點'}]},
     {t:'student',a:'create',label:'學生甲'},{t:'lesson',a:'delete',label:'時間未記錄'}
-   ]}]}
+   ]},{at:new Date(2027,0,1,9),items:[{t:'lesson',a:'update',slots:[slot(sparse,'10:00','較早操作班')]}]}]}
   }};
   openAuditLog();await settle();
   const cards=()=>[...$('auditWeekCalendar').querySelectorAll('[data-audit-slot]')];
@@ -431,17 +431,26 @@
   const scroller=()=>$('auditWeekCalendar').querySelector('.auditWeekScroll');
   assert(scroller().querySelectorAll('.auditWeekLane').length===7&&scroller().scrollWidth<=scroller().clientWidth,'週曆必須在同一畫面顯示七天，不能橫向捲動');
   const arrow=(target,key)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  assert(arrow($('auditFrom'),'ArrowRight')&&cards().length===2,'日期欄內的方向鍵誤切週');
-  assert(arrow($('auditWeekChoices'),'ArrowRight')&&cards().length===2,'重疊異動選單內的方向鍵誤切週');
+  const range=()=>$('auditWeekRange').textContent;
+  const heading=()=>$('auditWeekDetail').querySelector('.auditWeekSlot').textContent;
+  assert(arrow($('auditFrom'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'日期欄內的方向鍵誤切異動');
+  assert(arrow($('auditWeekChoices'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'重疊異動選單內的方向鍵誤切異動');
   scroller().focus();
-  assert(!arrow(scroller(),'ArrowRight')&&document.activeElement===scroller(),'右鍵未切週或切換後失去鍵盤焦點');
-  assert(cards().length===1&&cards()[0].textContent.includes('下週刪除班')&&calls.length===1&&$('auditFrom').value===today(),'切週遺失批次時段或改變操作日期查詢');
-  assert(!arrow(scroller(),'ArrowLeft')&&cards().length===2&&$('auditWeekRange').textContent.includes('03/08'),'左鍵未回到原本的時段');
-  document.querySelector('[data-audit-week="7"]').click();
-  document.querySelector('[data-audit-week="-7"]').click();
-  assert(cards().length===2,'前後週按鈕應保持可用');
-  $('auditMore').click();await settle();
-  assert(cards().length===3&&calls[1].cursor==='next','分頁未加入目前這週');
+  assert(!arrow(scroller(),'ArrowRight')&&heading().startsWith(monday+' 14:00')&&range().includes('03/08'),'右鍵必須切到同週較新的異動，不應切到下週');
+  const batchChoice=$('auditBatchChoices'),position=$('auditWeekPosition').textContent;
+  batchChoice.selectedIndex=1;batchChoice.dispatchEvent(new Event('change',{bubbles:true}));
+  assert(heading().startsWith(next+' 14:00')&&$('auditWeekPosition').textContent===position,'批次的其他時段應可查看，且不算成另一筆異動');
+  scroller().focus();
+  assert(!arrow(scroller(),'ArrowLeft')&&heading().startsWith(monday+' 14:30')&&document.activeElement===scroller(),'左鍵應回到上一個事件並保留鍵盤焦點');
+  $('auditPrevEvent').click();
+  assert(heading().startsWith(monday+' 23:30'),'畫面箭頭應與鍵盤一致，切到同週的前一筆');
+  assert(!arrow(scroller(),'ArrowLeft')&&heading().startsWith(sparse+' 10:00')&&range().includes('02/01'),'應按操作順序直接跳過中間空週');
+  assert(calls.length===1&&$('auditFrom').value===today(),'瀏覽已載入的異動不應更動操作日期查詢');
+  $('auditNextEvent').click();
+  assert(heading().startsWith(monday+' 23:30'),'下一筆應返回原先較新的異動');
+  $('auditPrevEvent').click();$('auditPrevEvent').click();await settle();
+  assert(cards().length===3&&calls[1].cursor==='next'&&heading().startsWith(monday+' 16:00'),'抵達已載入邊界時，應讀取並選取較早的異動');
+  assert($('auditPrevEvent').getAttribute('aria-disabled')==='true','沒有更早異動時應停在邊界');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
   assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
  });
