@@ -235,10 +235,23 @@
   assert(!$('auditList').querySelector('img'),'未跳脫紀錄中的 HTML');
   $('auditAction').value='delete';$('auditType').value='coach';$('auditSearch').click();await settle();
   assert(auditState.rows.length===0&&calls.length===2,'不同項目被混合篩選');
-  $('auditAccount').value='changed@example.test';$('auditMore').click();await settle();
+  assert($('auditAccount').tagName==='SELECT'&&$('auditAccount').options.length===2,'帳號未使用紀錄選單');
+  $('auditAccount').value='editor@example.test';$('auditMore').click();await settle();
   assert(calls[2].cursor==='next'&&auditState.filters.account==='','分頁時混用未送出的條件');
   $('auditFrom').value='2027-02-01';$('auditTo').value='2027-01-01';$('auditSearch').click();await settle();
   assert(calls.length===3&&$('auditStatus').textContent.includes('不可晚於'),'無效日期仍讀取');
+ });
+ await test('操作紀錄日期下限、自動修正及重設保持一致',async()=>{
+  cloudAdmin=true;cloudUser='admin';cloud={listAuditLogs:async()=>({rows:[],done:true,cursor:null})};
+  openAuditLog();await settle();
+  const from=$('auditFrom'),to=$('auditTo');
+  to.value='2026-12-15';from.value='2026-12-17';from.dispatchEvent(new Event('change'));
+  assert(to.min==='2026-12-17'&&to.value==='2026-12-17','開始日更動未限制與修正結束日');
+  to.value='2026-12-14';to.dispatchEvent(new Event('change'));
+  assert(to.value===from.value,'手動輸入較早結束日未修正');
+  $('auditReset').click();await settle();assert(to.min===''&&from.value===''&&to.value==='','清除後仍有日期限制');
+  $('dialogBody').querySelector('[data-audit-days="7"]').click();await settle();
+  assert(to.min===from.value&&to.value>=from.value,'快捷日期未更新下限');
  });
  await test('關閉重開操作紀錄後，舊請求不可污染新視窗',async()=>{
   let resolveOld,calls=0;cloudAdmin=true;cloudUser='admin';
