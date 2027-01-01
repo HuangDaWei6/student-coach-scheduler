@@ -84,11 +84,11 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  function writeAudit(tx,context){
   for(const entry of auditEntries(context))tx.set(sdk.doc(firestore,'auditLogs','r'+context.revision+'-'+entry.part),entry);
  }
- async function listAuditLogs({pageSize=50,cursor=null,from='',to=''}={}){
+ async function listAuditLogs({pageSize=50,cursor=null,from='',to='',direction='desc'}={}){
   const cons=[];
   if(from)cons.push(sdk.where('at','>=',new Date(from+'T00:00:00')));
   if(to){const end=new Date(to+'T00:00:00');end.setDate(end.getDate()+1);cons.push(sdk.where('at','<',end))}
-  cons.push(sdk.orderBy('at','desc'));
+  cons.push(sdk.orderBy('at',direction==='asc'?'asc':'desc'));
   if(cursor)cons.push(sdk.startAfter(cursor));
   cons.push(sdk.limit(pageSize));
   const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'auditLogs'),...cons));

@@ -850,6 +850,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekEvent[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--audit-accent)}
 .auditWeekEvent:focus-visible{outline:2px solid #423695;outline-offset:-2px;z-index:1}
 .auditWeekEvent span,.auditWeekEvent strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auditWeekEvent .auditStackLine{display:block;width:100%;line-height:13px;font-size:10px}
+.auditStackLine .create{color:#267452}.auditStackLine .update{color:#805616}.auditStackLine .delete{color:#a5364b}
 .auditWeekDetail{min-width:0;padding:12px;background:#fafaff;border-inline-start:1px solid #dfe3ef;border-radius:0 10px 10px 0;overflow-wrap:anywhere;font-size:13px}
 .auditWeekDetail p,.auditWeekDetail h4{margin:0}
 .auditWeekDetail .auditWeekSlot{margin-top:5px;font-size:15px;line-height:1.45;color:#23283e}
@@ -870,7 +872,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekOther{margin-top:12px}
 .auditWeekEmpty{margin:8px 0;color:#525b73;font-size:13px}
 @media(max-width:850px){.auditWeekLayout{grid-template-columns:minmax(0,1fr)}.auditWeekScroll{max-height:320px;border-radius:10px 10px 0 0}.auditWeekDetail{border-inline-start:0;border-top:1px solid #dfe3ef;border-radius:0 0 10px 10px}}
-@media(max-width:640px){.auditWeekGrid{grid-template-columns:36px repeat(7,minmax(0,1fr));font-size:10px}.auditWeekDay{padding-inline:1px}.auditWeekDay span{display:block}.auditWeekEvent{inset-inline:1px;padding-inline:1px;font-size:10px}.auditWeekEvent .auditWeekTimeEnd,.auditWeekEvent .auditWeekCoach{display:none}}
+@media(max-width:640px){.auditWeekGrid{grid-template-columns:36px repeat(7,minmax(0,1fr));font-size:10px}.auditWeekDay{padding-inline:1px}.auditWeekDay span{display:block}.auditWeekEvent{inset-inline:1px;padding-inline:1px;font-size:10px}.auditWeekEvent .auditWeekTimeEnd,.auditWeekEvent .auditWeekCoach,.auditWeekEvent .auditStackHeadingTime,.auditWeekEvent .auditStackTime{display:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -1573,7 +1575,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=4');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=5');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -5910,10 +5912,12 @@ function auditEventIndex(state){
  const current=state.weekCards?.get(state.selectedWeekCard);
  return current?state.weekEvents.findIndex(event=>event.eventKey===current.eventKey):-1;
 }
+const auditMoreDirection=state=>state.filters?.direction==='asc'?1:-1;
 function updateAuditEventNavigation(){
  const state=auditState,events=state.weekEvents||[],index=auditEventIndex(state);
- $('auditPrevEvent').setAttribute('aria-disabled',String(state.loading||(index<=0&&state.done)));
- $('auditNextEvent').setAttribute('aria-disabled',String(state.loading||index<0||index>=events.length-1));
+ const more=!state.done&&auditMoreDirection(state);
+ $('auditPrevEvent').setAttribute('aria-disabled',String(state.loading||(index<=0&&more!==-1)));
+ $('auditNextEvent').setAttribute('aria-disabled',String(state.loading||((index<0||index>=events.length-1)&&more!==1)));
  $('auditWeekPosition').textContent=index<0?'':'已載入 · 第 '+(index+1)+' / '+events.length+' 筆課程異動';
 }
 function renderAuditWeek(){
@@ -5942,7 +5946,7 @@ function renderAuditWeek(){
  });
  state.weekEvents=events.sort((a,b)=>(a.row.at?.getTime()??0)-(b.row.at?.getTime()??0)||
   (a.row.revision??0)-(b.row.revision??0)||(a.row.part??0)-(b.row.part??0)||b.r-a.r||b.i-a.i);
- const selected=all.find(card=>card.key===state.selectedWeekCard)||events[events.length-1];
+ const selected=all.find(card=>card.key===state.selectedWeekCard)||(auditMoreDirection(state)===1?events[0]:events[events.length-1]);
  $('auditWeekOther').innerHTML=other.length?'<details><summary>其他異動與未能定位的紀錄 · '+other.reduce((n,row)=>n+row.items.length,0)+' 項</summary>'+other.map(auditRowHtml).join('')+'</details>':'';
  if(!selected){
   state.weekCards=new Map();state.selectedWeekCard=null;
@@ -5991,9 +5995,14 @@ function renderAuditWeek(){
   '<div class="auditWeekTimes">'+hourLabels+'</div>'+blocks.map((stacks,i)=>'<div class="auditWeekLane'+(i>=5?' weekend':'')+'" style="min-height:'+hourHeight+'px">'+stacks.map(({cards,key,top,end})=>{
    const {item,slot}=cards[0],style='top:'+top+'px;height:'+(end-top)+'px';
    if(cards.length>1){
-    const title=slot.date+' '+slot.time+' 起，'+cards.length+' 筆重疊異動';
+    const heading=cards.length+' 筆';
+    const label=slot.date+' '+slot.time+' 起，'+heading+'重疊異動';
+    const caption=c=>(AUDIT_VERBS[c.item.a]||c.item.a)+'｜'+c.slot.name;
+    const title=label+'\n'+cards.map(c=>auditSlotRange(c.slot)+' '+caption(c)+(c.slot.coach?' · '+c.slot.coach:'')).join('\n');
     const color=cards.every(c=>c.item.a===item.a)?auditActionClass(item):'';
-    return '<button type="button" class="auditWeekEvent auditLesson '+color+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(title)+'" style="'+style+'"><span>'+e(slot.time)+'</span><strong>'+cards.length+' 筆</strong></button>';
+    const visible=Math.max(1,Math.floor((end-top-19)/13));
+    const previews=cards.slice(0,visible).map(c=>'<span class="auditStackLine"><span class="auditStackTime">'+e(c.slot.time)+' </span><b class="'+auditActionClass(c.item)+'">'+e(AUDIT_VERBS[c.item.a]||c.item.a)+'</b> '+e(c.slot.name)+'</span>').join('');
+    return '<button type="button" class="auditWeekEvent auditLesson '+color+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(label+'；'+cards.map(caption).join('；'))+'" style="'+style+'"><strong><span class="auditStackHeadingTime">'+e(slot.time)+' · </span>'+heading+'</strong>'+previews+'</button>';
    }
    const time=auditSlotDuration(slot.minutes)?lessonTimeLabel({time:slot.time,durationMinutes:slot.minutes}):slot.time;
    const caption=(AUDIT_VERBS[item.a]||item.a)+'｜'+slot.name;
@@ -6017,7 +6026,7 @@ function moveAuditEvent(direction,allowLoad=true){
   selectAuditEventCard(target.key);
   return true;
  }
- if(direction<0&&allowLoad&&!state.done){
+ if(direction===auditMoreDirection(state)&&allowLoad&&!state.done){
   const current=state.selectedWeekCard;
   loadAuditRows(false).then(()=>{
    if(auditState===state&&state.view==='week'&&state.selectedWeekCard===current&&$('auditWeekView'))moveAuditEvent(direction,false);
@@ -6043,13 +6052,14 @@ async function loadAuditRows(reset){
  if(reset){
   const from=$('auditFrom').value,to=$('auditTo').value;
   if(from&&to&&from>to){status.textContent='開始日期不可晚於結束日期。';return}
-  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,reload:false,selectedWeekCard:null,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
+  const direction=from===to&&from===today()?'asc':'desc';
+  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,reload:false,selectedWeekCard:null,filters:{from,to,direction,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
  }
  state.loading=true;more.disabled=true;status.textContent='載入中…';
  if(state.view==='week')updateAuditEventNavigation();
  try{
-  const {from,to,account,action,type}=state.filters;
-  const page=await cloud.listAuditLogs({from,to,cursor:state.cursor});
+  const {from,to,direction,account,action,type}=state.filters;
+  const page=await cloud.listAuditLogs({from,to,direction,cursor:state.cursor});
   if(state!==auditState||user!==cloudUser||!cloudAdmin||!list.isConnected)return;
   state.cursor=page.cursor;state.done=page.done;state.scanned+=page.rows.length;state.loadedRows.push(...page.rows);
   const accountSelect=$('auditAccount'),selected=accountSelect.value;

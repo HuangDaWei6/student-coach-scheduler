@@ -18,7 +18,10 @@ export async function runCloudStoreTests(createStore, realRecords=null){
     let found=[...docs.keys()].filter(p=>p.startsWith(ref.path+'/')&&p.slice(ref.path.length+1).indexOf('/')===-1).map(snapshot);
     for(const f of ref.filters||[]){
      if(f.field)found=found.filter(d=>f.operator==='>'?d.data()[f.field]>f.value:f.operator==='>='?d.data()[f.field]>=f.value:d.data()[f.field]<f.value);
-     if(f.sort)found.sort((a,b)=>f.direction==='desc'?b.id.localeCompare(a.id):a.id.localeCompare(b.id));
+     if(f.sort)found.sort((a,b)=>{
+      const x=a.data()[f.sort],y=b.data()[f.sort],order=x<y?-1:x>y?1:a.id.localeCompare(b.id);
+      return f.direction==='desc'?-order:order;
+     });
      if(f.cursor)found=found.slice(found.findIndex(d=>d.id===f.cursor)+1);
      if(f.limit)found=found.slice(0,f.limit);
     }
@@ -163,6 +166,20 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   assert(await client.save('editor',base.revision,next,base.records)===null&&logs(env).length===1,'conflict logged');
   const page=await client.listAuditLogs({pageSize:1});assert(page.rows.length===1&&!page.done,'bad first page');
   const last=await client.listAuditLogs({pageSize:1,cursor:page.cursor});assert(last.rows.length===0&&last.done,'cursor repeated page');
+ });
+ await test('Today can query earliest operations first and page toward newer operations',async()=>{
+  const date='2027-01-02';
+  const env=backend({
+   'auditLogs/a-later':{at:new Date(date+'T15:00:00').getTime()},
+   'auditLogs/z-earlier':{at:new Date(date+'T09:00:00').getTime()},
+   'auditLogs/b-outside':{at:new Date('2027-01-03T08:00:00').getTime()}
+  }),client=store(env);
+  const options={from:date,to:date,pageSize:1,direction:'asc'};
+  const earliest=await client.listAuditLogs(options);
+  const later=await client.listAuditLogs({...options,cursor:earliest.cursor});
+  const latest=await client.listAuditLogs({...options,direction:'desc'});
+  const end=await client.listAuditLogs({...options,cursor:later.cursor});
+  assert(earliest.rows[0]?.id==='z-earlier'&&later.rows[0]?.id==='a-later'&&latest.rows[0]?.id==='a-later'&&end.done&&!end.rows.length,'audit ordering, today bounds or cursor are incorrect');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);

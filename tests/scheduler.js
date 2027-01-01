@@ -413,11 +413,14 @@
    ]},{at:new Date(2027,0,1,9),items:[{t:'lesson',a:'update',slots:[slot(sparse,'10:00','較早操作班')]}]}]}
   }};
   openAuditLog();await settle();
+  document.querySelector('[data-audit-days="7"]').click();await settle();
+  const firstPageCount=calls.length;
   const cards=()=>[...$('auditWeekCalendar').querySelectorAll('[data-audit-slot]')];
   assert(!$('auditWeekView').hidden&&$('auditList').hidden&&cards().length===2,'未預設顯示有異動的週曆');
   assert(!$('auditWeekView').querySelector('input[type=date]')&&$('auditFrom').type==='date'&&$('auditTo').type==='date','週次跳轉應移除，操作日期篩選應保留');
   const [group,legacy]=cards();
   assert(group.textContent.includes('14:00')&&group.textContent.includes('2 筆'),'重疊異動未合併在原時段');
+  assert(group.querySelector('.auditStackLine').textContent.includes('刪除 刪除班')&&[...group.querySelectorAll('.auditStackLine')].some(line=>line.textContent.includes('修改 <b>改期班</b>'))&&!group.querySelector('.auditStackLine b b'),'合併卡應預覽每筆可放下的異動，並跳脫課名');
   assert(legacy.textContent.includes('23:30')&&!legacy.textContent.includes('次日'),'不應推測舊紀錄的時長');
   group.click();
   const choices=$('auditWeekChoices');
@@ -445,14 +448,32 @@
   $('auditPrevEvent').click();
   assert(heading().startsWith(monday+' 23:30'),'畫面箭頭應與鍵盤一致，切到同週的前一筆');
   assert(!arrow(scroller(),'ArrowLeft')&&heading().startsWith(sparse+' 10:00')&&range().includes('02/01'),'應按操作順序直接跳過中間空週');
-  assert(calls.length===1&&$('auditFrom').value===today(),'瀏覽已載入的異動不應更動操作日期查詢');
+  assert(calls.length===firstPageCount&&$('auditFrom').value===addDaysIso(today(),-6),'瀏覽已載入的異動不應更動操作日期查詢');
   $('auditNextEvent').click();
   assert(heading().startsWith(monday+' 23:30'),'下一筆應返回原先較新的異動');
   $('auditPrevEvent').click();$('auditPrevEvent').click();await settle();
-  assert(cards().length===3&&calls[1].cursor==='next'&&heading().startsWith(monday+' 16:00'),'抵達已載入邊界時，應讀取並選取較早的異動');
+  assert(cards().length===3&&calls[firstPageCount].cursor==='next'&&heading().startsWith(monday+' 16:00'),'抵達已載入邊界時，應讀取並選取較早的異動');
   assert($('auditPrevEvent').getAttribute('aria-disabled')==='true','沒有更早異動時應停在邊界');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
   assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
+ });
+ await test('今日操作預設及再次按今天都跳到最早異動，向右載入較新的紀錄',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  const calls=[],day=today(),first='2027-07-26',later='2027-05-03';
+  const row=(at,date,time,name)=>({at:new Date(day+'T'+at+':00'),items:[{t:'lesson',a:'update',slots:[{date,time,minutes:60,name}]}]});
+  cloud={listAuditLogs:async options=>{
+   calls.push(options);
+   return options.cursor?{rows:[row('16:00',later,'08:00','較晚異動')],done:true}:
+    {rows:[row('08:00',first,'16:00','最早異動')],cursor:'newer',done:false};
+  }};
+  openAuditLog();await settle();
+  const detail=()=>$('auditWeekDetail').textContent;
+  assert(calls[0].from===day&&calls[0].to===day&&calls[0].direction==='asc','預設今天必須向雲端從早到晚查詢');
+  assert(detail().includes('最早異動')&&detail().includes(first)&&$('auditPrevEvent').getAttribute('aria-disabled')==='true','起點是最早的操作，不是最早的上課時段');
+  $('auditNextEvent').click();await settle();
+  assert(calls[1].cursor==='newer'&&calls[1].direction==='asc'&&detail().includes('較晚異動'),'今日查詢向右時未載入較新的操作');
+  document.querySelector('[data-audit-days="1"]').click();await settle();
+  assert(calls[2].direction==='asc'&&!calls[2].cursor&&detail().includes('最早異動'),'按今天未重設到當日最早異動');
  });
  await test('週曆側欄不重複時段與本次操作，只展開其他課程歷程',async()=>{
   cloudAdmin=true;cloudUser='admin';
