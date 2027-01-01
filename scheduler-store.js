@@ -36,7 +36,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
     const a=oldMap.get(id),b=newMap.get(id);
     if(same(a,b))continue;
     const ch=fieldChanges(PERSON_FIELDS[group],a,b);
-    raw.push({t,a:!a?'create':!b?'delete':'update',label:cut((b||a).name),key:t+id,ch});
+    raw.push({t,a:!a?'create':!b?'delete':'update',label:cut((b||a).name),id,key:t+id,ch});
    }
   }
   const oldRows=new Map(baseline.schedules.map(r=>[r.id,r])),newRows=new Map(next.schedules.map(r=>[r.id,r]));
@@ -46,16 +46,17 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    const action=!a?'create':!b?'delete':'update';
    const ch=fieldChanges(LESSON_FIELDS,a,b,true);
    const sig=JSON.stringify(action==='update'?ch:ch.filter(c=>c.f!=='日期'));
-   raw.push({t:'lesson',a:action,label:cut(lessonLabel(b||a)),key:'lesson|'+action+'|'+((b||a).seriesId||id)+'|'+sig,ch,date:(b||a).date});
+   raw.push({t:'lesson',a:action,label:cut(lessonLabel(b||a)),id,key:'lesson|'+action+'|'+((b||a).seriesId||id)+'|'+sig,ch,date:(b||a).date});
   }
-  const groups=new Map();
+  const groups=new Map(),groupCounts=new Map();
   for(const item of raw){
-   const g=groups.get(item.key);
-   if(!g)groups.set(item.key,{...item,n:1,dates:[item.date]});
-   else{g.n++;g.dates.push(item.date)}
+   const count=groupCounts.get(item.key)||0,key=item.key+'|chunk|'+Math.floor(count/100),g=groups.get(key);
+   groupCounts.set(item.key,count+1);
+   if(!g)groups.set(key,{...item,n:1,dates:[item.date],ids:[item.id]});
+   else{g.n++;g.dates.push(item.date);g.ids.push(item.id)}
   }
   const all=[...groups.values()].map(g=>{
-   const item={t:g.t,a:g.a,label:g.label,n:g.n,ch:g.ch};
+   const item={t:g.t,a:g.a,label:g.label,n:g.n,ch:g.ch,ids:g.ids};
    if(g.n>1){const d=g.dates.filter(Boolean).sort();if(d.length)item.range=d[0]+' ~ '+d[d.length-1]}
    return item;
   });

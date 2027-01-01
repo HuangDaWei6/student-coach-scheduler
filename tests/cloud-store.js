@@ -110,6 +110,16 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   assert(reviews===1&&env.writes.length===0,'review was skipped or server changed');
  });
  const logs=env=>[...env.docs.entries()].filter(([p])=>p.startsWith('auditLogs/')).map(([,v])=>v);
+ await test('Course identity survives repeated edits, date moves and deletion',async()=>{
+  const old=fixture(),env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
+  let base=(await client.read('editor')).data;
+  for(const patch of [{notes:'first'},{date:'2027-03-01'},{notes:'third'},null]){
+   const next=clone(base.records);next.schedules=patch?next.schedules.map(r=>r.id==='a'?{...r,...patch}:r):next.schedules.filter(r=>r.id!=='a');
+   base=await client.save('editor',base.revision,next,base.records);
+  }
+  const events=logs(env).flatMap(l=>l.items).filter(i=>i.ids.includes('a'));
+  assert(events.length===4&&events.map(i=>i.a).join(',')==='update,update,update,delete','course history identity lost');
+ });
  await test('Audit captures actor, server time, hourly rate, identities and deleted values',async()=>{
   const old=fixture();old.coaches[0].hourlyRate=500;
   const env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
