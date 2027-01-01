@@ -11,6 +11,7 @@
  * - GEMINI_API_KEY      (Secret) 使用 Gemini 時需要
  * - FIREBASE_API_KEY    (Secret/Text) 與 index.html 中 firebaseConfig.apiKey 相同
  * - FIREBASE_PROJECT_ID (Text)   例如 class-scheduling-dashboard
+ * - AI                  (Workers AI 綁定) 使用 gpt-oss-20b 時需要
  *
  * 選用環境變數：
  * - AI_MODEL            (Text) Worker 的預設模型（例如 gpt-6-luna）
@@ -20,6 +21,7 @@
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const LUNA_MODEL = 'gpt-6-luna';
+const WORKERS_AI_MODEL = '@cf/openai/gpt-oss-20b';
 
 function isGeminiModel(name) {
   return typeof name === 'string'
@@ -28,7 +30,7 @@ function isGeminiModel(name) {
 }
 
 function isAllowedModel(name) {
-  return name === LUNA_MODEL || isGeminiModel(name);
+  return name === LUNA_MODEL || name === WORKERS_AI_MODEL || isGeminiModel(name);
 }
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -176,7 +178,7 @@ function toJsonSchema(schema = {}) {
   };
 }
 
-function toLunaInput(contents) {
+function toFunctionInput(contents) {
   const input = [];
   let pendingCalls = [];
   for (const { role, parts } of contents) {
@@ -213,7 +215,7 @@ async function callLuna(request, env, body, maxOutputTokens) {
       // No reasoning items to persist between stateless tool rounds.
       reasoning: { effort: 'none' },
       max_output_tokens: maxOutputTokens,
-      input: toLunaInput(body.contents)
+      input: toFunctionInput(body.contents)
     };
     const instructions = body.systemInstruction?.parts?.map(part => part.text).filter(Boolean).join('\n');
     if (instructions) payload.instructions = instructions;
@@ -267,6 +269,91 @@ async function callLuna(request, env, body, maxOutputTokens) {
   });
 }
 
+async function callWorkersAi(request, env, body, maxOutputTokens) {
+  let payload;
+  try {
+    const messages = [];
+    const system = body.systemInstruction?.parts?.map(part => part.text).filter(Boolean).join('\n');
+    if (system) messages.push({ role: 'system', content: system });
+    for (const item of toFunctionInput(body.contents)) {
+      if (item.type === 'function_call') {
+        let last = messages.at(-1);
+        if (last?.role !== 'assistant') {
+          last = { role: 'assistant', content: null };
+          messages.push(last);
+        }
+        (last.tool_calls ??= []).push({
+          id: item.call_id, type: 'function',
+          function: { name: item.name, arguments: item.arguments }
+        });
+      } else if (item.type === 'function_call_output') {
+        messages.push({ role: 'tool', tool_call_id: item.call_id, content: item.output });
+      } else {
+        messages.push(item);
+      }
+    }
+    payload = { messages, max_tokens: maxOutputTokens, reasoning_effort: 'low' };
+    const tools = (body.tools ?? []).flatMap(tool => tool.functionDeclarations ?? []).map(tool => ({
+      type: 'function',
+      function: {
+        name: tool.name,
+        description: tool.description,
+        parameters: toJsonSchema(tool.parameters)
+      }
+    }));
+    if (tools.length) payload.tools = tools;
+  } catch {
+    return jsonResponse(request, env, 400, { error: 'Workers AI 對話或工具格式錯誤，請清空對話後重試。' });
+  }
+
+  let data;
+  let timer;
+  try {
+    data = await Promise.race([
+      env.AI.run(WORKERS_AI_MODEL, payload),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Workers AI 請求逾時，請稍後重試。')), 15000);
+      })
+    ]);
+  } catch (error) {
+    // Workers AI also reports daily quota and rate limits as inference errors.
+    if (Number(error?.status ?? error?.statusCode) === 429 || /429|quota|rate.?limit|neuron/i.test(error?.message ?? '')) {
+      return jsonResponse(request, env, 429, { error: 'Workers AI 請求過多或已達每日額度，請稍後重試或切換模型。' });
+    }
+    return jsonResponse(request, env, 502, { error: error?.message === 'Workers AI 請求逾時，請稍後重試。'
+      ? error.message : 'Workers AI 回覆失敗，請確認 gpt-oss-20b 可用後再試。' });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const choice = data?.choices?.[0];
+  if (choice?.finish_reason && !['stop', 'tool_calls'].includes(choice.finish_reason)) {
+    return jsonResponse(request, env, 502, { error: 'gpt-oss-20b 未完成回覆，請縮小查詢範圍或重試。' });
+  }
+  const parts = [];
+  const content = choice?.message?.content ?? data?.response;
+  if (typeof content === 'string' && content.trim()) parts.push({ text: content });
+  const calls = choice?.message?.tool_calls ?? data?.tool_calls ?? [];
+  try {
+    for (const [i, call] of calls.entries()) {
+      const { name, arguments: rawArgs } = call.function ?? call;
+      const args = typeof rawArgs === 'string' ? JSON.parse(rawArgs) : rawArgs;
+      if (!name || !args || typeof args !== 'object' || Array.isArray(args)) throw new Error();
+      // Some native Workers AI outputs omit IDs; preserve uniqueness across tool rounds.
+      const id = call.id || `call_${body.contents.length}_${i}`;
+      parts.push({ functionCall: { id, name, args } });
+    }
+  } catch {
+    return jsonResponse(request, env, 502, { error: 'gpt-oss-20b 回傳無效的工具參數，請重試。' });
+  }
+  if (!parts.length) return jsonResponse(request, env, 502, { error: 'gpt-oss-20b 未回傳文字或工具結果，請重試。' });
+  return jsonResponse(request, env, 200, {
+    model: WORKERS_AI_MODEL,
+    candidates: [{ content: { role: 'model', parts } }],
+    usageMetadata: data.usage ? { totalTokenCount: data.usage.total_tokens } : null
+  });
+}
+
 export default {
   async fetch(request, env) {
     try {
@@ -278,7 +365,10 @@ export default {
     const geminiModel = isGeminiModel(env.GEMINI_MODEL) ? env.GEMINI_MODEL : DEFAULT_MODEL;
     const defaultModel = isAllowedModel(env.AI_MODEL) ? env.AI_MODEL : geminiModel;
     const firebaseConfigured = Boolean(env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID);
-    const providerKey = model => model === LUNA_MODEL ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
+    const providerKey = model => model === WORKERS_AI_MODEL ? 'AI' :
+      model === LUNA_MODEL ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
+    const providerReady = model => model === WORKERS_AI_MODEL
+      ? typeof env.AI?.run === 'function' : Boolean(env[providerKey(model)]);
 
     if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
       return jsonResponse(request, env, 200, {
@@ -286,10 +376,11 @@ export default {
         service: 'scheduler-ai-proxy',
         model: defaultModel,
         fastMode: true,
-        configured: Boolean(firebaseConfigured && env[providerKey(defaultModel)]),
+        configured: firebaseConfigured && providerReady(defaultModel),
         providers: {
           openai: Boolean(firebaseConfigured && env.OPENAI_API_KEY),
-          gemini: Boolean(firebaseConfigured && env.GEMINI_API_KEY)
+          gemini: Boolean(firebaseConfigured && env.GEMINI_API_KEY),
+          workersAi: firebaseConfigured && providerReady(WORKERS_AI_MODEL)
         }
       });
     }
@@ -339,8 +430,9 @@ export default {
     }
 
     let model = isAllowedModel(body.model) ? body.model : defaultModel;
-    if (!env[providerKey(model)]) {
-      return jsonResponse(request, env, 500, { error: `代理伺服器尚未設定 ${providerKey(model)}。` });
+    if (!providerReady(model)) {
+      const missing = model === WORKERS_AI_MODEL ? 'Workers AI 綁定（名稱 AI）' : providerKey(model);
+      return jsonResponse(request, env, 500, { error: `代理伺服器尚未設定 ${missing}。` });
     }
 
     const clientGen = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
@@ -349,6 +441,7 @@ export default {
       ? Math.min(Math.round(requestedMax), MAX_OUTPUT_TOKENS)
       : 512;
     if (model === LUNA_MODEL) return await callLuna(request, env, body, Math.max(16, maxOutputTokens));
+    if (model === WORKERS_AI_MODEL) return await callWorkersAi(request, env, body, maxOutputTokens);
 
     const requestedTemp = Number(clientGen.temperature);
     const temperature = Number.isFinite(requestedTemp) && requestedTemp >= 0 && requestedTemp <= 1

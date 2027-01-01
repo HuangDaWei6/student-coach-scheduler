@@ -4,6 +4,7 @@ import worker from '../ai-proxy/worker.js';
 
 const luna = 'gpt-6-luna';
 const gemini = 'gemini-3.5-flash-lite';
+const workersModel = '@cf/openai/gpt-oss-20b';
 const env = {
   AI_MODEL: luna,
   OPENAI_API_KEY: 'mock-openai',
@@ -92,7 +93,7 @@ test('missing Luna key is reported without falling back to Gemini', async t => {
   mockFetch(t, () => assert.fail('Unexpected provider request'));
   const config = { ...env, OPENAI_API_KEY: '', GEMINI_API_KEY: 'mock-gemini' };
   const health = await worker.fetch(new Request('https://worker.test/health'), config);
-  assert.deepEqual((await health.json()).providers, { openai: false, gemini: true });
+  assert.deepEqual((await health.json()).providers, { openai: false, gemini: true, workersAi: false });
   const result = await post({}, config);
   assert.equal(result.status, 500);
   assert.match((await result.json()).error, /OPENAI_API_KEY/);
@@ -122,4 +123,68 @@ test('Gemini still works without an OpenAI key when explicitly selected', async 
   const result = await post({ model: gemini }, { ...env, OPENAI_API_KEY: '', GEMINI_API_KEY: 'mock-gemini' });
   assert.equal(result.status, 200);
   assert.equal((await result.json()).model, gemini);
+});
+
+test('Workers AI runs without provider keys and preserves tool call IDs', async t => {
+  mockFetch(t, () => assert.fail('Unexpected provider HTTP request'));
+  let rounds = 0;
+  const config = {
+    ...env, AI_MODEL: workersModel, OPENAI_API_KEY: '',
+    AI: { async run(model, payload) {
+      assert.equal(model, workersModel);
+      assert.deepEqual(payload.messages.slice(0, 4), [
+        { role: 'system', content: '使用繁體中文' },
+        { role: 'user', content: '這週呢？' },
+        { role: 'assistant', content: '這週沒有課。' },
+        { role: 'user', content: '下週待確認的課？' }
+      ]);
+      assert.equal(payload.tools[0].function.parameters.properties.pendingOnly.type, 'boolean');
+      const call = { id: 'call_query', type: 'function', function: {
+        name: 'query_schedules', arguments: '{"pendingOnly":true}'
+      } };
+      if (++rounds === 1) return {
+        choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [call] } }]
+      };
+      assert.deepEqual(payload.messages.slice(4), [
+        { role: 'assistant', content: null, tool_calls: [call] },
+        { role: 'tool', tool_call_id: 'call_query', content: '{"count":2}' }
+      ]);
+      return { choices: [{ finish_reason: 'stop', message: { content: '有兩堂待確認。' } }], usage: { total_tokens: 123 } };
+    } }
+  };
+  const health = await worker.fetch(new Request('https://worker.test/health'), config);
+  assert.equal((await health.json()).providers.workersAi, true);
+  const systemInstruction = { parts: [{ text: '使用繁體中文' }] };
+  const first = await post({ systemInstruction }, config);
+  assert.equal(first.status, 200);
+  const { candidates: [{ content: calls }] } = await first.json();
+  assert.deepEqual(calls.parts[0].functionCall, { id: 'call_query', name: 'query_schedules', args: { pendingOnly: true } });
+  const second = await post({ model: workersModel, systemInstruction, contents: [...contents, calls, {
+    role: 'user', parts: [{ functionResponse: { name: 'query_schedules', response: { count: 2 } } }]
+  }] }, config);
+  assert.equal(second.status, 200);
+  const result = await second.json();
+  assert.equal(result.model, workersModel);
+  assert.equal(result.candidates[0].content.parts[0].text, '有兩堂待確認。');
+  assert.equal(result.usageMetadata.totalTokenCount, 123);
+});
+
+test('Workers AI without the binding reports the configuration error without falling back', async t => {
+  mockFetch(t, () => assert.fail('Unexpected provider request'));
+  const result = await post({ model: workersModel });
+  assert.equal(result.status, 500);
+  assert.match((await result.json()).error, /Workers AI 綁定/);
+});
+
+test('Workers AI reports quota and incomplete generations without emitting tool calls', async t => {
+  mockFetch(t, () => assert.fail('Unexpected provider request'));
+  const config = { ...env, AI: { async run() { throw new Error('Daily quota exceeded'); } } };
+  const limited = await post({ model: workersModel }, config);
+  assert.equal(limited.status, 429);
+  config.AI.run = async () => ({ choices: [{ finish_reason: 'length', message: {
+    tool_calls: [{ function: { name: 'query_schedules', arguments: '{' } }]
+  } }] });
+  const incomplete = await post({ model: workersModel }, config);
+  assert.equal(incomplete.status, 502);
+  assert.equal((await incomplete.json()).candidates, undefined);
 });
