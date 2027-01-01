@@ -2025,6 +2025,11 @@ function formatPickerMonth(val,placeholder='請選擇月份'){
  const [y,m]=val.split('-');
  return y+' 年 '+Number(m)+' 月';
 }
+function formatExcelMonth(val){
+ if(!/^\d{4}-\d\d$/.test(val))return val||'';
+ const [y,m]=val.split('-');
+ return y+'/'+Number(m);
+}
 function pickerWrap(controlHtml,displayText,title,opts={}){
  const cls='pickerWrap'+(opts.compact?' compact':'');
  const btnCls='pickerTrigger'+(opts.compact?' compact':'');
@@ -4676,7 +4681,7 @@ function exportCoachHours(){
  const headers=['教練','堂數','個教時數','團體課時數','育樂營時數','總時數','時薪','總金額'];
  const sheetRows=[
   '<row r="1" ht="32" customHeight="1">'+cellStr('A1',titleXf,'全部教練時數總表')+'</row>',
-  '<row r="2" ht="24" customHeight="1">'+cellStr('A2',metaLabelXf,'月份')+cellStr('B2',metaValueXf,formatPickerMonth(coachHoursMonth))+cellStr('C2',metaLabelXf,'教練')+cellStr('D2',metaValueXf,report.entries.length+' 位')+cellStr('E2',metaLabelXf,'堂數')+cellStr('F2',metaValueXf,report.count+' 堂')+cellStr('G2',metaLabelXf,'總時數')+cellStr('H2',metaValueXf,hoursLabel(report.minutes))+'</row>',
+  '<row r="2" ht="24" customHeight="1">'+cellStr('A2',metaLabelXf,'月份')+cellStr('B2',metaValueXf,formatExcelMonth(coachHoursMonth))+cellStr('C2',metaLabelXf,'教練')+cellStr('D2',metaValueXf,report.entries.length+' 位')+cellStr('E2',metaLabelXf,'堂數')+cellStr('F2',metaValueXf,report.count+' 堂')+cellStr('G2',metaLabelXf,'總時數')+cellStr('H2',metaValueXf,hoursLabel(report.minutes))+'</row>',
   '<row r="3" ht="10" customHeight="1"></row>',
   '<row r="4" ht="28" customHeight="1">'+headers.map((label,idx)=>cellStr(String.fromCharCode(65+idx)+'4',headXf,label)).join('')+'</row>'
  ];
@@ -4792,7 +4797,7 @@ function coachHoursDetail(coachId){
   return {date:s.date,weekday:weekdays[d.getDay()],time:lessonTimeLabel(s),minutes,hours:minutes/60,kind,kindLabel:lessonKindLabel(kind),subject:coachHoursLessonSubject(s),amount:payFromMinutes(hourlyRate,minutes)};
  });
  const minutes=rows.reduce((sum,row)=>sum+row.minutes,0);
- return {id:coachId,name,hourlyRate,month:coachHoursMonth,monthLabel:formatPickerMonth(coachHoursMonth),rows,kinds,minutes,count:rows.length,amount:payFromMinutes(hourlyRate,minutes),kindAmounts:{personal:payFromMinutes(hourlyRate,kinds.personal.minutes),group:payFromMinutes(hourlyRate,kinds.group.minutes),camp:payFromMinutes(hourlyRate,kinds.camp.minutes)}};
+ return {id:coachId,name,hourlyRate,month:coachHoursMonth,monthLabel:formatExcelMonth(coachHoursMonth),rows,kinds,minutes,count:rows.length,amount:payFromMinutes(hourlyRate,minutes),kindAmounts:{personal:payFromMinutes(hourlyRate,kinds.personal.minutes),group:payFromMinutes(hourlyRate,kinds.group.minutes),camp:payFromMinutes(hourlyRate,kinds.camp.minutes)}};
 }
 function packXlsxWorkbook(sheetName,sheetXml,stylesXml){
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
