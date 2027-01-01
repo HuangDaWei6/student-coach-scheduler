@@ -389,6 +389,16 @@
   form.elements.time.value='14:00';
   syncPickerLabel(form.elements.time);
   assert(form.elements.time.value==='14:00','預填時間仍可調整');
+  closeModal();
+  const pastDate=addDaysIso(today(),-3);
+  calendarDate=pastDate;calendarView='week';render();
+  const pastSlot=$('content').querySelector('.weekDayLane[data-date="'+pastDate+'"] .weekHourSlot[data-time="13:00"]');
+  assert(pastSlot,'找不到過去日期的 13:00 時段格');
+  pastSlot.click();
+  const pastForm=$('dialogBody').querySelector('form');
+  assert(pastForm.elements.date.value===pastDate&&pastForm.elements.time.value==='13:00','點擊過去時段格也應直接帶入時間');
+  closeModal();
+  assert(!allowBackfill,'關閉視窗後應重設補登旗標');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];

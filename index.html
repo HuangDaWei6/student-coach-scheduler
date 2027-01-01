@@ -98,9 +98,9 @@
 .event.assigned{background:hsl(var(--coach-hue) 70% 95%);border-color:hsl(var(--coach-hue) 52% 84%);border-left-color:hsl(var(--coach-hue) 64% 38%);color:#1e233a}.event.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}.legend{flex-wrap:wrap}.coachSwatch{display:inline-block;width:9px;height:9px;flex:none;border-radius:3px;background:hsl(var(--coach-hue) 64% 36%)}.coachHours .head{flex-wrap:wrap}.coachHours .field{min-width:145px}
 .swipeCard{--action-width:132px;position:relative;overflow:hidden;padding:0}.swipeCard>.actions{position:absolute;inset:0 0 0 auto;width:var(--action-width);gap:4px;align-items:center;justify-content:center;background:#f4f4fa}.swipeCard>.actions .btn{padding:6px;min-height:36px}.swipeCard>.actions .ico{width:14px;height:14px}.swipeCard .swipeFace{position:relative;min-height:100%;padding:15px;background:white;touch-action:pan-y;transition:transform .18s ease}.swipeCard.open .swipeFace{transform:translateX(calc(-1 * var(--action-width)))}.swipeCard.dragging .swipeFace{transition:none;user-select:none}.swipeFace .row{flex-wrap:nowrap;min-width:0}.swipeFace .avatar{flex:none}.swipeFace .icon{flex:none}.swipeCard.open .swipeToggle .ico{transform:rotate(180deg)}
 @media(prefers-reduced-motion:reduce){.swipeCard .swipeFace{transition:none}}
-.calendar:not(.daily):not(.weekTimeline) .weekday{border-block-color:#c5cad8;border-right:1px solid #c5cad8}
+.calendar:not(.daily):not(.weekTimeline) .weekday{border-block-color:#9aa3b8;border-right:1px solid #9aa3b8}
 .calendar:not(.daily):not(.weekTimeline) .weekday:nth-child(7n){border-right:0}
-.calendar:not(.daily):not(.weekTimeline) .day{border-right-color:#c5cad8;border-bottom-color:#c5cad8}
+.calendar:not(.daily):not(.weekTimeline) .day{border-right-color:#9aa3b8;border-bottom-color:#9aa3b8}
 .calendar.week .day{min-height:clamp(150px,calc(100dvh - 320px),440px)}.calendar.week .num{width:auto;min-width:34px;padding-inline:6px}.calendar.week .num.today{border-radius:99px}.calendar.daily{display:block;min-width:0}.calendar.daily .day{min-height:0;padding:12px 20px;border-right:0}.calendar.daily .dayEvents{gap:8px}.calendar.daily .event{max-width:580px;font-size:14px;padding:10px}.calendar.daily .eventCoachBadge{padding:2px 8px;border-radius:5px;margin-bottom:4px}.calendar.daily .empty{padding:26px 12px}.calendarHead{flex-wrap:wrap;gap:10px}.calendarControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fullscreenBtn{white-space:nowrap}.fullscreenBtn[aria-pressed="true"]{background:#efedfe;border-color:#c7c0f6;color:#5045c8}
 body.calFullscreenLock{overflow:hidden}
 #content.calendarFullscreen{position:fixed;inset:0;z-index:20;width:100vw;height:100dvh;max-width:none;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;background:white;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -235,8 +235,8 @@ body.calFullscreenLock{overflow:hidden}
 .dayUntimedChip{border:1px solid #ebd295;border-left:3px solid hsl(var(--coach-hue,38) 62% 40%);background:white;border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;color:#20253c;display:inline-flex;align-items:center;gap:6px}
 .dayBoardScroll{overflow-x:auto;overflow-y:auto;max-width:100%}
 .dayBoardInner{display:grid;grid-template-columns:58px repeat(var(--cols,1),minmax(124px,1fr));grid-template-rows:auto var(--total-h,456px);min-width:calc(58px + var(--cols,1) * 124px);background:white}
-.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:#f7f8fc;border-top:1px solid #c5cad8;border-bottom:1px solid #c5cad8;border-right:1px solid #c5cad8;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a1a}
-.dayCoachHead{border:0;border-top:1px solid #c5cad8;border-bottom:1px solid #c5cad8;border-right:1px solid #c5cad8;background:#f7f8fc;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
+.dayCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;background:#f7f8fc;border-top:1px solid #9aa3b8;border-bottom:1px solid #9aa3b8;border-right:1px solid #9aa3b8;padding:9px 4px;position:sticky;top:0;left:0;z-index:9;box-shadow:4px 0 8px -4px #1e233a1a}
+.dayCoachHead{border:0;border-top:1px solid #9aa3b8;border-bottom:1px solid #9aa3b8;border-right:1px solid #9aa3b8;background:#f7f8fc;padding:8px 6px;min-width:0;overflow:hidden;display:grid;gap:3px;justify-items:center;align-content:center;text-align:center;position:sticky;top:0;z-index:7;transition:background .12s ease}
 .dayCoachHead:last-of-type{border-right:0}
 .dayBoardScroll :is(.dayCorner,.dayCoachHead){top:var(--day-header-top,0px)}
 .dayCoachHead:hover:enabled{filter:none;background:#eff0fa}
@@ -246,13 +246,13 @@ body.calFullscreenLock{overflow:hidden}
 .dayCoachPill.pending{background:#d4202f}
 .dayCoachStatus{font-size:10.5px;font-weight:600;color:#72798e;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dayCoachStatus.live{color:#147a57;font-weight:700}
-.dayTimeAxis{position:sticky;left:0;z-index:6;border-right:1px solid #c5cad8;background:#fafbfe;box-shadow:4px 0 8px -4px #1e233a1a}
-.dayHourTick{position:absolute;left:0;right:0;height:var(--hour-h,76px);border:0;border-top:1px solid #c5cad8;background:transparent;padding:4px 6px 0 0;display:flex;flex-direction:column;align-items:flex-end;color:#6b7388;transition:background .12s ease,color .12s ease}
+.dayTimeAxis{position:sticky;left:0;z-index:6;border-right:1px solid #9aa3b8;background:#fafbfe;box-shadow:4px 0 8px -4px #1e233a1a}
+.dayHourTick{position:absolute;left:0;right:0;height:var(--hour-h,76px);border:0;border-top:1px solid #9aa3b8;background:transparent;padding:4px 6px 0 0;display:flex;flex-direction:column;align-items:flex-end;color:#6b7388;transition:background .12s ease,color .12s ease}
 .dayHourTick:first-child{border-top:0}
 .dayHourTick:hover:enabled{filter:none;background:#efedfe;color:#5146cc}
 .dayHourTick span{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 .dayHourTick small{font-size:9.5px;color:#858ca2;margin-top:2px;font-weight:600}
-.dayCoachLane{position:relative;border-right:1px solid #c5cad8;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,76px) / 2 - 1px),#dfe3ee calc(var(--hour-h,76px) / 2 - 1px),#dfe3ee calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) - 1px),#c5cad8 calc(var(--hour-h,76px) - 1px),#c5cad8 var(--hour-h,76px))}
+.dayCoachLane{position:relative;border-right:1px solid #9aa3b8;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,76px) / 2 - 1px),#dfe3ee calc(var(--hour-h,76px) / 2 - 1px),#dfe3ee calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) / 2),transparent calc(var(--hour-h,76px) - 1px),#9aa3b8 calc(var(--hour-h,76px) - 1px),#9aa3b8 var(--hour-h,76px))}
 .dayCoachLane:last-child{border-right:0}
 .dayCoachLane.isLiveCol{background-color:#fbfefc}
 .dayNowLine{position:absolute;left:0;right:-1px;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
@@ -457,9 +457,9 @@ body.calFullscreenLock{overflow:hidden}
 .calendar.weekTimeline{display:block;min-width:0}
 .weekBoard{display:flex;flex-direction:column;min-width:0;background:white}
 .weekBoardScroll{overflow-x:hidden;overflow-y:auto;max-width:100%}
-.weekBoardHeads{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-top:1px solid #c5cad8;border-bottom:1px solid #c5cad8;background:#f7f8fc;position:sticky;top:0;z-index:8}
-.weekCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #c5cad8;padding:7px 2px}
-.weekDayHead{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-right:1px solid #c5cad8;min-width:0}
+.weekBoardHeads{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));border-top:1px solid #9aa3b8;border-bottom:1px solid #9aa3b8;background:#f7f8fc;position:sticky;top:0;z-index:8}
+.weekCorner{display:grid;place-items:center;font-size:11px;font-weight:700;color:#72798e;border-right:1px solid #9aa3b8;padding:7px 2px}
+.weekDayHead{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-right:1px solid #9aa3b8;min-width:0}
 .weekDayHead:last-child{border-right:0}
 .weekDayHead.weekend{background:#f5f6fc}
 .weekDayHeadLbl{font-size:11px;font-weight:600;color:#727a8d;white-space:nowrap}
@@ -467,11 +467,11 @@ body.calFullscreenLock{overflow:hidden}
 .weekUntimedCorner{display:grid;place-items:center;font-size:10px;font-weight:700;color:#8a5d11;border-right:1px solid #f0dfba;padding:4px 2px}
 .weekUntimedCell{padding:3px 2px;border-right:1px solid #f3e6c7;display:flex;flex-direction:column;gap:2px;min-width:0}
 .weekUntimedCell:last-child{border-right:0}
-.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,520px);background:white;border-bottom:1px solid #c5cad8}
-.weekTimeAxis{position:relative;border-right:1px solid #c5cad8;background:#fafbfe}
-.weekHourTick{position:absolute;left:0;right:0;height:var(--hour-h,52px);border-top:1px solid #c5cad8;padding:3px 5px 0 0;text-align:right;font-size:10.5px;font-weight:700;color:#6b7388;font-variant-numeric:tabular-nums;line-height:1.1}
+.weekBoardGrid{position:relative;display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));height:var(--total-h,520px);background:white;border-bottom:1px solid #9aa3b8}
+.weekTimeAxis{position:relative;border-right:1px solid #9aa3b8;background:#fafbfe}
+.weekHourTick{position:absolute;left:0;right:0;height:var(--hour-h,52px);border-top:1px solid #9aa3b8;padding:3px 5px 0 0;text-align:right;font-size:10.5px;font-weight:700;color:#6b7388;font-variant-numeric:tabular-nums;line-height:1.1}
 .weekHourTick:first-child{border-top:0}
-.weekDayLane{position:relative;border-right:1px solid #c5cad8;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,52px) / 2 - 1px),#dfe3ee calc(var(--hour-h,52px) / 2 - 1px),#dfe3ee calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) - 1px),#c5cad8 calc(var(--hour-h,52px) - 1px),#c5cad8 var(--hour-h,52px))}
+.weekDayLane{position:relative;border-right:1px solid #9aa3b8;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--hour-h,52px) / 2 - 1px),#dfe3ee calc(var(--hour-h,52px) / 2 - 1px),#dfe3ee calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) / 2),transparent calc(var(--hour-h,52px) - 1px),#9aa3b8 calc(var(--hour-h,52px) - 1px),#9aa3b8 var(--hour-h,52px))}
 .weekDayLane:last-child{border-right:0}
 .weekDayLane.weekend{background-color:#fbfbfe}
 .weekDayLane.isToday{background-color:#f9f8ff}
@@ -2047,7 +2047,10 @@ function snapWeekBoardTime(lane,clientY){
 function openCreateFromCalendar(date,time=''){
  if(!canEdit()||!validDate(date))return;
  const draft={date};
- if(validLessonTime(time)&&selectableLessonTime(date,time))draft.time=time;
+ if(validLessonTime(time)){
+  draft.time=time;
+  if(!selectableLessonTime(date,time))allowBackfill=true;
+ }
  const previousMode=createScheduleType;
  createScheduleType='personal';
  openModal('新增課程',makeForm('schedules',null,draft));
