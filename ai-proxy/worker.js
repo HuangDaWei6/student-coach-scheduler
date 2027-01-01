@@ -3,7 +3,7 @@
  *
  * 最佳化：
  * 1. 驗證通過的 Firebase 成員憑證於 Worker 記憶體快取 3 分鐘，減少重複驗證延遲
- * 2. 預設使用輕量高速模型 gemini-3.8-flash，並嘗試關閉多餘思考（thinkingBudget: 0）加速首字與總回覆時間
+ * 2. 預設使用輕量高速模型 gemini-3.5-flash-lite，並嘗試關閉多餘思考（thinkingBudget: 0）加速首字與總回覆時間
  * 3. 自動記錄不支援 thinkingConfig 的模型，避免重複試探延遲
  *
  * 必要環境變數（Cloudflare Workers Settings → Variables and Secrets）：
@@ -12,11 +12,11 @@
  * - FIREBASE_PROJECT_ID (Text)   例如 class-scheduling-dashboard
  *
  * 選用環境變數：
- * - GEMINI_MODEL        (Text)   預設 gemini-3.8-flash
+ * - GEMINI_MODEL        (Text)   預設 gemini-3.5-flash-lite
  * - ALLOWED_ORIGIN      (Text)   允許的前端網域，逗號分隔（例如 https://huangdawei6.github.io）
  */
 
-const DEFAULT_MODEL = 'gemini-3.8-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 function isAllowedModel(name) {
   return typeof name === 'string'
