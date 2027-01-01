@@ -198,6 +198,46 @@
   resolveOld({rows:[{summary:'stale',items:[{t:'student',a:'delete'}]}],cursor:'old',done:false});await settle();
   assert(auditState.rows.length===0&&auditState.done,'舊請求改寫新視窗');
  });
+ await test('Past date and time clicks wait for acknowledgement without changing selection',()=>{
+  createScheduleType='personal';openModal('Create lesson',makeForm('schedules'));
+  const form=$('dialogBody').querySelector('form'),date=form.elements.date,toggle=form.elements.allowBackfill;
+  const yesterday=addDaysIso(today(),-1),originalAlert=window.alert;
+  let alerts=0;window.alert=()=>{alerts++};
+  const openDate=()=>date.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+  try{
+   openDate();const originalDate=date.value;
+   const day=$('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]');
+   assert(day&&!day.disabled,'Past date should be clickable');day.click();
+   assert(alerts===1&&date.value===originalDate&&activePicker?.kind==='date','Past date must alert and keep picker open');
+   $('pickerBody').querySelector('[data-picker-date="'+today()+'"]').click();
+   assert(alerts===1&&!activePicker,'Today should be selectable');
+   date.value=yesterday;
+   form.elements.time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+   const time=$('pickerBody').querySelector('[data-picker-opt="07:00"]'),originalTime=form.elements.time.value;
+   assert(!time.disabled,'Past time should be clickable');time.click();
+   assert(alerts===2&&form.elements.time.value===originalTime&&activePicker?.kind==='select','Past time must alert and keep selection');
+   closePicker();toggle.checked=true;toggle.dispatchEvent(new Event('change',{bubbles:true}));openDate();
+   $('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]').click();
+   assert(date.value===yesterday&&alerts===2,'Backfill should allow past dates without reminder');
+   toggle.checked=false;toggle.dispatchEvent(new Event('change',{bubbles:true}));openDate();
+   $('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]').click();
+   assert(alerts===3&&activePicker,'Unchecking must restore reminder');
+  }finally{window.alert=originalAlert;closePicker()}
+ });
+ await test('Today before current time warns even within the previous one-hour allowance',()=>{
+  const NativeDate=window.Date,originalAlert=window.alert;let alerts=0;
+  window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[2027,0,15,12,0,0]))}};
+  window.alert=()=>{alerts++};
+  try{
+   createScheduleType='personal';openModal('Create lesson',makeForm('schedules'));
+   const form=$('dialogBody').querySelector('form'),time=form.elements.time;
+   time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+   $('pickerBody').querySelector('[data-picker-opt="11:30"]').click();
+   assert(alerts===1&&time.value===''&&activePicker,'Earlier today must alert before applying');
+   $('pickerBody').querySelector('[data-picker-opt="12:30"]').click();
+   assert(alerts===1&&time.value==='12:30'&&!activePicker,'Future time should apply without warning');
+  }finally{window.Date=NativeDate;window.alert=originalAlert;closePicker()}
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');

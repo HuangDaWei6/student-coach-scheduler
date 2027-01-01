@@ -5445,10 +5445,10 @@ function renderDatePickerView(){
   '<div class="pickerFooter"><div class="row"><button type="button" class="btn sm" data-picker-date="'+todayStr+'"'+(todayDisabled?' disabled':'')+'>今天</button>'+(allowClear?'<button type="button" class="btn sm" data-picker-date="">清除</button>':'')+'</div><button type="button" class="btn sm" data-picker-close>取消</button></div></div>';
  showPickerDialog(title,body);
 }
-function openDatePicker({title,value,min='',allowClear=false,onSelect}){
+function openDatePicker({title,value,min='',allowClear=false,onSelect,beforeSelect}){
  const baseStr=validDate(value)?value:(min&&today()<min?min:today());
  const base=new Date(baseStr+'T12:00:00');
- activePicker={kind:'date',title:title||'選擇日期',value:validDate(value)?value:'',min,allowClear,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect};
+ activePicker={kind:'date',title:title||'選擇日期',value:validDate(value)?value:'',min,allowClear,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect,beforeSelect};
  renderDatePickerView();
 }
 function renderDateRangePickerView(){
@@ -5491,12 +5491,12 @@ function renderDateRangePickerView(){
   '<div class="pickerFooter"><button type="button" class="btn sm" data-picker-close>取消</button><button type="button" class="btn primary sm" data-picker-range-apply'+(!start?' disabled':'')+'>'+applyLabel+'</button></div></div>';
  showPickerDialog(title,body);
 }
-function openDateRangePicker({title,start,end,min='',onSelect}){
+function openDateRangePicker({title,start,end,min='',onSelect,beforeSelect}){
  const s=validDate(start)?start:'';
  const en=validDate(end)&&(!s||end>=s)?end:'';
  const baseStr=s||(min&&today()<min?min:today());
  const base=new Date(baseStr+'T12:00:00');
- activePicker={kind:'dateRange',title:title||'選擇起始與結束日期',start:s,end:en,min,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect};
+ activePicker={kind:'dateRange',title:title||'選擇起始與結束日期',start:s,end:en,min,viewYear:base.getFullYear(),viewMonth:base.getMonth(),onSelect,beforeSelect};
  renderDateRangePickerView();
 }
 function renderMonthPickerView(){
@@ -5520,13 +5520,25 @@ function openMonthPicker({title,value,onSelect}){
  activePicker={kind:'month',title:title||'選擇月份',value:baseYm,viewYear:Number(baseYm.slice(0,4)),onSelect};
  renderMonthPickerView();
 }
+function scheduleSelectionAllowed(form,date,time=''){
+ const toggle=form?.elements.namedItem('allowBackfill');
+ if(!toggle||toggle.checked)return true;
+ const now=new Date(),currentDate=iso(now),currentTime=pad(now.getHours())+':'+pad(now.getMinutes());
+ if(date<currentDate||(date===currentDate&&time&&time<currentTime)){
+  window.alert('所選日期或時間已經過去，請勾選「補建立課程」後再選擇。');
+  return false;
+ }
+ return true;
+}
 function openSelectPicker(selectEl,title,grid=false){
+ const scheduleTime=selectEl.name==='time'&&!!selectEl.form?.elements.namedItem('allowBackfill');
  const opts=[...selectEl.options];
  const items=opts.filter(o=>!(grid&&o.value==='')).map(o=>
-  '<button type="button" class="optItem'+(o.value===selectEl.value?' selected':'')+'" data-picker-opt="'+e(o.value)+'"'+(o.disabled?' disabled':'')+'>'+e(o.textContent)+'</button>'
+  '<button type="button" class="optItem'+(o.value===selectEl.value?' selected':'')+'" data-picker-opt="'+e(o.value)+'"'+(o.disabled&&!scheduleTime?' disabled':'')+'>'+e(o.textContent)+'</button>'
  ).join('');
  activePicker={
   kind:'select',
+  beforeSelect:val=>!scheduleTime||scheduleSelectionAllowed(selectEl.form,selectEl.form.elements.date.value,val),
   onSelect:val=>{
    selectEl.value=val;
    syncPickerLabel(selectEl);
@@ -5940,7 +5952,8 @@ document.addEventListener('click',ev=>{
  const pRangeDate=ev.target.closest('[data-picker-range-date]');
  if(pRangeDate&&activePicker?.kind==='dateRange'){
   const val=pRangeDate.dataset.pickerRangeDate;
-  if(!validDate(val))return;
+  if(!validDate(val)||(activePicker.min&&val<activePicker.min))return;
+  if(activePicker.beforeSelect?.(val)===false)return;
   if(!activePicker.start||(activePicker.start&&activePicker.end)||val<activePicker.start){
    activePicker.start=val;
    activePicker.end='';
@@ -5972,6 +5985,8 @@ document.addEventListener('click',ev=>{
  const pDate=ev.target.closest('[data-picker-date]');
  if(pDate&&activePicker?.kind==='date'){
   const cb=activePicker.onSelect,val=pDate.dataset.pickerDate;
+  if(val&&activePicker.min&&val<activePicker.min)return;
+  if(activePicker.beforeSelect?.(val)===false)return;
   closePicker(true);cb?.(val);return;
  }
  const pMonth=ev.target.closest('[data-picker-month]');
@@ -5982,6 +5997,7 @@ document.addEventListener('click',ev=>{
  const pOpt=ev.target.closest('[data-picker-opt]');
  if(pOpt&&activePicker?.kind==='select'){
   const cb=activePicker.onSelect,val=pOpt.dataset.pickerOpt;
+  if(activePicker.beforeSelect?.(val)===false)return;
   closePicker(true);cb?.(val);return;
  }
  const pOpen=ev.target.closest('[data-picker-open]');
@@ -5994,8 +6010,13 @@ document.addEventListener('click',ev=>{
   if(native.tagName==='SELECT'){
    openSelectPicker(native,title,pOpen.dataset.pickerGrid==='1');
   }else if(native.type==='date'){
+   const form=native.form;
+   if(native.name==='date'&&form?.dataset.group==='schedules'&&!form.dataset.id){
+    native.min=form.elements.namedItem('allowBackfill')?.checked?'':today();
+   }
    openDatePicker({
-    title,value:native.value,min:native.min||'',allowClear:pOpen.dataset.pickerClear==='1',
+    title,value:native.value,min:form?.elements.namedItem('allowBackfill')?'':native.min||'',allowClear:pOpen.dataset.pickerClear==='1',
+    beforeSelect:val=>native.name!=='date'||scheduleSelectionAllowed(form,val),
     onSelect:val=>{
      native.value=val;
      syncPickerLabel(native);
@@ -6349,7 +6370,8 @@ document.addEventListener('click',ev=>{
    title:'選擇起始與結束日期',
    start:startInput?.value||defaultCampMonday(),
    end:endInput?.value||defaultCampEndDate(startInput?.value||defaultCampMonday()),
-   min:allowBackfill?'':today(),
+   min:'',
+   beforeSelect:val=>scheduleSelectionAllowed(form,val),
    onSelect:(start,end)=>{
     if(!form)return;
     if(startInput)startInput.value=start;
@@ -6383,7 +6405,8 @@ document.addEventListener('click',ev=>{
   openDatePicker({
    title:'加選確切排課日期',
    value:validDate(endVal)?endVal:today(),
-   min:allowBackfill?'':today(),
+   min:'',
+   beforeSelect:val=>scheduleSelectionAllowed(form,val),
    onSelect:val=>{
     if(!validDate(val))return;
     if(validDate(startVal)&&validDate(endVal)&&val>=startVal&&val<=endVal){
