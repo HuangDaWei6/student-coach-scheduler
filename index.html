@@ -836,15 +836,15 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekBar strong{margin-inline-end:auto}
 .auditWeekLegend{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;color:#525b73;font-size:12px}
 .auditWeekLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,25%);border:1px solid #dfe3ef;border-radius:10px}
-.auditWeekScroll{overflow:auto;max-height:420px;min-width:0;border-radius:10px 0 0 10px}
-.auditWeekGrid{display:grid;width:max-content;min-width:100%;font-size:12px}
+.auditWeekScroll{overflow-x:hidden;overflow-y:auto;max-height:420px;min-width:0;border-radius:10px 0 0 10px}
+.auditWeekGrid{display:grid;width:100%;grid-template-columns:46px repeat(7,minmax(0,1fr));font-size:12px}
 .auditWeekGrid>div{min-width:0;border-inline-end:1px solid #dfe3ef}
 .auditWeekDay{position:sticky;top:0;z-index:2;background:#f5f6fd;text-align:center;padding:6px 4px;border-bottom:1px solid #dfe3ef}
 .auditWeekDay.today{background:#e8e4ff;color:#41358b;font-weight:700}
 .auditWeekTimes,.auditWeekLane{position:relative;background:repeating-linear-gradient(to bottom,#fff 0 39px,#eaedf6 39px 40px)}
 .auditWeekLane.weekend{background:repeating-linear-gradient(to bottom,#faf9ff 0 39px,#eaedf6 39px 40px)}
 .auditWeekTimes span{display:block;height:40px;padding:2px 4px;color:#52607a;text-align:right}
-.auditWeekEvent{position:absolute;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;border:1px solid var(--audit-accent);padding:2px 4px;color:#202843;line-height:1.2;font:inherit;font-size:11px;text-align:left;overflow:hidden;cursor:pointer}
+.auditWeekEvent{position:absolute;inset-inline:2px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;border:1px solid var(--audit-accent);padding:2px 4px;color:#202843;font:inherit;font-size:11px;line-height:1.2;text-align:left;overflow:hidden;cursor:pointer}
 .auditWeekEvent[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--audit-accent)}
 .auditWeekEvent:focus-visible{outline:2px solid #423695;outline-offset:-2px;z-index:1}
 .auditWeekEvent span,.auditWeekEvent strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -856,6 +856,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekDetail .auditWeekNote{margin-top:6px;white-space:pre-wrap;color:#525b73}
 .auditWeekDetail .auditWeekMeta{margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e4e6f0;color:#525b73;font-size:12px}
 .auditWeekDetail .auditWeekMeta p+p{margin-top:2px}
+.auditWeekChoice{display:block;margin:0 0 8px;color:#525b73;font-size:12px}
+.auditWeekChoice select{display:block;width:100%;margin:3px 0 0}
 .auditWeekHistory{margin-top:9px;color:#525b73}
 .auditWeekHistory>summary{cursor:pointer;color:#5e4b95;font-weight:600;font-size:12px}
 .auditWeekHistory>ol{list-style:none;padding:0;margin:6px 0 0}
@@ -866,6 +868,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekOther{margin-top:12px}
 .auditWeekEmpty{margin:8px 0;color:#525b73;font-size:13px}
 @media(max-width:850px){.auditWeekLayout{grid-template-columns:minmax(0,1fr)}.auditWeekScroll{max-height:320px;border-radius:10px 10px 0 0}.auditWeekDetail{border-inline-start:0;border-top:1px solid #dfe3ef;border-radius:0 0 10px 10px}}
+@media(max-width:640px){.auditWeekGrid{grid-template-columns:36px repeat(7,minmax(0,1fr));font-size:10px}.auditWeekDay{padding-inline:1px}.auditWeekDay span{display:block}.auditWeekEvent{inset-inline:1px;padding-inline:1px;font-size:10px}.auditWeekEvent .auditWeekTimeEnd,.auditWeekEvent .auditWeekCoach{display:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -5830,14 +5833,16 @@ function auditShowWeekDetail(key,scroll=false){
  const state=auditState,card=state.weekCards?.get(key),detail=$('auditWeekDetail');
  if(!detail)return;
  state.selectedWeekCard=card?key:null;
- $('auditWeekCalendar').querySelectorAll('[data-audit-slot]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.auditSlot===state.selectedWeekCard)));
+ $('auditWeekCalendar').querySelectorAll('[data-audit-slot]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.auditSlot===card?.group.key)));
  if(!card){detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';return}
  const {slot,item,row}=card;
  const previous=slot.previous?'<p class="auditWeekNote">原時段：'+e(auditSlotRange(slot.previous))+'</p>':'';
  const name=slot.name==='課程'?'':'<p class="auditWeekName">'+e(slot.name)+'</p>';
  const batch=item.n>1?'<p class="auditWeekNote">批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+(!item.slots?.length?'｜代表課程':'')+'</p>':'';
+ const choice=card.group.cards.length>1?'<label class="auditWeekChoice">重疊異動（'+card.group.cards.length+' 筆）<select id="auditWeekChoices">'+card.group.cards.map(c=>
+  '<option value="'+e(c.key)+'"'+(c===card?' selected':'')+'>'+e(c.slot.time+' '+(AUDIT_VERBS[c.item.a]||c.item.a)+'｜'+c.slot.name)+'</option>').join('')+'</select></label>':'';
  detail.innerHTML='<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
-  auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot)+batch+auditWeekHistory(item);
+  choice+auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot)+batch+auditWeekHistory(item);
  if(scroll&&matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'nearest'});
 }
 function renderAuditWeek(){
@@ -5871,37 +5876,65 @@ function renderAuditWeek(){
  const last=shown.length?Math.min(1440,Math.max(first+180,...shown.map(({slot})=>Math.ceil((slot.start+Math.max(auditSlotDuration(slot.minutes)?slot.minutes:0,minMinutes))/rowMinutes)*rowMinutes))):1200;
  const hourLabels=Array.from({length:(last-first)/rowMinutes},(_,i)=>'<span>'+auditHm(first+i*rowMinutes)+'</span>').join('');
  const hourHeight=(last-first)*rowHeight/rowMinutes;
- const lanes=groups.map(cards=>{
-  const occupied=[];
+ const blocks=groups.map(cards=>{
   for(const card of cards){
    const start=card.slot.start;
    const end=Math.min(1440,Math.max(start+(auditSlotDuration(card.slot.minutes)?card.slot.minutes:0),start+minMinutes));
    card.height=Math.max(26,(end-start)*rowHeight/rowMinutes-2);
    card.top=Math.min(hourHeight-card.height,(start-first)*rowHeight/rowMinutes);
-   const lane=occupied.findIndex(until=>until<=card.top);
-   card.lane=lane<0?occupied.length:lane;
-   occupied[card.lane]=card.top+card.height;
   }
-  return Math.max(1,occupied.length);
+  const stacks=[];
+  for(const card of [...cards].sort((a,b)=>a.top-b.top||a.slot.start-b.slot.start)){
+   let stack=stacks[stacks.length-1];
+   if(!stack||card.top>=stack.end){
+    stack={key:card.key,top:card.top,end:card.top,cards:[]};
+    stacks.push(stack);
+   }
+   stack.end=Math.max(stack.end,card.top+card.height);
+   stack.cards.push(card);
+   card.group=stack;
+  }
+  return stacks;
  });
  const short=date=>date.slice(5).replace('-','/');
  const range=state.week.slice(0,4)+'/'+short(days[0])+' – '+(days[0].slice(0,4)===days[6].slice(0,4)?'':days[6].slice(0,4)+'/')+short(days[6]);
  $('auditWeekRange').textContent=range;
  $('auditWeekEmpty').textContent=shown.length?'':'這週沒有符合條件的已載入課程異動。';
- const oldScroll=calendar.querySelector('.auditWeekScroll');
- const left=oldScroll?.scrollLeft||0;
- calendar.innerHTML='<div class="auditWeekLayout"><div class="auditWeekScroll" tabindex="0" aria-label="課程異動週曆，可橫向捲動"><div class="auditWeekGrid" style="grid-template-columns:46px '+lanes.map(n=>'minmax('+(n*108)+'px,1fr)').join(' ')+'"><div class="auditWeekDay">時段</div>'+
-  days.map((date,i)=>'<div class="auditWeekDay'+(date===today()?' today':'')+'">'+short(date)+' '+['一','二','三','四','五','六','日'][i]+'</div>').join('')+
-  '<div class="auditWeekTimes">'+hourLabels+'</div>'+groups.map((cards,i)=>'<div class="auditWeekLane'+(i>=5?' weekend':'')+'" style="min-height:'+hourHeight+'px">'+cards.map(({item,slot,key,lane,height,top})=>{
+ const restoreWeekFocus=calendar.contains(document.activeElement);
+ calendar.innerHTML='<div class="auditWeekLayout"><div class="auditWeekScroll" role="region" tabindex="0" aria-label="課程異動週曆，左右方向鍵切換週次"><div class="auditWeekGrid"><div class="auditWeekDay">時段</div>'+
+  days.map((date,i)=>'<div class="auditWeekDay'+(date===today()?' today':'')+'">'+short(date)+' <span>'+['一','二','三','四','五','六','日'][i]+'</span></div>').join('')+
+  '<div class="auditWeekTimes">'+hourLabels+'</div>'+blocks.map((stacks,i)=>'<div class="auditWeekLane'+(i>=5?' weekend':'')+'" style="min-height:'+hourHeight+'px">'+stacks.map(({cards,key,top,end})=>{
+   const {item,slot}=cards[0],style='top:'+top+'px;height:'+(end-top)+'px';
+   if(cards.length>1){
+    const title=slot.date+' '+slot.time+' 起，'+cards.length+' 筆重疊異動';
+    const color=cards.every(c=>c.item.a===item.a)?auditActionClass(item):'';
+    return '<button type="button" class="auditWeekEvent auditLesson '+color+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(title)+'" style="'+style+'"><span>'+e(slot.time)+'</span><strong>'+cards.length+' 筆</strong></button>';
+   }
    const time=auditSlotDuration(slot.minutes)?lessonTimeLabel({time:slot.time,durationMinutes:slot.minutes}):slot.time;
    const caption=(AUDIT_VERBS[item.a]||item.a)+'｜'+slot.name;
    const title=auditSlotRange(slot)+' '+caption+(slot.coach?' · '+slot.coach:'')+(item.n>1?' · 批次':'');
-   return '<button type="button" class="auditWeekEvent auditLesson '+auditActionClass(item)+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(title)+'" style="top:'+top+'px;height:'+height+'px;left:calc('+(lane*100/lanes[i])+'% + 2px);width:calc('+(100/lanes[i])+'% - 4px)"><span>'+e(time)+'</span><strong>'+e(caption)+(item.n>1?' · 批次':'')+'</strong>'+(slot.coach?'<span>'+e(slot.coach)+'</span>':'')+'</button>';
+   return '<button type="button" class="auditWeekEvent auditLesson '+auditActionClass(item)+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(title)+'" style="'+style+'"><span>'+e(slot.time)+'<span class="auditWeekTimeEnd">'+e(time.slice(slot.time.length))+'</span></span><strong>'+e(caption)+(item.n>1?' · 批次':'')+'</strong>'+(slot.coach?'<span class="auditWeekCoach">'+e(slot.coach)+'</span>':'')+'</button>';
   }).join('')+'</div>').join('')+'</div></div><aside class="auditWeekDetail" id="auditWeekDetail" aria-live="polite"></aside></div>';
- calendar.querySelector('.auditWeekScroll').scrollLeft=left;
  state.weekCards=new Map(shown.map(card=>[card.key,card]));
  auditShowWeekDetail(state.weekCards.has(state.selectedWeekCard)?state.selectedWeekCard:shown[0]?.key);
+ if(restoreWeekFocus)calendar.querySelector('.auditWeekScroll').focus({preventScroll:true});
  $('auditWeekOther').innerHTML=other.length?'<details><summary>其他異動與未能定位的紀錄 · '+other.reduce((n,row)=>n+row.items.length,0)+' 項</summary>'+other.map(auditRowHtml).join('')+'</details>':'';
+}
+function shiftAuditWeek(days){
+ if(!auditState?.week)return false;
+ const week=addDaysIso(auditState.week,days);
+ if(!validDate(week)||!validDate(addDaysIso(week,6)))return false;
+ auditState.week=week;
+ renderAuditWeek();
+ return true;
+}
+function handleAuditWeekKeys(ev){
+ const weekView=$('auditWeekView');
+ if(!weekView||weekView.hidden||!ev.target.closest?.('#overlay')||ev.defaultPrevented||ev.isComposing||ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey)return false;
+ if(ev.target.closest('input,select,textarea,[contenteditable]')||(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight'))return false;
+ if(!shiftAuditWeek(ev.key==='ArrowLeft'?-7:7))return false;
+ ev.preventDefault();
+ return true;
 }
 async function loadAuditRows(reset){
  if(!auditState)return;
@@ -5984,9 +6017,18 @@ function openAuditLog(){
  });
  $('auditWeekView').addEventListener('click',ev=>{
   const move=ev.target.closest('[data-audit-week]')?.dataset.auditWeek;
-  if(move&&auditState.week){auditState.week=addDaysIso(auditState.week,Number(move));renderAuditWeek();return}
+  if(move){shiftAuditWeek(Number(move));return}
   const slot=ev.target.closest('[data-audit-slot]')?.dataset.auditSlot;
-  if(slot)auditShowWeekDetail(slot,true);
+  if(slot){
+   const current=auditState.weekCards.get(auditState.selectedWeekCard);
+   auditShowWeekDetail(current?.group.key===slot?current.key:slot,true);
+  }
+ });
+ $('auditWeekView').addEventListener('change',ev=>{
+  if(ev.target.id==='auditWeekChoices'){
+   auditShowWeekDetail(ev.target.value);
+   $('auditWeekChoices')?.focus({preventScroll:true});
+  }
  });
  $('auditMore').addEventListener('click',()=>loadAuditRows(false));
  selectQuickDate(1);
@@ -6765,6 +6807,7 @@ document.addEventListener('keydown',ev=>{
   }
   return;
  }
+ if(handleAuditWeekKeys(ev))return;
  if(ev.key==='Escape')requestCloseModal();
  if(ev.key==='Tab'){
   const dialog=$('overlay').querySelector('.dialog');

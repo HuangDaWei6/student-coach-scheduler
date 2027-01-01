@@ -404,7 +404,7 @@
   const calls=[];
   cloud={listAuditLogs:async options=>{
    calls.push(options);
-   if(options.cursor)return {done:true,rows:[{items:[{t:'lesson',a:'create',label:monday+' 15:00 分頁課程'}]}]};
+   if(options.cursor)return {done:true,rows:[{items:[{t:'lesson',a:'create',label:monday+' 16:00 分頁課程'}]}]};
    return {done:false,cursor:'next',rows:[{uid:'actor',email:'editor@example.test',at:new Date(2027,0,2,9,16),items:[
     {t:'lesson',a:'delete',n:2,slots:[slot(monday,'14:00','刪除班'),slot(next,'14:00','下週刪除班')]},
     {t:'lesson',a:'update',slots:[slot(monday,'14:30','<b>改期班</b>')],ch:[{f:'日期',from:'2027-03-07',to:monday},{f:'時間',from:'10:00',to:'14:30'}]},
@@ -414,25 +414,34 @@
   }};
   openAuditLog();await settle();
   const cards=()=>[...$('auditWeekCalendar').querySelectorAll('[data-audit-slot]')];
-  assert(!$('auditWeekView').hidden&&$('auditList').hidden&&cards().length===3,'未預設顯示有異動的週曆');
+  assert(!$('auditWeekView').hidden&&$('auditList').hidden&&cards().length===2,'未預設顯示有異動的週曆');
   assert(!$('auditWeekView').querySelector('input[type=date]')&&$('auditFrom').type==='date'&&$('auditTo').type==='date','週次跳轉應移除，操作日期篩選應保留');
-  const [removed,moved,legacy]=cards();
-  assert(removed.closest('.auditWeekLane')===moved.closest('.auditWeekLane')&&removed.style.left!==moved.style.left,'重疊異動未分欄');
-  assert(removed.classList.contains('delete')&&removed.textContent.includes('14:00–15:00'),'刪除未放回原時段');
+  const [group,legacy]=cards();
+  assert(group.textContent.includes('14:00')&&group.textContent.includes('2 筆'),'重疊異動未合併在原時段');
   assert(legacy.textContent.includes('23:30')&&!legacy.textContent.includes('次日'),'不應推測舊紀錄的時長');
-  moved.click();
+  group.click();
+  const choices=$('auditWeekChoices');
+  assert(choices.options.length===2&&$('auditWeekDetail').textContent.includes('2027-03-08 14:00–15:00'),'重疊明細未保留刪除紀錄');
+  choices.selectedIndex=1;choices.dispatchEvent(new Event('change',{bubbles:true}));
   const detail=$('auditWeekDetail');
   assert(detail.textContent.includes('2027-03-07 10:00–11:00')&&detail.textContent.includes('2027-03-08 14:30–15:30'),'未顯示改期前後時段');
   assert(detail.textContent.includes('editor@example.test')&&detail.textContent.includes('09:16')&&detail.textContent.includes('<b>改期班</b>')&&!detail.querySelector('.auditWeekName b'),'操作者或操作時間遺失，或內容未跳脫');
   assert(!detail.querySelector('.auditLessonEdits')&&detail.textContent.split('14:30–15:30').length===2,'已呈現的改期資訊不應再顯示一次');
   assert($('auditWeekOther').textContent.includes('學生甲')&&$('auditWeekOther').textContent.includes('時間未記錄'),'無法定位的異動沒有保留');
-  assert($('auditWeekCalendar').scrollWidth<=$('auditWeekCalendar').clientWidth,'週曆超出視窗而非在格內捲動');
-  document.querySelector('[data-audit-week="7"]').click();
+  const scroller=()=>$('auditWeekCalendar').querySelector('.auditWeekScroll');
+  assert(scroller().querySelectorAll('.auditWeekLane').length===7&&scroller().scrollWidth<=scroller().clientWidth,'週曆必須在同一畫面顯示七天，不能橫向捲動');
+  const arrow=(target,key)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  assert(arrow($('auditFrom'),'ArrowRight')&&cards().length===2,'日期欄內的方向鍵誤切週');
+  assert(arrow($('auditWeekChoices'),'ArrowRight')&&cards().length===2,'重疊異動選單內的方向鍵誤切週');
+  scroller().focus();
+  assert(!arrow(scroller(),'ArrowRight')&&document.activeElement===scroller(),'右鍵未切週或切換後失去鍵盤焦點');
   assert(cards().length===1&&cards()[0].textContent.includes('下週刪除班')&&calls.length===1&&$('auditFrom').value===today(),'切週遺失批次時段或改變操作日期查詢');
+  assert(!arrow(scroller(),'ArrowLeft')&&cards().length===2&&$('auditWeekRange').textContent.includes('03/08'),'左鍵未回到原本的時段');
+  document.querySelector('[data-audit-week="7"]').click();
   document.querySelector('[data-audit-week="-7"]').click();
-  assert(cards().length===3&&$('auditWeekRange').textContent.includes('03/08'),'前一週未回到原本的時段');
+  assert(cards().length===2,'前後週按鈕應保持可用');
   $('auditMore').click();await settle();
-  assert(cards().length===4&&calls[1].cursor==='next','分頁未加入目前這週');
+  assert(cards().length===3&&calls[1].cursor==='next','分頁未加入目前這週');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
   assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
  });
