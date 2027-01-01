@@ -4,7 +4,7 @@ compatibility_date = "2025-12-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "class-scheduling-dashboard"
-AI_MODEL = "gpt-6-luna"
+AI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 # 建議改為你的 GitHub Pages 網域，例如 "https://你的帳號.github.io"
 ALLOWED_ORIGIN = "https://huangdawei6.github.io"

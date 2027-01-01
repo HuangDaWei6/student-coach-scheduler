@@ -16,7 +16,7 @@
 <script type="application/json" id="aiConfig">
 {
   "workerUrl": "https://scheduler-ai-proxy.huangdaweileechongwei.workers.dev",
-  "model": "gpt-6-luna"
+  "model": "gemini-3.5-flash-lite"
 }
 </script>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&amp;display=swap">
@@ -2874,10 +2874,11 @@ function renderUpcoming(){
 }
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
 const AI_PREFERENCES_KEY='scheduler_ai_preferences_v1';
+const AI_DEFAULT_MODEL='gemini-3.5-flash-lite';
 const AI_WORKERS_MODEL='@cf/openai/gpt-oss-20b';
 const AI_MODEL_OPTIONS=[
  {id:'gpt-6-luna',name:'GPT-6 Luna'},
- {id:'gemini-3.5-flash-lite',name:'Gemini 3.5 Flash-Lite'},
+ {id:AI_DEFAULT_MODEL,name:'Gemini 3.5 Flash-Lite'},
  {id:AI_WORKERS_MODEL,name:'gpt-oss-20b（Cloudflare）'}
 ];
 const isAiModelOption=value=>AI_MODEL_OPTIONS.some(option=>option.id===value);
@@ -3016,7 +3017,7 @@ function normalizeWorkerUrl(raw){
  }catch{return ''}
 }
 function getAiConfig(){
- let fileCfg={workerUrl:'',model:'gpt-6-luna'};
+ let fileCfg={workerUrl:'',model:AI_DEFAULT_MODEL};
  try{
   const raw=$('aiConfig')?.textContent;
   if(raw)fileCfg={...fileCfg,...JSON.parse(raw)};
@@ -3028,7 +3029,7 @@ function getAiConfig(){
  }catch{}
  const fileUrl=normalizeWorkerUrl(fileCfg.workerUrl);
  const localUrl=normalizeWorkerUrl(localCfg.workerUrl??legacyUrl);
- const defaultModel=typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gpt-6-luna';
+ const defaultModel=typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():AI_DEFAULT_MODEL;
  const modelOverride=isAiModelOption(localCfg.model)?localCfg.model:'';
  return {
   workerUrl:fileUrl||localUrl,

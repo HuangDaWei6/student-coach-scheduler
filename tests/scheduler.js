@@ -35,6 +35,7 @@
   try{
    localStorage.removeItem(AI_PREFERENCES_KEY);
    const initial=getAiConfig().model;
+   assert(initial==='gemini-3.5-flash-lite','未選擇模型時應使用 Gemini');
    openAiProxyModal();
    assert(form().elements.namedItem('workerUrl').readOnly,'共用代理網址不應可編輯');
    assert(model().value===''&&[...model().options].some(o=>o.value==='@cf/openai/gpt-oss-20b'),'缺少網站預設或 Workers AI 選項');
@@ -55,7 +56,7 @@
    };
    click('testAiProxy');await settle();
    assert($('aiProxyTestResult').textContent.includes('gemini-3.5-flash-lite'),'測試沒有使用尚未儲存的選項：'+$('aiProxyTestResult').textContent);
-   assert(getAiConfig().model===initial,'測試不應儲存選項');
+   assert(getAiConfig().modelOverride==='','測試不應儲存選項');
    form().requestSubmit();
    openAiProxyModal();
    assert(model().value==='gemini-3.5-flash-lite','重新開啟沒有保留模型');
