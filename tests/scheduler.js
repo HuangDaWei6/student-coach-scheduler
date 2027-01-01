@@ -400,6 +400,20 @@
   closeModal();
   assert(!allowBackfill,'關閉視窗後應重設補登旗標');
  });
+ await test('Today is visually highlighted in both month and week views',()=>{
+  const cur=today(),other=addDaysIso(cur,1);
+  calendarDate=cur;calendarView='month';render();
+  const mToday=$('content').querySelector('.day.isToday[data-date="'+cur+'"]');
+  const mOther=$('content').querySelector('.day[data-date="'+other+'"]');
+  assert(mToday&&mOther,'月檢視應標記今日格');
+  assert(getComputedStyle(mToday).backgroundColor!==getComputedStyle(mOther).backgroundColor,'月檢視今日背景色應與他日不同');
+  calendarView='week';render();
+  const wHead=$('content').querySelector('.weekDayHead.isToday');
+  const wLane=$('content').querySelector('.weekDayLane.isToday[data-date="'+cur+'"]');
+  const wOther=$('content').querySelector('.weekDayLane:not(.isToday)');
+  assert(wHead&&wLane&&wOther,'週檢視表頭與日欄應標記今日');
+  assert(getComputedStyle(wLane).backgroundColor!==getComputedStyle(wOther).backgroundColor,'週檢視今日背景色應與他日不同');
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
