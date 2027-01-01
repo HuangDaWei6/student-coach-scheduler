@@ -1568,7 +1568,7 @@ function isWeeklySeries(series){
  const sorted=series.slice().sort((a,b)=>a.date.localeCompare(b.date));
  const weekMs=7*86400000;
  for(let i=1;i<sorted.length;i++){
-  if(Date.parse(sorted[i].date+'T00:00:00Z')-Date.parse(sorted[i-1].date+'T00:00:00Z')!==weekMs)return false;
+  if((Date.parse(sorted[i].date+'T00:00:00Z')-Date.parse(sorted[i-1].date+'T00:00:00Z'))%weekMs!==0||sorted[i].date===sorted[i-1].date)return false;
  }
  return true;
 }
@@ -2559,7 +2559,8 @@ const aiToolDeclarations=[{
    parameters:{
     type:'OBJECT',
     properties:{
-     mode:{type:'STRING',enum:['personal','group'],description:'personal=個教(至少1位學生), group=團體課(至少2位學生)；若未指定可留空'},
+     mode:{type:'STRING',enum:['personal','group','camp'],description:'personal=個教(至少1位學生), group=常態班團體課(每週固定、多週重複，至少2位學生), camp=育樂營(連續幾天，以起訖日期排課，至少2位學生)；若未指定可留空'},
+     campEndDate:{type:'STRING',description:'育樂營結束日期 YYYY-MM-DD（mode=camp 時填寫；date 為開始日期；勿填 repeatWeeks）'},
      studentNames:{type:'ARRAY',items:{type:'STRING'},description:'參加學生姓名陣列（若未指定可留空）'},
      coachName:{type:'STRING',description:'教練姓名（選填；未指定或待確認時留空）'},
      date:{type:'STRING',description:'上課日期 YYYY-MM-DD（若未指定可留空）'},
@@ -2725,13 +2726,19 @@ function evaluateCreateDraft(draft){
   missingKeys.add('duration');
   missing.push('請選擇有效的課程時數（1–4 小時）');
  }
- const weeks=Number(draft.repeatWeeks);
- if(!Number.isSafeInteger(weeks)||weeks<1||weeks>52){
+ const isCamp=draft.groupPattern==='camp'&&mode==='group';
+ const weeks=isCamp?1:Number(draft.repeatWeeks);
+ if(isCamp){
+  if(!validDate(draft.campEndDate)||(dateValid&&draft.campEndDate<draft.date)){
+   missingKeys.add('weeks');
+   missing.push('請選擇育樂營結束日期（不早於開始日期）');
+  }
+ }else if(!Number.isSafeInteger(weeks)||weeks<1||weeks>52){
   missingKeys.add('weeks');
   missing.push('總週數須為 1 至 52 之間的整數');
  }
  let conflicts=[];
- if(dateValid&&timeValid&&validDuration(dur)&&Number.isSafeInteger(weeks)&&weeks>=1&&weeks<=52){
+ if(dateValid&&timeValid&&validDuration(dur)&&Number.isSafeInteger(weeks)&&weeks>=1&&weeks<=52&&(!isCamp||(validDate(draft.campEndDate)&&draft.campEndDate>=draft.date))){
   const previewRecord={
    id:'draft_preview',
    mode:mode||'personal',
@@ -2744,10 +2751,10 @@ function evaluateCreateDraft(draft){
    durationMinutes:dur,
    notes:String(draft.notes||'').trim()
   };
-  const planned=weeklyClasses(previewRecord,weeks);
-  if(!planned){
+  const planned=isCamp?campClasses(previewRecord,draft.campEndDate):weeklyClasses(previewRecord,weeks);
+  if(!planned||!planned.length){
    missingKeys.add('weeks');
-   missing.push('排課週數超出有效日期範圍');
+   missing.push(isCamp?'育樂營日期區間無可排課日（最多 '+campMaxRangeDays+' 天）':'排課週數超出有效日期範圍');
   }else{
    conflicts=findDraftConflicts(planned);
   }
@@ -2792,7 +2799,9 @@ function prepareScheduleDraft(args={},draftCollector=null){
  }
 
  const rawCourseName=String(args.courseName||'').trim();
- const mode=args.mode==='group'
+ const isCampDraft=args.mode==='camp';
+ const rawCampEnd=String(args.campEndDate||'').trim();
+ const mode=args.mode==='group'||isCampDraft
   ?'group'
   :args.mode==='personal'
    ?'personal'
@@ -2848,6 +2857,8 @@ function prepareScheduleDraft(args={},draftCollector=null){
   kind:'create',
   status:'pending',
   mode,
+  groupPattern:isCampDraft?'camp':'regular',
+  campEndDate:isCampDraft&&validDate(rawCampEnd)?rawCampEnd:'',
   courseName:mode==='group'?rawCourseName:'',
   participants:resolvedStudents,
   coachId:resolvedCoach?.id||'',
@@ -3278,6 +3289,7 @@ function buildAiSystemInstruction(){
     '1. 凡涉及排課、教練、學生、空檔、待確認或統計，必須先呼叫查詢工具取得真實資料，嚴禁猜測或捏造。',
     '2. 使用者要求新增／建立排課時，直接呼叫 prepare_schedule_draft（即使缺少日期、時間、學生、課程類型或教練等資訊也照樣呼叫，卡片會讓使用者直接補填，不必先問完才呼叫）；要求刪除／取消排課時，直接呼叫 prepare_delete_schedule_draft（若指「剛剛新增／建立的課」將 lastCreated 設為 true；多堂符合時也會出現卡片選單）；成功後用 1–2 句簡短提醒使用者於下方卡片操作即可。',
     '3. 查詢某天誰上課／上班時，預設包含個教、團課與育樂營，除非使用者明確指定單一類型，否則不要填 mode。請照查詢結果的類型欄列出課程，勿依人數推測。',
+    '3a. 使用者說「育樂營」（連續幾天，例如 1/3–1/7）要新增時，prepare_schedule_draft 的 mode 填 camp，date 填開始日、campEndDate 填結束日，不要填 repeatWeeks；常態班（每週固定、多週重複）才用 mode=group 加 repeatWeeks。',
     '4. 若工具回傳 0 筆，直接用自然簡短的一句話回覆無排課，不要重複語句或猜測教練。',
     '5. 用自然精簡的繁體中文條列作答，直接給重點，不冗長客套。',
     '6. 依前文理解省略的對象，例如「都刪除」「第二堂」「改成下午」是指前文提到的課程；操作前仍須查詢最新資料，並依前文限定課程範圍。若前文不足以確定對象，再詢問使用者。'
@@ -3492,8 +3504,10 @@ async function confirmAiScheduleDraft(msgIdx,draftId){
   durationMinutes:Number(draft.durationMinutes),
   notes:String(draft.notes||'').trim()
  };
- const additions=weeklyClasses(record,Number(draft.repeatWeeks)||1);
- if(!additions){toast('排課週數無效，請調整後再試。');return}
+ const isCampConfirm=draft.groupPattern==='camp'&&draft.mode==='group';
+ if(draft.mode==='group')record.groupType=isCampConfirm?'camp':'regular';
+ const additions=isCampConfirm?campClasses(record,draft.campEndDate):weeklyClasses(record,Number(draft.repeatWeeks)||1);
+ if(!additions||!additions.length){toast(isCampConfirm?'育樂營日期區間無效，請調整後再試。':'排課週數無效，請調整後再試。');return}
  draft.participants=record.participants;
  draft.coachId=record.coachId;
  draft.coachName=record.coachName;
@@ -3558,6 +3572,7 @@ function editAiScheduleDraft(msgIdx,draftId){
  tab='overview';
  createScheduleType=draft.mode==='group'?'group':'personal';
  resetGroupCampState();
+ if(draft.mode==='group'&&draft.groupPattern==='camp')createGroupPattern='camp';
  render();
  const formDraft={
   ...draft,
@@ -3595,6 +3610,9 @@ function updateAiDraftField(msgIdx,draftId,fieldName,value,{rerender=true}={}){
  if(!draft||draft.kind!=='create'||draft.status!=='pending')return;
  if(fieldName==='mode'){
   if(value==='personal'||value==='group')draft.mode=value;
+  if(value==='personal')draft.groupPattern='regular';
+ }else if(fieldName==='campEndDate'){
+  draft.campEndDate=String(value||'').trim();
  }else if(fieldName==='date'){
   draft.date=String(value||'').trim();
   draft.dateNotice='';
@@ -3773,8 +3791,10 @@ function renderAiDraftCard(draft,msgIdx){
      '<select class="aiDraftControl" data-ai-draft-field="durationMinutes" '+dataAttrs+'>'+lessonDurationOptions(Number(draft.durationMinutes)||durationRange.min)+'</select>'+
     '</div>'+
     '<div class="aiDraftField'+(evalRes.missingKeys.has('weeks')?' missing':'')+'">'+
-     '<label>總週數</label>'+
-     '<input type="number" class="aiDraftControl" min="1" max="52" step="1" value="'+e(draft.repeatWeeks||1)+'" data-ai-draft-field="repeatWeeks" '+dataAttrs+'>'+
+     (isGroup&&draft.groupPattern==='camp'
+      ?'<label>結束日期 <em>*</em></label><input type="date" class="aiDraftControl" min="'+e(draft.date||today())+'" value="'+e(draft.campEndDate||'')+'" data-ai-draft-field="campEndDate" '+dataAttrs+'>'
+      :'<label>總週數</label>'+
+     '<input type="number" class="aiDraftControl" min="1" max="52" step="1" value="'+e(draft.repeatWeeks||1)+'" data-ai-draft-field="repeatWeeks" '+dataAttrs+'>')+
     '</div>'+
    '</div>'+
    '<div class="aiDraftField'+(evalRes.missingKeys.has('coach')?' missing':'')+'">'+
@@ -3809,7 +3829,7 @@ function renderAiDraftCard(draft,msgIdx){
    '<button type="button" class="btn sm" data-act="aiDismissDraft" '+dataAttrs+'>取消</button>'+
   '</div>';
   return '<div class="aiDraftCard'+(isGroup?' group':'')+statusCls+'" '+cardAttr+'>'+
-   '<div class="aiDraftHead"><span class="aiDraftTitle"><span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?'團體課':'個教')+'</span>排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
+   '<div class="aiDraftHead"><span class="aiDraftTitle"><span class="eventType'+(isGroup?' group':'')+'">'+(isGroup?(draft.groupPattern==='camp'?'育樂營':'團體課'):'個教')+'</span>排課確認卡</span><span class="aiDraftBadge'+statusCls+'">'+badgeText+'</span></div>'+
    formHtml+missingHtml+conflictHtml+actions+
   '</div>';
  }
@@ -3818,7 +3838,7 @@ function renderAiDraftCard(draft,msgIdx){
  const badgeText=draft.status==='saved'?'✓ 已建立'+(draft.savedCount>1?' '+draft.savedCount+' 堂':''):draft.status==='saving'?'建立中…':draft.status==='dismissed'?'已取消':'待確認';
  const rows=[
   '<div class="aiDraftRow"><span>時間</span><strong>'+e(formatDraftDateTime(draft))+'</strong></div>',
-  draft.repeatWeeks>1?'<div class="aiDraftRow"><span>週數</span><strong>連續 '+draft.repeatWeeks+' 週（共 '+draft.repeatWeeks+' 堂）</strong></div>':'',
+  draft.groupPattern==='camp'?'<div class="aiDraftRow"><span>區間</span><strong>'+e(draft.date||'')+' ～ '+e(draft.campEndDate||'')+'（育樂營）</strong></div>':draft.repeatWeeks>1?'<div class="aiDraftRow"><span>週數</span><strong>連續 '+draft.repeatWeeks+' 週（共 '+draft.repeatWeeks+' 堂）</strong></div>':'',
   '<div class="aiDraftRow"><span>教練</span><strong>'+e(draft.coachName||'待確認教練')+'</strong></div>',
   '<div class="aiDraftRow"><span>學生</span><strong>'+e((draft.participants||[]).map(p=>p.name).join('、')||'尚未選擇')+(draft.participants?.length>1?'（'+draft.participants.length+' 位）':'')+'</strong></div>',
   draft.courseName?'<div class="aiDraftRow"><span>課程</span><strong>'+e(draft.courseName)+'</strong></div>':'',
