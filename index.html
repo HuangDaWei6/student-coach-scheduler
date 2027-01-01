@@ -865,7 +865,6 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditStackCount .auditStackShort{display:none}
 .auditWeekEvent .auditStackContext{margin-top:3px;color:#525b73;font-size:10px;line-height:1.2}
 .auditWeekDetail{min-width:0;padding:12px;background:#fafaff;border-inline-start:1px solid #dfe3ef;border-radius:0 10px 10px 0;overflow-wrap:anywhere;font-size:13px}
-.auditWeekDetail[data-audit-tone]{box-shadow:inset 0 0 0 4px var(--audit-action-accent,#6b7191)}
 .auditWeekDetail p,.auditWeekDetail h4{margin:0}
 .auditWeekDetail .auditWeekSlot{margin-top:5px;font-size:15px;line-height:1.45;color:#23283e}
 .auditWeekDetail .auditWeekName{font-weight:600;margin-top:3px}
@@ -876,8 +875,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekDetail.hasOverlap{max-height:420px;overflow-y:auto}
 .auditWeekDetail .auditWeekOverlapTitle{margin:0 0 8px;color:#525b73;font-weight:600}
 .auditWeekEntries{display:grid;gap:8px;list-style:none;padding:0;margin:0}
-.auditWeekEntry{min-width:0;padding:8px;border:1px solid #e4e6f0;border-inline-start:3px solid transparent;border-radius:8px;background:#fff}
-.auditWeekEntry[aria-current=true]{border-inline-start-color:var(--audit-action-accent,#6151b7);background:#f8f6ff}
+.auditWeekEntry{min-width:0;padding:8px;border:1px solid #e4e6f0;border-radius:8px;background:#fff}
+.auditWeekEntry[aria-current=true]{border-color:var(--audit-action-accent,#6151b7);box-shadow:inset 0 0 0 2px var(--audit-action-accent,#6151b7);background:#f8f6ff}
 .auditWeekEntry .auditWeekMeta{margin-bottom:6px;padding-bottom:5px}
 .auditWeekEntryPick{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .auditWeekBatch{margin-top:5px;color:#525b73;font-size:12px}
@@ -5930,21 +5929,19 @@ function auditShowWeekDetail(key,scroll=false){
  updateAuditEventNavigation();
  if(!card){
   delete detail.dataset.auditGroup;
-  delete detail.dataset.auditTone;
   detail.classList.remove('hasOverlap');
   detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';
   return;
  }
  const {group}=card,overlap=group.cards.length>1,reused=detail.dataset.auditGroup===group.key;
- detail.dataset.auditTone=tone;
  if(!reused){
   detail.dataset.auditGroup=group.key;
   detail.classList.toggle('hasOverlap',overlap);
   const orders=new Map(state.weekEvents.map((event,index)=>[event.eventKey,index]));
-  const entry=c=>auditWeekEntryHtml(c,state.weekEvents[orders.get(c.eventKey)]?.cards,overlap);
+  const entry=(c,tag)=>'<'+tag+' class="auditWeekEntry" data-audit-detail-card="'+e(c.key)+'" data-audit-tone="'+auditActionClass(c.item)+'">'+
+   auditWeekEntryHtml(c,state.weekEvents[orders.get(c.eventKey)]?.cards,overlap)+'</'+tag+'>';
   const entries=overlap?'<p class="auditWeekOverlapTitle">重疊異動（'+group.cards.length+' 筆）</p><ol class="auditWeekEntries">'+
-   [...group.cards].sort((a,b)=>orders.get(a.eventKey)-orders.get(b.eventKey)||a.slot.start-b.slot.start).map(c=>
-   '<li class="auditWeekEntry" data-audit-detail-card="'+e(c.key)+'">'+entry(c)+'</li>').join('')+'</ol>':entry(card);
+   [...group.cards].sort((a,b)=>orders.get(a.eventKey)-orders.get(b.eventKey)||a.slot.start-b.slot.start).map(c=>entry(c,'li')).join('')+'</ol>':entry(card,'div');
   detail.innerHTML=entries+auditWeekHistory(group.cards);
   detail.scrollTop=0;
  }

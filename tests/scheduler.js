@@ -451,7 +451,7 @@
   assert(arrow($('auditFrom'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'日期欄內的方向鍵誤切異動');
   scroller().focus();
   assert(!arrow(scroller(),'ArrowRight')&&heading().startsWith(monday+' 14:00')&&range().includes('03/08'),'右鍵必須切到同週較新的異動，不應切到下週');
-  assert($('auditWeekDetail').dataset.auditTone==='delete'&&getComputedStyle(group).borderTopColor==='rgb(183, 78, 96)','鍵盤選到刪除時，重疊卡及明細應一起切換刪除色');
+  assert(getComputedStyle(activeDetail()).borderTopColor==='rgb(183, 78, 96)'&&getComputedStyle(group).borderTopColor==='rgb(183, 78, 96)','鍵盤選到刪除時，週曆卡和該筆明細應一起切換刪除色');
   const batchPicker=activeDetail().querySelector('.auditWeekBatch'),position=$('auditWeekPosition').textContent;
   batchPicker.open=true;
   const batchButtons=batchPicker.querySelectorAll('[data-audit-batch-slot]');
@@ -493,15 +493,19 @@
   card.click();
   assert($('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li').length===3,'點卡仍須看到三筆完整異動');
   assert(card.getAttribute('aria-pressed')==='true'&&getComputedStyle(card).boxShadow.includes('0px 0px 0px 3px'),'選中的重疊異動應加粗內框');
-  const detailRing=()=>getComputedStyle($('auditWeekDetail')).boxShadow;
-  assert(getComputedStyle(card).borderTopColor===getComputedStyle(ordinary).borderTopColor&&detailRing().includes(getComputedStyle(card).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'選到新增時，左右粗框都應使用新增色');
-  $('auditWeekDetail').querySelector('.auditWeekEntryPick:has(.auditBadge.update)').click();
+  const panel=$('auditWeekDetail');
+  const selectedEntry=()=>panel.querySelector('.auditWeekEntry[aria-current="true"]');
+  const hasEntryFrame=color=>getComputedStyle(selectedEntry()).borderTopColor===color&&getComputedStyle(selectedEntry()).boxShadow.includes(color);
+  const unselectedClear=()=>[...panel.querySelectorAll('.auditWeekEntry[aria-current="false"]')].every(el=>getComputedStyle(el).boxShadow==='none');
+  const createdEntry=selectedEntry();
+  assert(getComputedStyle(card).borderTopColor==='rgb(46, 139, 103)'&&hasEntryFrame('rgb(46, 139, 103)')&&unselectedClear()&&getComputedStyle(panel).boxShadow==='none','選到新增時只框週曆卡與該筆明細，不框整個明細區');
+  panel.querySelector('.auditWeekEntryPick:has(.auditBadge.update)').click();
   const updatedFrame=getComputedStyle(card).borderTopColor;
-  assert(updatedFrame==='rgb(172, 119, 31)'&&detailRing().includes(updatedFrame)&&getComputedStyle($('auditWeekDetail').querySelector('.auditWeekEntry[aria-current="true"]')).borderInlineStartColor===updatedFrame,'同一張多筆卡選到修改時，左右框應切換為修改色');
+  assert(updatedFrame==='rgb(172, 119, 31)'&&hasEntryFrame(updatedFrame)&&selectedEntry()!==createdEntry&&unselectedClear()&&getComputedStyle(panel).boxShadow==='none','切到修改時，框線應移到該筆明細並切換修改色');
   assert(getComputedStyle(card).backgroundColor===getComputedStyle(sameAction).backgroundColor,'切換異動時多筆卡的底色仍應保持一致');
   ordinary.click();
   assert(getComputedStyle(card).boxShadow==='none'&&getComputedStyle(ordinary).boxShadow.includes('0px 0px 0px 3px'),'加粗框應隨選取切換到單筆異動');
-  assert(detailRing().includes(getComputedStyle(ordinary).borderTopColor)&&detailRing().includes('0px 0px 0px 4px'),'右側粗框應隨所選卡片變色');
+  assert(hasEntryFrame(getComputedStyle(ordinary).borderTopColor)&&getComputedStyle(panel).boxShadow==='none','單筆異動也只框事件本身');
  });
  await test('重疊異動的其他歷程不重複列出同組紀錄',async()=>{
   cloudAdmin=true;cloudUser='admin';
@@ -557,7 +561,7 @@
   openAuditLog();await settle();
   const detail=()=>$('auditWeekDetail');
   const occurrences=text=>detail().textContent.split(text).length-1;
-  const meta=detail().firstElementChild;
+  const meta=detail().querySelector('.auditWeekEntry[aria-current="true"]').firstElementChild;
   assert(meta.matches('.auditWeekMeta')&&meta.firstElementChild.textContent.includes(email)&&meta.lastElementChild.textContent.includes('00:25'),'先顯示操作者及操作時間，再顯示課程');
   assert(occurrences(date+' 14:00–15:00')===1&&occurrences(email)===1,'側欄重複目前時段或操作者');
   assert(occurrences('團體課')===1&&occurrences('常態班')===1&&!detail().querySelector('.auditLesson,.auditWeekHistory,.auditWeekName'),'應保留班別，並隱藏重複課卡、通用名稱與單筆歷程');
