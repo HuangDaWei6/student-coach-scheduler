@@ -474,10 +474,11 @@
  await test('重疊課卡只顯示一次時間，依動作計數並提示重點變更',async()=>{
   cloudAdmin=true;cloudUser='admin';
   const date='2027-01-21';
-  const item=(a,name,coach)=>({t:'lesson',a,slots:[{date,time:'09:00',minutes:180,name,coach}],
+  const item=(a,name,coach,day=date)=>({t:'lesson',a,slots:[{date:day,time:'09:00',minutes:180,name,coach}],
    ch:a==='update'?[{f:'教練',from:'',to:coach}]:[]});
   cloud={listAuditLogs:async()=>({done:true,rows:[{items:[
-   item('create','課程',''),item('update','教練 小白','小白'),item('create','教練 小黑','小黑')
+   item('create','課程',''),item('update','教練 小白','小白'),item('create','教練 小黑','小黑'),
+   item('create','週五甲','',addDaysIso(date,1)),item('create','週五乙','',addDaysIso(date,1)),item('create','週六','',addDaysIso(date,2))
   ]}]})};
   openAuditLog();await settle();
   const card=$('auditWeekCalendar').querySelector('.auditWeekEvent');
@@ -485,8 +486,14 @@
   assert(card.getAttribute('aria-label').includes('新增 2 筆、修改 1 筆')&&card.querySelectorAll('.auditStackCount').length===2,'應按動作彙總，不逐筆重複動作');
   const contexts=[...card.querySelectorAll('.auditStackContext')].map(el=>el.textContent);
   assert(contexts.join('|')==='修改：教練|教練：小白、小黑'&&!card.textContent.includes('教練 小白'),'教練姓名應與欄位摘要分開');
+  const sameAction=$('auditWeekCalendar').querySelectorAll('.auditStackEvent')[1];
+  const ordinary=$('auditWeekCalendar').querySelector('.auditWeekEvent.create');
+  assert(sameAction&&ordinary&&getComputedStyle(card).backgroundColor===getComputedStyle(sameAction).backgroundColor&&getComputedStyle(card).backgroundColor!==getComputedStyle(ordinary).backgroundColor,'多筆同類或混合異動都應使用專屬底色');
   card.click();
   assert($('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li').length===3,'點卡仍須看到三筆完整異動');
+  assert(card.getAttribute('aria-pressed')==='true'&&getComputedStyle(card).boxShadow.includes('0px 0px 0px 3px'),'選中的重疊異動應加粗內框');
+  ordinary.click();
+  assert(getComputedStyle(card).boxShadow==='none'&&getComputedStyle(ordinary).boxShadow.includes('0px 0px 0px 3px'),'加粗框應隨選取切換到單筆異動');
  });
  await test('重疊異動的其他歷程不重複列出同組紀錄',async()=>{
   cloudAdmin=true;cloudUser='admin';
