@@ -20,6 +20,55 @@
  const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
  const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
  function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
+ await test('Auto-save restores active, hidden, modal and AI drafts without submitting records',()=>{
+  cloudUser='draft-test';const original=JSON.stringify(db);
+  click('selectCreateMode');const side=$('side').querySelector('form');
+  type(side.elements.notes,'unfinished');addParticipant(side,db.students[0]);
+  click('students');click('openSideForm');type($('side').querySelector('[name="name"]'),'new student');
+  const item=lesson('editing');db.schedules=[item];const modal=edit(item);type(modal.elements.notes,'edit draft');
+  aiDraft='unsent';aiMessages=[{role:'assistant',drafts:[{id:'pending',status:'pending'}]}];
+  saveUpdateDrafts();const key=updateDraftKey();assert(sessionStorage.getItem(key),'missing backup');
+  reset();cloudUser='draft-test';db.schedules=[item];
+  assert(restoreUpdateDrafts(),'nothing restored');
+  assert($('side').querySelector('[name="name"]').value==='new student','active form lost');
+  assert($('dialogBody').querySelector('[name="notes"]').value==='edit draft','modal lost');
+  assert(aiDraft==='unsent'&&aiMessages[0].drafts[0].status==='pending','AI lost');
+  closeModal();click('overview');const restored=$('side').querySelector('form');
+  assert(restored.elements.notes.value==='unfinished','hidden draft lost');
+  assert(new FormData(restored).get('participantId')==='s1','student lost');
+  assert(hasUnsavedInput(),'restored draft not marked unsaved');
+  assert(db.students.length===2&&db.schedules.length===1,'draft was submitted');
+  assert(!sessionStorage.getItem(key),'backup not consumed');
+ });
+ await test('Draft backup is scoped to account and preserves camp selections and bulk text',()=>{
+  cloudUser='camp-owner';createScheduleType='group';createGroupPattern='camp';render();
+  let form=$('side').querySelector('form');const day=form.elements.date.value;
+  campDateOverrides.set(day,false);type(form.elements.notes,'camp draft');
+  openModal('bulk','<form data-bulk-students><textarea name="names"></textarea></form>');
+  type($('dialogBody').querySelector('textarea'),'One\nTwo');saveUpdateDrafts();
+  reset();cloudUser='someone-else';assert(!restoreUpdateDrafts(),'cross-account restore');
+  cloudUser='camp-owner';assert(restoreUpdateDrafts(),'owner draft missing');
+  assert(campDateOverrides.get(day)===false,'camp selection lost');
+  assert($('dialogBody').querySelector('textarea').value==='One\nTwo','bulk text lost');
+ });
+ await test('Version update skips confirmation and pauses safely if draft storage fails',async()=>{
+  cloudUser='update-test';cloudCanEdit=true;cloudRevision=1;
+  cloud={read:async()=>({data:{revision:1,records:fixture()},editable:true})};
+  click('selectCreateMode');type($('side').querySelector('[name="notes"]'),'keep');
+  const oldCheck=checkAppUpdate,oldReload=reloadLatestApp,oldSet=Storage.prototype.setItem;
+  let reloads=0;
+  try{
+   checkAppUpdate=async()=>({hasUpdate:true,hash:'new'});
+   reloadLatestApp=()=>{saveUpdateDrafts();reloads++;return true};
+   window.confirm=()=>{throw Error('unexpected confirmation')};
+   await refreshCloud(true,true,true);assert(reloads===1,'not updated');
+   assert(sessionStorage.getItem(updateDraftKey()),'not saved before update');
+   reloadLatestApp=oldReload;Storage.prototype.setItem=()=>{throw Error('full')};
+   await refreshCloud(true,true,true);
+   assert(!appReloading&&$('side').querySelector('[name="notes"]').value==='keep','storage failure lost draft');
+   assert(!$('workspace').inert&&!$('cloudRefresh').disabled,'workspace stayed disabled');
+  }finally{checkAppUpdate=oldCheck;reloadLatestApp=oldReload;Storage.prototype.setItem=oldSet;appReloading=false;sessionStorage.removeItem(updateDraftKey())}
+ });
  await test('Only actual changes warn; search and reverted input stay clean',()=>{
   assert(!hasCloudDraft(),'initial');click('selectCreateMode');
   let form=$('side').querySelector('form');assert(!hasCloudDraft(),'mode');
@@ -176,7 +225,7 @@
  await test('離開頁面偵測包含暫存頁籤草稿；帳號清除不留下草稿',()=>{
   click('selectCreateMode');type($('side').querySelector('[name="notes"]'),'離開提醒');
   click('students');assert(hasUnsavedInput(),'未偵測暫存頁籤草稿');
-  const ev=new Event('beforeunload',{cancelable:true});window.dispatchEvent(ev);assert(ev.defaultPrevented,'未阻止意外離開');
+  const ev=new Event('beforeunload',{cancelable:true});window.dispatchEvent(ev);assert(!ev.defaultPrevented&&!!sessionStorage.getItem(updateDraftKey()),'離開前未自動保存草稿');sessionStorage.removeItem(updateDraftKey());
   clearCloudWorkspace();assert(!hasUnsavedInput(),'帳號清除後仍殘留草稿');
  });
  await test('操作紀錄每次只讀一頁，動作與對象必須符合相同項目',async()=>{

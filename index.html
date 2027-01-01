@@ -963,7 +963,8 @@ function requestCloseModal(){
  closeModal();
 }
 window.addEventListener('beforeunload',ev=>{
- if(!hasUnsavedInput())return;
+ if(appReloading||!hasUnsavedInput())return;
+ try{saveUpdateDrafts();return}catch{}
  ev.preventDefault();ev.returnValue='';
 });
 document.addEventListener('focusin',ev=>{
@@ -1166,7 +1167,93 @@ async function checkAppUpdateInBackground({force=false,minInterval=APP_VERSION_C
  if(!force&&lastAppVersionCheckAt&&Date.now()-lastAppVersionCheckAt<minInterval)return;
  await checkAppUpdate({forceFull:false});
 }
+const UPDATE_DRAFT_KEY='scheduler_update_draft_v1/';
+let appReloading=false;
+function updateDraftKey(){return UPDATE_DRAFT_KEY+location.pathname+'/'+(cloudUser||'local')}
+function captureUpdateForm(form,overrides=campDateOverrides,extras=campExtraDates){
+ if(!form||!formHasUnsavedInput(form,overrides,extras))return null;
+ const group=form.dataset.group||'bulk',id=form.dataset.id||'';
+ return {
+  group,id,item:form.dataset.baseRecord?JSON.parse(form.dataset.baseRecord):(db[group]?.find(row=>row.id===id)||null),
+  baseline:form.dataset.inputBaseline,
+  fields:[...form.elements].filter(el=>el.name&&!['button','submit','reset'].includes(el.type)).map(el=>({name:el.name,value:el.value,checked:el.checked})),
+  participants:[...form.querySelectorAll('.selectedStudent')].map(node=>({id:node.querySelector('[name="participantId"]').value,name:node.querySelector('span').textContent}))
+ };
+}
+function saveUpdateDrafts(){
+ const side=[];
+ for(const [key,draft] of sideDrafts){
+  const form=draft.nodes.find(node=>node.matches?.('form'));
+  const saved=captureUpdateForm(form,draft.overrides,draft.extras);
+  if(saved)side.push({key,form:saved,mode:draft.mode,pattern:draft.pattern,overrides:[...draft.overrides],extras:[...draft.extras]});
+ }
+ const form=captureUpdateForm($('side').querySelector('form'));
+ if(form)side.push({key:$('side').dataset.draftKey||sideDraftKey(),form,mode:createScheduleType,pattern:createGroupPattern,overrides:[...campDateOverrides],extras:[...campExtraDates]});
+ const payload={version:1,side,modal:captureUpdateForm($('dialogBody').querySelector('form[data-group],form[data-bulk-students]')),tab,groupMode,createScheduleType,createGroupPattern,sideFormOpen,allowBackfill,overrides:[...campDateOverrides],extras:[...campExtraDates],aiDraft,aiMessages,aiPanelExpanded};
+ const raw=JSON.stringify(payload),key=updateDraftKey();
+ sessionStorage.setItem(key,raw);
+ if(sessionStorage.getItem(key)!==raw)throw Error('Draft storage failed');
+}
+function rebuildUpdateForm(saved){
+ const template=document.createElement('template');
+ if(saved.group==='bulk'){
+  template.innerHTML='<form class="form" data-bulk-students><label>學生姓名名單<textarea name="names" required></textarea></label><div class="actions row">'+button('close','取消')+'<button type="submit" class="btn primary">批次加入</button></div></form>';
+ }else{
+  if(!groups.includes(saved.group))throw Error('Unknown draft form');
+  const mode=createScheduleType,pattern=createGroupPattern;
+  createScheduleType=saved.fields.find(field=>field.name==='mode')?.value||mode;
+  createGroupPattern=saved.fields.find(field=>field.name==='groupPattern')?.value||pattern;
+  try{template.innerHTML=makeForm(saved.group,saved.item)}finally{createScheduleType=mode;createGroupPattern=pattern}
+ }
+ const form=template.content.querySelector('form');
+ if(saved.baseline!==undefined)form.dataset.inputBaseline=saved.baseline;
+ if(saved.item)form.dataset.baseRecord=JSON.stringify(saved.item);
+ if(saved.participants.length)form.querySelector('.selectedStudents').innerHTML=saved.participants.map(selectedStudent).join('');
+ for(const field of saved.fields){
+  if(field.name==='participantId')continue;
+  const el=form.elements.namedItem(field.name);
+  if(!el)continue;
+  if(el.tagName==='SELECT'&&![...el.options].some(option=>option.value===field.value))el.add(new Option(field.value,field.value));
+  el.value=field.value;
+  if(el.type==='checkbox'||el.type==='radio')el.checked=field.checked;
+ }
+ form.querySelectorAll('.pickerNative').forEach(syncPickerLabel);
+ updateParticipantValidity(form);
+ return form;
+}
+function restoreUpdateDrafts(){
+ let raw,saved;
+ try{raw=sessionStorage.getItem(updateDraftKey());if(!raw)return false;saved=JSON.parse(raw)}catch{return false}
+ if(saved.version!==1)return false;
+ if(cloud&&!cloudCanEdit){sessionStorage.removeItem(updateDraftKey());return false}
+ // Rebuild forms from application templates; stored text is never inserted as markup.
+ const drafts=[];
+ for(const draft of saved.side){
+  createScheduleType=draft.mode;createGroupPattern=draft.pattern;
+  campDateOverrides=new Map(draft.overrides);campExtraDates=new Set(draft.extras);
+  const form=rebuildUpdateForm(draft.form),head=document.createElement('div');
+  head.className='head between';
+  const label={students:'學生',coaches:'教練',schedules:'課程'}[draft.form.group];
+  head.innerHTML='<h2>新增'+label+'</h2>'+(draft.form.group==='schedules'?'':button('closeSideForm','','close','icon','aria-label="收合表單"'));
+  drafts.push([draft.key,{nodes:[head,form],mode:draft.mode,pattern:draft.pattern,overrides:new Map(draft.overrides),extras:new Set(draft.extras)}]);
+ }
+ tab=saved.tab;groupMode=saved.groupMode;sideFormOpen=saved.sideFormOpen;allowBackfill=saved.allowBackfill;
+ createScheduleType=saved.createScheduleType;createGroupPattern=saved.createGroupPattern;
+ campDateOverrides=new Map(saved.overrides);campExtraDates=new Set(saved.extras);
+ for(const [key,draft] of drafts)sideDrafts.set(key,draft);
+ aiDraft=saved.aiDraft;aiMessages=saved.aiMessages;aiPanelExpanded=saved.aiPanelExpanded;
+ delete $('side').dataset.draftKey;$('side').replaceChildren();render();renderAiAssistant();
+ if(saved.modal){
+  const form=rebuildUpdateForm(saved.modal);
+  openModal('繼續編輯',form.outerHTML);
+  $('dialogBody').replaceChildren(form);
+ }
+ sessionStorage.removeItem(updateDraftKey());
+ return saved.side.length>0||!!saved.modal||!!saved.aiDraft||saved.aiMessages.some(msg=>msg.drafts?.some(d=>d.status==='pending'));
+}
 function reloadLatestApp(targetHash=''){
+ try{saveUpdateDrafts()}catch{toast('無法保存草稿，已暫停更新，請先儲存內容後重試。');return false}
+ appReloading=true;
  const guardHash=targetHash||pendingAppUpdateHash;
  if(guardHash){
   try{sessionStorage.setItem(APP_UPDATE_GUARD_KEY,guardHash)}catch{}
@@ -1175,6 +1262,7 @@ function reloadLatestApp(targetHash=''){
  nextUrl.searchParams.delete('_vcheck');
  nextUrl.searchParams.set('_appv',String(Date.now()));
  location.replace(nextUrl.toString());
+ return true;
 }
 async function refreshCloud(manual=false,notify=false,checkVersion=false){
  if(!cloudUser||saving)return;
@@ -1192,10 +1280,9 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    cloud.read(cloudUser).then(value=>({ok:true,value}),err=>({ok:false,err}))
   ]);
   if(cloudRead!==request||saving)return;
-  if(versionResult.hasUpdate&&(!hasCloudDraft()||(manual&&window.confirm('發現新版本，但目前有尚未儲存的輸入。\n按「確定」將放棄這些輸入並立即更新程式；按「取消」則保留輸入、稍後再更新。')))){
-   reloading=true;
-   toast('發現新版本，正在更新程式…');
-   reloadLatestApp(versionResult.hash);
+  if(versionResult.hasUpdate){
+   reloading=reloadLatestApp(versionResult.hash);
+   if(reloading)toast('草稿已自動保存，正在更新程式…');
    return;
   }
   if(!cloudResult.ok)throw cloudResult.err;
@@ -1221,14 +1308,14 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    setCloudWorkspace(true);
    if(tourActive)scheduleTourPosition();
   }
+  const draftsRestored=restoreUpdateDrafts();
   cloudLastSyncedAt=Date.now();
+  if(draftsRestored)toast('已自動還原更新前的草稿');
   if(!cloudOutdated){
    cloudMessage(roleChanged&&!editable?'編輯權限已收回，目前只能查看資料。':'');
    if(appJustUpdated){
     appJustUpdated=false;
-    toast('已更新至最新版本');
-   }else if(notify&&versionResult.hasUpdate){
-    toast('已同步資料，但新版本尚未載入（仍有未儲存的輸入），處理後請再點「更新」。');
+    toast(draftsRestored?'已更新至最新版本，草稿已自動還原':'已更新至最新版本');
    }else if(notify){
     toast('資料已更新');
    }
@@ -1529,7 +1616,7 @@ async function initialize(){
    }
   }
  }
- updateStorageStatus();render();$('startupHelp').hidden=true;
+ updateStorageStatus();render();restoreUpdateDrafts();$('startupHelp').hidden=true;
  $('cloudPanel').hidden=false;$('cloudHelp').hidden=false;
 }
 function showSaveError(form){
