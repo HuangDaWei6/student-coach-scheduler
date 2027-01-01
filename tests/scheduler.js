@@ -354,16 +354,77 @@
    {t:'lesson',a:'update',label:'舊課程'}
   ]}]})};
   openAuditLog();await settle();
+  document.querySelector('[data-audit-view="list"]').click();
   const [updated,created,deleted,legacy]=$('auditList').querySelectorAll('.auditItem');
-  const edits=updated.querySelector('.auditEdits');
+  const edits=updated.querySelector('.auditLessonEdits');
   assert(edits.getClientRects().length&&!edits.closest('details'),'對照仍需展開');
   assert([...edits.querySelectorAll('dt')].map(dt=>dt.textContent).join()==='時間,備註,時長','未依實際異動欄位列出');
-  assert(edits.querySelector('.auditOld').textContent==='修改前10:00'&&edits.querySelector('.auditNew').textContent==='→修改後11:00','前後值或標籤不正確');
+  assert(edits.querySelector('del').textContent==='10:00'&&edits.querySelector('ins').textContent==='11:00'&&edits.querySelector('dd').textContent==='10:00 → 11:00','前後值或標籤不正確');
   assert(edits.querySelector('i').textContent==='（空白）'&&!edits.querySelector('b')&&edits.textContent.includes('<b>改期</b>'),'未區分空白或跳脫內容');
   assert(updated.querySelector('.auditBatch').textContent.includes('2 堂 · 2027-01-03 ~ 2027-01-10')&&updated.querySelector('details.auditHistory'),'批次範圍或歷程遺失');
   assert(created.querySelector('.auditChangeTitle').textContent==='新增資料'&&created.querySelectorAll('.auditValues dd').length===1,'新增顯示空白欄位或標示不正確');
   assert(deleted.querySelector('.auditChangeTitle').textContent==='刪除前資料'&&deleted.querySelector('.auditValues dd').textContent==='測試學生乙','未顯示刪除前的資料');
   assert(legacy.textContent.includes('沒有可顯示的欄位明細'),'舊紀錄缺少差異時沒有替代說明');
+ });
+ await test('課程操作紀錄用精簡課卡顯示上課時段與歷史資料',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  const snapshot={'日期':'2027-01-01','時間':'14:00','時長(分)':'60','類型':'group','班別':'regular'};
+  const item=(a,fields,label,ids)=>({t:'lesson',a,ids,label,ch:Object.entries(fields).map(([f,v])=>({f,from:a==='delete'?v:'',to:a==='create'?v:''}))});
+  cloud={listAuditLogs:async()=>({done:true,rows:[
+   {revision:3,email:'editor@example.test',summary:'刪除課程×1',items:[item('delete',snapshot,'2027-01-01 14:00',['l1'])]},
+   {revision:2,items:[item('create',{...snapshot,'時間':'23:30','課程名稱':'<b>夜間班</b>','教練':'小白','學生':'甲 [s1]'},'2027-01-01 23:30 夜間班',['l1'])]},
+   {revision:1,items:[item('delete',{'時間':'09:00'},'舊版課程')]}
+  ]})};
+  openAuditLog();await settle();
+  document.querySelector('[data-audit-view="list"]').click();
+  const [removed,added,legacy]=$('auditList').querySelectorAll('.auditLessonItem');
+  assert(removed.querySelector('.auditBadge').textContent==='刪除課程'&&removed.querySelector('h4').textContent==='2027-01-01 14:00–15:00','刪除摘要未直接顯示日期與起訖時間');
+  assert(removed.textContent.includes('團體課')&&removed.textContent.includes('常態班')&&!removed.querySelector('.auditValues'),'班別遺失或仍使用欄位格');
+  assert(!removed.closest('.auditCard').textContent.includes('刪除課程×1'),'重複顯示單筆操作摘要');
+  assert(added.querySelector('h4').textContent==='2027-01-01 23:30–次日 00:30','跨日摘要時段錯誤');
+  assert(added.textContent.includes('<b>夜間班</b>')&&!added.querySelector('.auditLesson b')&&added.textContent.includes('教練：小白')&&added.textContent.includes('學生：甲')&&!added.textContent.includes('[s1]'),'課名或人員未正確顯示');
+  assert(legacy.querySelector('h4').textContent==='09:00'&&legacy.textContent.includes('舊版課程'),'舊紀錄補造了時長或遺失課名');
+  const history=removed.querySelector('.auditHistory');
+  assert(!history.open&&history.querySelector('summary').textContent==='課程歷程 · 2 筆','歷程未預設收合');
+  history.open=true;
+  assert(history.querySelector('li h4').textContent===added.querySelector('h4').textContent,'展開後未顯示較早的課程異動');
+  assert($('auditList').scrollWidth<=$('auditList').clientWidth,'摘要卡造成橫向溢出');
+ });
+ await test('操作週曆依課程時段定位、顯示改期前後，切週不改操作日期篩選',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  const monday='2027-03-08',next=addDaysIso(monday,7);
+  const slot=(date,time,name)=>({date,time,minutes:60,name,coach:'小白'});
+  const calls=[];
+  cloud={listAuditLogs:async options=>{
+   calls.push(options);
+   if(options.cursor)return {done:true,rows:[{items:[{t:'lesson',a:'create',label:monday+' 15:00 分頁課程'}]}]};
+   return {done:false,cursor:'next',rows:[{uid:'actor',email:'editor@example.test',at:new Date(2027,0,2,9,16),items:[
+    {t:'lesson',a:'delete',n:2,slots:[slot(monday,'14:00','刪除班'),slot(next,'14:00','下週刪除班')]},
+    {t:'lesson',a:'update',slots:[slot(monday,'14:30','<b>改期班</b>')],ch:[{f:'日期',from:'2027-03-07',to:monday},{f:'時間',from:'10:00',to:'14:30'}]},
+    {t:'lesson',a:'update',label:monday+' 23:30 舊班',ch:[{f:'備註',from:'',to:'晚一點'}]},
+    {t:'student',a:'create',label:'學生甲'},{t:'lesson',a:'delete',label:'時間未記錄'}
+   ]}]}
+  }};
+  openAuditLog();await settle();
+  const cards=()=>[...$('auditWeekCalendar').querySelectorAll('[data-audit-slot]')];
+  assert(!$('auditWeekView').hidden&&$('auditList').hidden&&cards().length===3,'未預設顯示有異動的週曆');
+  const [removed,moved,legacy]=cards();
+  assert(removed.closest('.auditWeekLane')===moved.closest('.auditWeekLane')&&removed.style.left!==moved.style.left,'重疊異動未分欄');
+  assert(removed.classList.contains('delete')&&removed.textContent.includes('14:00–15:00'),'刪除未放回原時段');
+  assert(legacy.textContent.includes('23:30')&&!legacy.textContent.includes('次日'),'不應推測舊紀錄的時長');
+  moved.click();
+  const detail=$('auditWeekDetail');
+  assert(detail.textContent.includes('2027-03-07 10:00–11:00')&&detail.textContent.includes('2027-03-08 14:30–15:30'),'未顯示改期前後時段');
+  assert(detail.textContent.includes('editor@example.test')&&detail.textContent.includes('09:16')&&detail.textContent.includes('<b>改期班</b>')&&!detail.querySelector('h4 b'),'操作者或操作時間遺失，或內容未跳脫');
+  assert($('auditWeekOther').textContent.includes('學生甲')&&$('auditWeekOther').textContent.includes('時間未記錄'),'無法定位的異動沒有保留');
+  assert($('auditWeekCalendar').scrollWidth<=$('auditWeekCalendar').clientWidth,'週曆超出視窗而非在格內捲動');
+  document.querySelector('[data-audit-week="7"]').click();
+  assert(cards().length===1&&cards()[0].textContent.includes('下週刪除班')&&calls.length===1&&$('auditFrom').value===today(),'切週遺失批次時段或改變操作日期查詢');
+  $('auditWeekDate').value=monday;$('auditWeekDate').dispatchEvent(new Event('change'));
+  $('auditMore').click();await settle();
+  assert(cards().length===4&&calls[1].cursor==='next','分頁未加入目前這週');
+  $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
+  assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
  });
  await test('每筆刪除和課程歷程都標示自己的帳號，不誤認其他操作者',async()=>{
   cloudAdmin=true;cloudUser='current-user';
@@ -375,6 +436,7 @@
    {revision:1,items:[{t:'lesson',a:'create',label:'第一堂',ids:['l1']}]}
   ]})};
   openAuditLog();await settle();
+  document.querySelector('[data-audit-view="list"]').click();
   const [first,second,other,unknown]=$('auditList').querySelectorAll('.auditItem');
   for(const item of [first,second]){
    const actor=item.querySelector(':scope > .auditItemActor');
@@ -392,6 +454,7 @@
   const calls=[];cloudAdmin=true;cloudUser='admin';
   cloud={listAuditLogs:async options=>{calls.push(options);return {rows:[{email:'editor@example.test',at:new Date(),summary:'test',items:[{t:'student',a:'delete',label:'<img src=x onerror=alert(1)>'},{t:'coach',a:'update',label:'Coach'}]}],cursor:'next',done:false}}};
   openAuditLog();await settle();assert(calls.length===1,'一次查詢讀取超過一頁');
+  document.querySelector('[data-audit-view="list"]').click();
   assert(!$('auditList').querySelector('img'),'未跳脫紀錄中的 HTML');
   assert(!$('auditSearch'),'仍顯示查詢紀錄按鈕');
   $('auditAction').value='delete';$('auditType').value='coach';

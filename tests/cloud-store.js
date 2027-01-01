@@ -119,6 +119,7 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   }
   const events=logs(env).flatMap(l=>l.items).filter(i=>i.ids.includes('a'));
   assert(events.length===4&&events.map(i=>i.a).join(',')==='update,update,update,delete','course history identity lost');
+  assert(events[1].slots[0].date==='2027-03-01'&&events[3].slots[0].date==='2027-03-01','new and deleted slots use the historical schedule state');
  });
  await test('Audit captures actor, server time, hourly rate, identities and deleted values',async()=>{
   const old=fixture();old.coaches[0].hourlyRate=500;
@@ -147,7 +148,8 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const base=(await client.read('editor')).data,next=clone(base.records);
   next.schedules=Array.from({length:20},(_,i)=>({...old.schedules[0],id:'new'+i,date:'2027-02-'+String(i+1).padStart(2,'0')}));
   await client.save('editor',base.revision,next,base.records);
-  assert(logs(env)[0].items.some(i=>i.a==='create'&&i.n===20&&i.range),'series not grouped');
+  const series=logs(env)[0].items.find(i=>i.a==='create'&&i.n===20);
+  assert(series?.range&&series.slots.length===20&&series.slots.every((slot,i)=>slot.date===next.schedules[i].date&&slot.time===next.schedules[i].time),'series dates or times lost');
   const current=(await client.read('editor')).data,bulk=clone(current.records);bulk.students=Array.from({length:85},(_,i)=>({id:'student'+i,name:'Student '+i}));
   await client.save('editor',current.revision,bulk,current.records);
   const parts=logs(env).filter(l=>l.revision===current.revision+1);

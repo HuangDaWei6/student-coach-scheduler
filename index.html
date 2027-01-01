@@ -799,6 +799,55 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditValues dt{color:#5d667f;font-size:12px;font-weight:700;overflow-wrap:anywhere}
 .auditHistory{margin-top:14px;border:1px solid #dbd7ee;background:#faf9ff;border-radius:10px;padding:12px}.auditHistory>summary{font-size:12px;font-weight:600;color:#5e4b95;cursor:pointer}.auditHistory>summary span{display:block;margin-top:6px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}.auditHistory ol{list-style:none;padding:0 0 0 14px;border-left:2px solid #d5cdeb}.auditHistory li{padding:0 0 22px 12px}.auditHistoryMeta{font-size:11px;color:#7b8196;margin-bottom:8px}.auditItem .auditHistory summary::after{content:none}
 @media(max-width:640px){.auditEdit{grid-template-columns:repeat(2,minmax(0,1fr))}.auditEdit dt{grid-column:1/-1}.auditValues{grid-template-columns:1fr}}
+.auditCardHead{align-items:center;flex-direction:row;flex-wrap:wrap;padding:6px 12px}
+.auditCardHead strong{margin:0;font-size:12px}
+.auditTime{margin-inline-start:auto}
+.auditLessonItem{padding:8px 10px}
+.auditLesson{--audit-accent:#6b7191;--audit-tint:#f6f7fb;padding:8px 10px;border-inline-start:3px solid var(--audit-accent);border-radius:8px;background:var(--audit-tint);font-size:13px;overflow-wrap:anywhere}
+.auditLesson.create{--audit-accent:#2e8b67;--audit-tint:#f0faf5}
+.auditLesson.update{--audit-accent:#ac771f;--audit-tint:#fffaee}
+.auditLesson.delete{--audit-accent:#b74e60;--audit-tint:#fff4f5}
+.auditLessonHead,.auditLessonTags{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.auditLessonHead h4{margin:0;font-size:14px;color:#23283e}
+.auditLessonTags{margin-top:4px}
+.auditLessonTag{padding:1px 6px;border-radius:4px;background:#fff;color:#47536d}
+.auditLessonTag.coach{background:#e8edff;color:#3e4c87;font-weight:700}
+.auditLessonNotes{margin:4px 0 0;color:#525b73;white-space:pre-wrap}
+.auditLessonEdits{display:grid;gap:3px;margin:6px 0 0}
+.auditLessonEdits>div{display:grid;grid-template-columns:minmax(3em,auto) minmax(0,1fr);gap:8px}
+.auditLessonEdits dt{font-weight:700;color:#525b73}
+.auditLessonEdits dd{margin:0;white-space:pre-wrap}
+.auditLessonEdits del{color:#813347}.auditLessonEdits ins{color:#185a3b;text-decoration:none;font-weight:700}
+.auditLesson .auditBatch{display:inline-block;margin-top:4px;padding:2px 6px}
+.auditLessonItem>.auditItemActor,.auditLessonItem>.auditHistory{margin:4px 0 0 2px}
+.auditLessonItem>.auditHistory{border:0;padding:0;background:transparent}
+.auditItem .auditHistory>summary{display:list-item;list-style:revert}
+.dialog.wide:has(.auditHero){width:min(1200px,100%)}
+.auditHero.auditWeekHero{padding:10px 14px;margin-bottom:12px}
+.auditWeekHero p{font-size:13px}
+.auditWeekBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0}
+.auditWeekBar strong{margin-inline-end:auto}
+.auditWeekLegend{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;color:#525b73;font-size:12px}
+.auditWeekLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,25%);border:1px solid #dfe3ef;border-radius:10px}
+.auditWeekScroll{overflow:auto;max-height:420px;min-width:0;border-radius:10px 0 0 10px}
+.auditWeekGrid{display:grid;width:max-content;min-width:100%;font-size:12px}
+.auditWeekGrid>div{min-width:0;border-inline-end:1px solid #dfe3ef}
+.auditWeekDay{position:sticky;top:0;z-index:2;background:#f5f6fd;text-align:center;padding:6px 4px;border-bottom:1px solid #dfe3ef}
+.auditWeekDay.today{background:#e8e4ff;color:#41358b;font-weight:700}
+.auditWeekTimes,.auditWeekLane{position:relative;background:repeating-linear-gradient(to bottom,#fff 0 39px,#eaedf6 39px 40px)}
+.auditWeekLane.weekend{background:repeating-linear-gradient(to bottom,#faf9ff 0 39px,#eaedf6 39px 40px)}
+.auditWeekTimes span{display:block;height:40px;padding:2px 4px;color:#52607a;text-align:right}
+.auditWeekEvent{position:absolute;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;border:1px solid var(--audit-accent);padding:2px 4px;color:#202843;line-height:1.2;font:inherit;font-size:11px;text-align:left;overflow:hidden;cursor:pointer}
+.auditWeekEvent[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--audit-accent)}
+.auditWeekEvent:focus-visible{outline:2px solid #423695;outline-offset:-2px;z-index:1}
+.auditWeekEvent span,.auditWeekEvent strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auditWeekDetail{min-width:0;padding:10px;background:#fafaff;border-inline-start:1px solid #dfe3ef;border-radius:0 10px 10px 0;overflow-wrap:anywhere}
+.auditWeekDetail h4,.auditWeekDetail p{margin:4px 0}
+.auditWeekDetail .auditHistory{padding:8px;margin-top:8px}
+.auditWeekDetail .auditTime{text-align:start}
+.auditWeekOther{margin-top:12px}
+.auditWeekEmpty{margin:8px 0;color:#525b73;font-size:13px}
+@media(max-width:850px){.auditWeekLayout{grid-template-columns:minmax(0,1fr)}.auditWeekScroll{max-height:320px;border-radius:10px 10px 0 0}.auditWeekDetail{border-inline-start:0;border-top:1px solid #dfe3ef;border-radius:0 0 10px 10px}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
@@ -1501,7 +1550,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=3');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=4');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -5420,12 +5469,38 @@ function auditChanges(item){
   .map(c=>({f:c.f==='時長(分)'?'時長':c.f,from:auditDisplay(c.f,c.from),to:auditDisplay(c.f,c.to)}))
   .filter(c=>item.a==='create'?c.to:item.a==='delete'?c.from:c.from!==c.to);
 }
-function auditDiffHtml(item){
- const changes=auditChanges(item);
+function auditDiffHtml(item,changes=auditChanges(item)){
  if(!changes.length)return '<p class="auditItemNote">此筆紀錄沒有可顯示的欄位明細。</p>';
  if(item.a!=='update')return '<p class="auditChangeTitle">'+(item.a==='delete'?'刪除前資料':'新增資料')+'</p><dl class="auditValues">'+changes.map(c=>'<div><dt>'+e(c.f)+'</dt><dd>'+e(item.a==='delete'?c.from:c.to)+'</dd></div>').join('')+'</dl>';
  const value=text=>text?e(text):'<i>（空白）</i>';
  return '<p class="auditChangeTitle">'+changes.length+' 個欄位變更</p><dl class="auditEdits">'+changes.map(c=>'<div class="auditEdit"><dt>'+e(c.f)+'</dt><dd class="auditOld"><small>修改前</small>'+value(c.from)+'</dd><dd class="auditNew"><span class="auditArrow" aria-hidden="true">→</span><small>修改後</small>'+value(c.to)+'</dd></div>').join('')+'</dl>';
+}
+const auditActionClass=item=>Object.hasOwn(AUDIT_VERBS,item.a)?item.a:'';
+const auditBadge=(item,includeLesson=false)=>'<span class="auditBadge '+auditActionClass(item)+'">'+e((AUDIT_VERBS[item.a]||item.a)+(includeLesson?'課程':''))+'</span>';
+function auditLessonHtml(item,showBadge=true){
+ const changes=auditChanges(item),label=auditClean(item.label);
+ const batch=item.n>1?'<p class="auditBatch"><strong>批次 '+e(item.n)+' 堂</strong>'+(item.range?' · '+e(item.range):'')+'｜代表課程</p>':'';
+ let title=label||'未記錄課程',body;
+ if(item.a==='update'){
+  const value=text=>text?e(text):'<i>（空白）</i>';
+  body=changes.length?'<dl class="auditLessonEdits">'+changes.map(c=>'<div><dt>'+e(c.f)+'</dt><dd><del>'+value(c.from)+'</del> → <ins>'+value(c.to)+'</ins></dd></div>').join('')+'</dl>':auditDiffHtml(item,changes);
+ }else if(changes.length&&(item.a==='create'||item.a==='delete')){
+  const fields=new Map(changes.map(c=>[c.f,item.a==='delete'?c.from:c.to]));
+  const date=fields.get('日期'),time=fields.get('時間'),duration=fields.get('時長');
+  const minutes=Number(duration?.match(/^(\d+) 分鐘$/)?.[1]);
+  const hasRange=/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time||'')&&Number.isSafeInteger(minutes)&&minutes>0&&minutes<1440;
+  const slot=[date,hasRange?lessonTimeLabel({time,durationMinutes:minutes}):time].filter(Boolean).join(' ');
+  const name=fields.get('課程名稱'),coach=fields.get('教練'),students=fields.get('學生');
+  const fallback=label&&label!==[date,time].filter(Boolean).join(' ')&&!name&&!coach&&!students?label:'';
+  title=slot||name||fallback||title;
+  const tags=[name&&name!==title&&[name,'name'],coach&&['教練：'+coach,'coach'],students&&['學生：'+students,'students'],fields.get('類型')&&[fields.get('類型'),'type'],fields.get('班別')&&[fields.get('班別'),'group'],!hasRange&&duration&&[duration,'duration'],fallback&&fallback!==title&&[fallback,'name']].filter(Boolean);
+  const known=new Set(['日期','時間','時長','課程名稱','教練','學生','類型','班別','備註']);
+  for(const [field,value] of fields)if(!known.has(field))tags.push([field+'：'+value,'']);
+  body=(tags.length?'<div class="auditLessonTags">'+tags.map(([text,kind])=>'<span class="auditLessonTag '+kind+'">'+e(text)+'</span>').join('')+'</div>':'')+(fields.has('備註')?'<p class="auditLessonNotes">備註：'+e(fields.get('備註'))+'</p>':'');
+ }else{
+  body=auditDiffHtml(item,changes);
+ }
+ return '<div class="auditLesson '+auditActionClass(item)+'"><div class="auditLessonHead">'+(showBadge?auditBadge(item,true):'')+'<h4 class="auditItemTitle">'+e(title)+'</h4></div>'+batch+body+'</div>';
 }
 function auditActorHtml(row){
  const account=row.email||row.uid;
@@ -5442,15 +5517,118 @@ function auditHistory(item){
   if(other.t==='lesson'&&other.ids?.some(id=>ids.has(id)))events.push({row,item:other});
  }
  events.sort((a,b)=>(a.row.revision??0)-(b.row.revision??0)||(a.row.at?.getTime()||0)-(b.row.at?.getTime()||0));
- const sequence=events.map(v=>AUDIT_VERBS[v.item.a]||v.item.a).join(' → ');
- return '<details class="auditHistory"><summary>'+(item.ids.length>1?'這批課程':'同一課程')+'歷程 · '+events.length+' 次異動<br><span>'+e(sequence)+'</span></summary><p class="auditItemNote">依目前已載入的紀錄，由舊到新排列；可載入更多查找較早的操作。批次操作包含所選課程的交集。</p><ol>'+events.map(v=>'<li><div class="auditHistoryMeta"><span class="auditBadge '+(Object.hasOwn(AUDIT_VERBS,v.item.a)?v.item.a:'')+'">'+e(AUDIT_VERBS[v.item.a]||v.item.a)+'</span> '+e(auditTimeLabel(v.row.at))+auditActorHtml(v.row)+'</div><div class="auditItemLabel">'+e(auditClean(v.item.label))+'</div>'+auditDiffHtml(v.item)+'</li>').join('')+'</ol></details>';
+ return '<details class="auditHistory"><summary>'+(item.ids.length>1?'批次':'課程')+'歷程 · '+events.length+' 筆</summary><p class="auditItemNote">已載入紀錄，由舊到新；可載入更多。批次包含所選課程的交集。</p><ol>'+events.map(v=>'<li><div class="auditHistoryMeta">'+auditBadge(v.item)+' '+e(auditTimeLabel(v.row.at))+auditActorHtml(v.row)+'</div>'+auditLessonHtml(v.item,false)+'</li>').join('')+'</ol></details>';
 }
 function auditRowHtml(row){
  const when=auditTimeLabel(row.at);
  const items=(row.items||[]).map(item=>{
-  return '<section class="auditItem"><div class="auditItemTop"><span class="auditBadge '+(Object.hasOwn(AUDIT_VERBS,item.a)?item.a:'')+'">'+e(AUDIT_VERBS[item.a]||item.a)+'</span><b>'+e(AUDIT_TYPES[item.t]||item.t)+'</b></div><h4 class="auditItemLabel auditItemTitle">'+e(auditClean(item.label)||'未記錄對象名稱')+'</h4>'+auditActorHtml(row)+(item.n>1?'<p class="auditBatch"><strong>批次 '+e(item.n)+' 堂</strong>'+(item.range?' · '+e(item.range):'')+'｜以下為代表課程明細</p>':'')+auditDiffHtml(item)+auditHistory(item)+(item.t==='lesson'&&!item.ids?.length?'<p class="auditItemNote">舊版紀錄未保留課程關聯，無法可靠串接歷程。</p>':'')+'</section>';
+  if(item.t==='lesson')return '<section class="auditItem auditLessonItem">'+auditLessonHtml(item)+auditActorHtml(row)+auditHistory(item)+'</section>';
+  return '<section class="auditItem"><div class="auditItemTop">'+auditBadge(item)+'<b>'+e(AUDIT_TYPES[item.t]||item.t)+'</b></div><h4 class="auditItemLabel auditItemTitle">'+e(auditClean(item.label)||'未記錄對象名稱')+'</h4>'+auditActorHtml(row)+auditDiffHtml(item)+'</section>';
  }).join('');
- return '<article class="auditCard"><div class="auditCardHead"><div><span class="auditActor">'+e(row.email||row.uid||'')+'</span><strong>'+e(row.summary||'資料異動')+'</strong></div><div class="auditTime">'+e(when)+(row.parts>1?'<span>第 '+e(row.part)+' / '+e(row.parts)+' 段</span>':'')+'</div></div>'+items+'</article>';
+ const summary=row.items?.length===1&&row.items[0].t==='lesson'&&!(row.parts>1)?'':'<strong>'+e(row.summary||'資料異動')+'</strong>';
+ return '<article class="auditCard"><div class="auditCardHead">'+summary+'<div class="auditTime">'+e(when)+(row.parts>1?'<span>第 '+e(row.part)+' / '+e(row.parts)+' 段</span>':'')+'</div></div>'+items+'</article>';
+}
+const auditSlotTime=time=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time||'');
+const auditSlotDuration=n=>Number.isSafeInteger(n)&&n>0&&n<1440;
+const auditMonday=date=>addDaysIso(date,-((new Date(date+'T12:00:00').getDay()+6)%7));
+const auditHm=n=>pad(Math.floor(n/60))+':'+pad(n%60);
+const auditSlotRange=slot=>[slot.date,auditSlotDuration(slot.minutes)?lessonTimeLabel({time:slot.time,durationMinutes:slot.minutes}):slot.time].filter(Boolean).join(' ');
+function auditCalendarSlots(item){
+ if(item.t!=='lesson'||!auditActionClass(item))return [];
+ const changes=new Map((item.ch||[]).map(c=>[c.f,c]));
+ const side=item.a==='delete'?'from':'to';
+ const get=field=>changes.get(field)?.[side];
+ const label=auditClean(item.label);
+ const parts=label.match(/^(\d{4}-\d\d-\d\d)(?: ([0-2]\d:[0-5]\d)(?=\s|$))?(?=\s|$)\s*/);
+ const legacySlots=[{date:get('日期')??parts?.[1],time:get('時間')??parts?.[2],minutes:Number(get('時長(分)')),
+  name:auditClean(get('課程名稱'))||auditDisplay('學生',get('學生'))||label.slice(parts?.[0].length||0)||'課程',coach:auditClean(get('教練'))}];
+ return (item.slots?.length?item.slots:legacySlots).flatMap(slot=>{
+  if(!validDate(slot.date)||!auditSlotTime(slot.time))return [];
+  const [hours,minutes]=slot.time.split(':').map(Number);
+  const start=hours*60+minutes;
+  const oldDate=changes.get('日期')?.from??slot.date,oldTime=changes.get('時間')?.from??slot.time;
+  const oldMinutes=Number(changes.get('時長(分)')?.from??slot.minutes);
+  const previous=item.a==='update'&&(oldDate!==slot.date||oldTime!==slot.time)&&validDate(oldDate)&&auditSlotTime(oldTime)?{date:oldDate,time:oldTime,minutes:oldMinutes}:null;
+  return [{...slot,start,previous,name:slot.name||'課程'}];
+ });
+}
+function auditShowWeekDetail(key,scroll=false){
+ const state=auditState,card=state.weekCards?.get(key),detail=$('auditWeekDetail');
+ if(!detail)return;
+ state.selectedWeekCard=card?key:null;
+ $('auditWeekCalendar').querySelectorAll('[data-audit-slot]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.auditSlot===state.selectedWeekCard)));
+ if(!card){detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';return}
+ const {slot,item,row}=card;
+ const previous=slot.previous?'<p>原時段：<s>'+e(auditSlotRange(slot.previous))+'</s></p><p>新時段：<strong>'+e(auditSlotRange(slot))+'</strong></p>':'';
+ const snapshotTime=item.a==='delete'?'刪除前時段':'上課時段';
+ detail.innerHTML=auditBadge(item,true)+'<h4>'+e(slot.name)+'</h4>'+(previous||'<p>'+snapshotTime+'：<strong>'+e(auditSlotRange(slot))+'</strong></p>')+
+  (slot.coach?'<p>教練：'+e(slot.coach)+'</p>':'')+'<p class="auditTime">操作時間：'+e(auditTimeLabel(row.at))+'</p>'+
+  auditActorHtml(row)+auditLessonHtml(item,false)+auditHistory(item);
+ if(scroll&&matchMedia('(max-width:850px)').matches)detail.scrollIntoView({block:'nearest'});
+}
+function renderAuditWeek(){
+ const state=auditState,calendar=$('auditWeekCalendar');
+ if(!calendar)return;
+ const list=$('auditList'),weekView=$('auditWeekView'),isList=state.view==='list';
+ list.hidden=!isList;weekView.hidden=isList;
+ for(const btn of $('auditViewButtons').querySelectorAll('[data-audit-view]'))btn.setAttribute('aria-pressed',String(btn.dataset.auditView===state.view));
+ if(isList){
+  list.innerHTML=state.rows.length?'<div class="auditCount">符合條件的操作紀錄 · '+state.rows.length+' 筆</div>'+state.rows.map(auditRowHtml).join(''):'<div class="auditEmpty"><strong>目前沒有符合的操作紀錄</strong>試試其他篩選條件，或載入更多紀錄。</div>';
+  return;
+ }
+ list.replaceChildren();
+ const all=[],other=[];
+ state.rows.forEach((row,r)=>{
+  const remaining=[];
+  row.items.forEach((item,i)=>{
+   const slots=auditCalendarSlots(item);
+   if(!slots.length||(item.slots?.length>slots.length))remaining.push(item);
+   slots.forEach((slot,s)=>all.push({key:r+'-'+i+'-'+s,row,item,slot}));
+  });
+  if(remaining.length)other.push({...row,items:remaining,summary:'其他異動'});
+ });
+ const currentWeek=auditMonday(today());
+ state.week||=all.some(({slot})=>auditMonday(slot.date)===currentWeek)?currentWeek:auditMonday(all[0]?.slot.date||today());
+ const days=Array.from({length:7},(_,i)=>addDaysIso(state.week,i));
+ const groups=days.map(date=>all.filter(c=>c.slot.date===date).sort((a,b)=>a.slot.start-b.slot.start));
+ const shown=groups.flat();
+ const rowMinutes=60,rowHeight=40,minMinutes=54;
+ const first=shown.length?Math.min(...shown.map(c=>Math.floor(c.slot.start/rowMinutes)*rowMinutes)):480;
+ const last=shown.length?Math.min(1440,Math.max(first+180,...shown.map(({slot})=>Math.ceil((slot.start+Math.max(auditSlotDuration(slot.minutes)?slot.minutes:0,minMinutes))/rowMinutes)*rowMinutes))):1200;
+ const hourLabels=Array.from({length:(last-first)/rowMinutes},(_,i)=>'<span>'+auditHm(first+i*rowMinutes)+'</span>').join('');
+ const hourHeight=(last-first)*rowHeight/rowMinutes;
+ const lanes=groups.map(cards=>{
+  const occupied=[];
+  for(const card of cards){
+   const start=card.slot.start;
+   const end=Math.min(1440,Math.max(start+(auditSlotDuration(card.slot.minutes)?card.slot.minutes:0),start+minMinutes));
+   card.height=Math.max(26,(end-start)*rowHeight/rowMinutes-2);
+   card.top=Math.min(hourHeight-card.height,(start-first)*rowHeight/rowMinutes);
+   const lane=occupied.findIndex(until=>until<=card.top);
+   card.lane=lane<0?occupied.length:lane;
+   occupied[card.lane]=card.top+card.height;
+  }
+  return Math.max(1,occupied.length);
+ });
+ const short=date=>date.slice(5).replace('-','/');
+ const range=state.week.slice(0,4)+'/'+short(days[0])+' – '+(days[0].slice(0,4)===days[6].slice(0,4)?'':days[6].slice(0,4)+'/')+short(days[6]);
+ $('auditWeekRange').textContent=range;
+ $('auditWeekDate').value=state.week;
+ $('auditWeekEmpty').textContent=shown.length?'':'這週沒有符合條件的已載入課程異動。';
+ const oldScroll=calendar.querySelector('.auditWeekScroll');
+ const left=oldScroll?.scrollLeft||0;
+ calendar.innerHTML='<div class="auditWeekLayout"><div class="auditWeekScroll" tabindex="0" aria-label="課程異動週曆，可橫向捲動"><div class="auditWeekGrid" style="grid-template-columns:46px '+lanes.map(n=>'minmax('+(n*108)+'px,1fr)').join(' ')+'"><div class="auditWeekDay">時段</div>'+
+  days.map((date,i)=>'<div class="auditWeekDay'+(date===today()?' today':'')+'">'+short(date)+' '+['一','二','三','四','五','六','日'][i]+'</div>').join('')+
+  '<div class="auditWeekTimes">'+hourLabels+'</div>'+groups.map((cards,i)=>'<div class="auditWeekLane'+(i>=5?' weekend':'')+'" style="min-height:'+hourHeight+'px">'+cards.map(({item,slot,key,lane,height,top})=>{
+   const time=auditSlotDuration(slot.minutes)?lessonTimeLabel({time:slot.time,durationMinutes:slot.minutes}):slot.time;
+   const caption=(AUDIT_VERBS[item.a]||item.a)+'｜'+slot.name;
+   const title=auditSlotRange(slot)+' '+caption+(slot.coach?' · '+slot.coach:'')+(item.n>1?' · 批次':'');
+   return '<button type="button" class="auditWeekEvent auditLesson '+auditActionClass(item)+'" data-audit-slot="'+key+'" aria-pressed="false" title="'+e(title)+'" aria-label="'+e(title)+'" style="top:'+top+'px;height:'+height+'px;left:calc('+(lane*100/lanes[i])+'% + 2px);width:calc('+(100/lanes[i])+'% - 4px)"><span>'+e(time)+'</span><strong>'+e(caption)+(item.n>1?' · 批次':'')+'</strong>'+(slot.coach?'<span>'+e(slot.coach)+'</span>':'')+'</button>';
+  }).join('')+'</div>').join('')+'</div></div><aside class="auditWeekDetail" id="auditWeekDetail" aria-live="polite"></aside></div>';
+ calendar.querySelector('.auditWeekScroll').scrollLeft=left;
+ state.weekCards=new Map(shown.map(card=>[card.key,card]));
+ auditShowWeekDetail(state.weekCards.has(state.selectedWeekCard)?state.selectedWeekCard:shown[0]?.key);
+ $('auditWeekOther').innerHTML=other.length?'<details><summary>其他異動與未能定位的紀錄 · '+other.reduce((n,row)=>n+row.items.length,0)+' 項</summary>'+other.map(auditRowHtml).join('')+'</details>':'';
 }
 async function loadAuditRows(reset){
  if(!auditState)return;
@@ -5461,7 +5639,8 @@ async function loadAuditRows(reset){
  if(reset){
   const from=$('auditFrom').value,to=$('auditTo').value;
   if(from&&to&&from>to){status.textContent='開始日期不可晚於結束日期。';return}
-  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,reload:false,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
+  if(from!==state.filters?.from||to!==state.filters?.to)state.week=null;
+  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,reload:false,selectedWeekCard:null,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
  }
  state.loading=true;more.disabled=true;status.textContent='載入中…';
  try{
@@ -5473,11 +5652,14 @@ async function loadAuditRows(reset){
   for(const row of page.rows){
    const email=String(row.email||'').trim();
    if(email)state.accounts.set(email.toLowerCase(),email);
-   if((!account||email.toLowerCase()===account)&&(row.items||[]).some(i=>(!action||i.a===action)&&(!type||i.t===type)))state.rows.push(row);
+   if(!account||email.toLowerCase()===account){
+    const items=(row.items||[]).filter(i=>(!action||i.a===action)&&(!type||i.t===type));
+    if(items.length)state.rows.push({...row,items,summary:items.length===row.items.length?row.summary:'符合條件的異動'});
+   }
   }
   accountSelect.innerHTML='<option value="">全部帳號</option>'+[...state.accounts].sort((a,b)=>a[0].localeCompare(b[0])).map(([value,label])=>'<option value="'+e(value)+'">'+e(label)+'</option>').join('');
   accountSelect.value=selected;
-  list.innerHTML=state.rows.length?'<div class="auditCount">符合條件的操作紀錄 · '+state.rows.length+' 筆</div>'+state.rows.map(auditRowHtml).join(''):'<div class="auditEmpty"><span style="font-size:28px">⌕</span><strong>目前沒有符合的操作紀錄</strong>試試其他篩選條件，或載入更多紀錄。</div>';
+  renderAuditWeek();
   status.textContent='已讀取 '+state.scanned+' 筆，符合 '+state.rows.length+' 筆'+(state.done?'（已到最後）':'；可載入更多繼續查找');
   more.hidden=state.done;
  }catch(err){
@@ -5494,8 +5676,15 @@ function syncAuditDates(){
 }
 function openAuditLog(){
  if(!cloudAdmin||!cloud)return;
- auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,reload:false,accounts:new Map()};
- openModal('操作紀錄','<div class="auditHero"><span class="auditPrivate">私人管理紀錄 · 僅限您的帳號</span><h3>資料異動一覽</h3><p>每筆紀錄標示操作者、時間與異動對象；修改只列出有變更的欄位，直接對照前後內容。</p></div><div class="auditFilters"><label>開始日期<input type="date" id="auditFrom"></label><label>結束日期<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div><div class="auditToolbar"><div class="row"><button class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button></div><div class="row"><button class="btn sm" id="auditReset" type="button">清除條件</button></div></div><div id="auditList" aria-live="polite"></div><div class="auditFoot"><span id="auditStatus" role="status"></span><button class="btn sm" type="button" id="auditMore" hidden>載入更多紀錄</button></div><p class="auditItemNote">每次讀取最多 50 筆；帳號、動作與對象會篩選已讀取的紀錄。帳號選單列出已讀取紀錄中的操作者，可載入更多擴充選項。僅記錄功能上線後的操作。</p>',null,true);
+ auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,reload:false,accounts:new Map(),view:'week',week:null};
+ openModal('操作紀錄',`<div class="auditHero auditWeekHero"><p>週曆按上課時段排列；下方日期篩選的是操作時間。點課卡查看操作者和異動明細。</p></div>
+ <div class="auditFilters"><label>操作起日<input type="date" id="auditFrom"></label><label>操作迄日<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div>
+ <div class="auditToolbar"><div class="row"><button type="button" class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button type="button" class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button type="button" class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button><button class="btn sm" id="auditReset" type="button">清除條件</button></div>
+ <div class="row" id="auditViewButtons" aria-label="操作紀錄檢視"><button type="button" class="auditQuick" data-audit-view="week" aria-pressed="true">週曆</button><button type="button" class="auditQuick" data-audit-view="list" aria-pressed="false">清單</button></div></div>
+ <div id="auditWeekView"><div class="auditWeekBar"><button class="btn sm" type="button" data-audit-week="-7" aria-label="前一週">‹</button><button class="btn sm" type="button" data-audit-week="7" aria-label="下一週">›</button><strong id="auditWeekRange"></strong><label>跳至上課週次 <input type="date" id="auditWeekDate"></label></div>
+ <div class="auditWeekLegend"><span class="auditBadge create">新增</span><span class="auditBadge update">修改</span><span class="auditBadge delete">刪除</span><span>刪除留在原時段，改期放在新時段。</span></div>
+ <div class="auditWeekEmpty" id="auditWeekEmpty" role="status"></div><div id="auditWeekCalendar"></div><div id="auditWeekOther" class="auditWeekOther"></div></div><div id="auditList" aria-live="polite" hidden></div>
+ <div class="auditFoot"><span id="auditStatus" role="status"></span><button class="btn sm" type="button" id="auditMore" hidden>載入更多紀錄</button></div><p class="auditItemNote">每次讀取最多 50 筆操作紀錄。切換上課週次不會更改操作日期篩選；找不到較早的操作時，可調整操作日期或載入更多。缺少個別時段的舊批次只顯示代表課程。</p>`,null,true);
  const quickDates=$('dialogBody').querySelectorAll('[data-audit-days]');
  const selectQuickDate=days=>{
   const end=today();
@@ -5516,6 +5705,19 @@ function openAuditLog(){
   loadAuditRows(true);
  });
  for(const id of ['auditAccount','auditAction','auditType'])$(id).addEventListener('change',()=>loadAuditRows(true));
+ $('auditViewButtons').addEventListener('click',ev=>{
+  const view=ev.target.closest('[data-audit-view]')?.dataset.auditView;
+  if(view){auditState.view=view;renderAuditWeek()}
+ });
+ $('auditWeekView').addEventListener('click',ev=>{
+  const move=ev.target.closest('[data-audit-week]')?.dataset.auditWeek;
+  if(move&&auditState.week){auditState.week=addDaysIso(auditState.week,Number(move));renderAuditWeek();return}
+  const slot=ev.target.closest('[data-audit-slot]')?.dataset.auditSlot;
+  if(slot)auditShowWeekDetail(slot,true);
+ });
+ $('auditWeekDate').addEventListener('change',ev=>{
+  if(validDate(ev.target.value)){auditState.week=auditMonday(ev.target.value);renderAuditWeek()}
+ });
  $('auditMore').addEventListener('click',()=>loadAuditRows(false));
  selectQuickDate(1);
 }
