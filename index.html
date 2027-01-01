@@ -1774,7 +1774,7 @@ const lessonKindChar=k=>k==='camp'?'育':k==='group'?'團':'個';
 const lessonKindLabel=k=>k==='camp'?'育樂營':k==='group'?'團體課':'個教';
 const lessonKindShort=k=>k==='camp'?'育樂營':k==='group'?'團課':'個教';
 const lessonTypeBadgeHtml=(k,charOnly=false)=>'<span class="eventType'+(charOnly?' eventTypeChar':'')+(k==='personal'?'':' '+k)+'">'+(charOnly?lessonKindChar(k):lessonKindLabel(k))+'</span>';
-const minimumStudents=groupClass=>groupClass?2:1;
+const minimumStudents=groupClass=>0;
 function studentsIn(s){
  return s?.participants??(s?.studentId?[{id:s.studentId,name:s.studentName}]:[]);
 }
@@ -1849,7 +1849,7 @@ function makeForm(group,item,draft=null){
   if(groupClass)body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
-  body+='<fieldset class="participants"><legend>參加學生 <span aria-hidden="true">*</span></legend><p class="muted">必填，至少加入 '+minimum+' 位學生</p>'+field('搜尋學生','<input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" placeholder="點選選單或輸入姓名搜尋">')+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
+  body+='<fieldset class="participants"><legend>參加學生</legend><input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" aria-label="搜尋學生" placeholder="點選選單或輸入姓名搜尋">'+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
  if(!item)body+=button('addStudent','新增學生','plus','btn sm');
  const coachList=members('coaches',s);
  const coachSelectedLabel=coachList.find(c=>c.id===s.coachId)?.name||'（留白：待確認）';
@@ -3830,7 +3830,7 @@ function renderAiDraftCard(draft,msgIdx){
     (draft.coachNotice?'<span class="aiDraftHint">'+e(draft.coachNotice)+'</span>':'')+
    '</div>'+
    '<div class="aiDraftField'+(evalRes.missingKeys.has('students')?' missing':'')+'">'+
-    '<span class="aiDraftFieldLabel">參加學生 <em>*</em>（'+(isGroup?'至少 2 位':'至少 1 位')+'）</span>'+
+    '<span class="aiDraftFieldLabel">參加學生</span>'+
     '<div class="aiDraftChipsBox">'+
      (studentChips?'<div class="aiDraftChips">'+studentChips+'</div>':'')+
      (quickStudents?'<div class="aiDraftQuickRow"><span>快速加入：</span>'+quickStudents+'</div>':'')+
