@@ -4641,12 +4641,13 @@ function renderContent(){
  const title=overview?'總行事曆':cal?'排課行事曆':'排課列表';
  const views=Object.entries(calendarLabels).map(([key,label])=>{
   const selected=cal&&calendarView===key;
-  return button(key,label,'',selected?'active':'','aria-pressed="'+selected+'" aria-label="'+label+'檢視"');
+  const hotkey=key==='day'?'1':key==='week'?'2':'3';
+  return button(key,label,'',selected?'active':'','aria-pressed="'+selected+'" aria-label="'+label+'檢視" title="'+label+'檢視（'+hotkey+'）"');
  }).join('');
  const segment='<div class="segment" role="group" aria-label="檢視方式">'+views+(overview?'':button('list','列表','list',cal?'':'active','aria-pressed="'+!cal+'"'))+'</div>';
  const fsBtn=cal?'<button type="button" class="btn sm fullscreenBtn" data-act="toggleCalendarFullscreen" aria-pressed="'+calendarFullscreen+'" aria-label="'+(calendarFullscreen?'結束全螢幕':'全螢幕顯示行事曆')+'" title="'+(calendarFullscreen?'結束全螢幕（Esc）':'全螢幕顯示行事曆')+'">'+icon(calendarFullscreen?'compress':'expand')+'<span>'+(calendarFullscreen?'結束全螢幕':'全螢幕')+'</span></button>':'';
  const unit=calendarLabels[calendarView];
- const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'" title="上一'+unit+'（←）"')+'<button type="button" class="month periodJump" data-act="openCalendarDatePicker" title="點擊指定跳轉日期" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'</button>'+button('next','','right','icon','aria-label="下一'+unit+'" title="下一'+unit+'（→）"')+button('today','今天','','btn sm','title="回到今天"');
+ const periodControls=button('prev','','left','icon','aria-label="上一'+unit+'" title="上一'+unit+'（←）"')+'<button type="button" class="month periodJump" data-act="openCalendarDatePicker" title="點擊指定跳轉日期" aria-label="指定跳轉日期（目前：'+e(period.label)+'）"><span aria-live="polite">'+period.label+'</span>'+icon('down')+'</button>'+button('next','','right','icon','aria-label="下一'+unit+'" title="下一'+unit+'（→）"')+button('today','今天','','btn sm','title="回到今天（T）"');
  const colors=coachColors();
  const visibleCoaches=new Map(rows.filter(s=>s.coachId).map(s=>[s.coachId,coachName(s)]));
  const legend=[...visibleCoaches].map(([id,name])=>'<span>'+coachSwatch(colors.get(id))+e(name)+'</span>').join('')+
@@ -5661,7 +5662,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。電腦上可用左右方向鍵切換上一個或下一個時段。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -5933,14 +5934,36 @@ function isCalendarTypingTarget(el){
  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return true;
  return !!el.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
 }
+function calendarHotkeyBlocked(ev){
+ if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.isComposing)return true;
+ if(weekDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return true;
+ if(isCalendarTypingTarget(ev.target)||isCalendarTypingTarget(document.activeElement))return true;
+ return false;
+}
 function handleCalendarArrowKeys(ev){
  if(ev.key!=='ArrowLeft'&&ev.key!=='ArrowRight')return false;
- if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.isComposing)return false;
- if(weekDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return false;
+ if(calendarHotkeyBlocked(ev))return false;
  if(!(tab==='overview'||(tab==='schedules'&&view==='calendar')))return false;
- if(isCalendarTypingTarget(ev.target)||isCalendarTypingTarget(document.activeElement))return false;
  ev.preventDefault();
  stepCalendarPeriod(ev.key==='ArrowRight'?1:-1);
+ return true;
+}
+function handleCalendarViewKeys(ev){
+ if(calendarHotkeyBlocked(ev))return false;
+ if(tab!=='overview'&&tab!=='schedules')return false;
+ const viewKey=ev.key==='1'||ev.code==='Numpad1'?'day':ev.key==='2'||ev.code==='Numpad2'?'week':ev.key==='3'||ev.code==='Numpad3'?'month':'';
+ if(viewKey){
+  ev.preventDefault();
+  calendarView=viewKey;
+  if(tab==='schedules')view='calendar';
+  renderContent();
+  return true;
+ }
+ if(ev.key!=='t'&&ev.key!=='T')return false;
+ if(!(tab==='overview'||view==='calendar'))return false;
+ ev.preventDefault();
+ calendarDate=today();
+ renderContent();
  return true;
 }
 let calSwipe=null,calSwipeSuppressedUntil=0;
@@ -6112,7 +6135,7 @@ document.addEventListener('keydown',ev=>{
   return;
  }
  if($('overlay').hidden){
-  if(handleCalendarArrowKeys(ev))return;
+  if(handleCalendarArrowKeys(ev)||handleCalendarViewKeys(ev))return;
   if(ev.key==='Escape'&&calendarFullscreen){
    calendarFullscreen=false;
    renderContent();
