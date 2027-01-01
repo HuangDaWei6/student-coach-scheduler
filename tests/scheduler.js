@@ -408,6 +408,7 @@
   openAuditLog();await settle();
   const cards=()=>[...$('auditWeekCalendar').querySelectorAll('[data-audit-slot]')];
   assert(!$('auditWeekView').hidden&&$('auditList').hidden&&cards().length===3,'未預設顯示有異動的週曆');
+  assert(!$('auditWeekView').querySelector('input[type=date]')&&$('auditFrom').type==='date'&&$('auditTo').type==='date','週次跳轉應移除，操作日期篩選應保留');
   const [removed,moved,legacy]=cards();
   assert(removed.closest('.auditWeekLane')===moved.closest('.auditWeekLane')&&removed.style.left!==moved.style.left,'重疊異動未分欄');
   assert(removed.classList.contains('delete')&&removed.textContent.includes('14:00–15:00'),'刪除未放回原時段');
@@ -421,7 +422,8 @@
   assert($('auditWeekCalendar').scrollWidth<=$('auditWeekCalendar').clientWidth,'週曆超出視窗而非在格內捲動');
   document.querySelector('[data-audit-week="7"]').click();
   assert(cards().length===1&&cards()[0].textContent.includes('下週刪除班')&&calls.length===1&&$('auditFrom').value===today(),'切週遺失批次時段或改變操作日期查詢');
-  $('auditWeekDate').value=monday;$('auditWeekDate').dispatchEvent(new Event('change'));
+  document.querySelector('[data-audit-week="-7"]').click();
+  assert(cards().length===3&&$('auditWeekRange').textContent.includes('03/08'),'前一週未回到原本的時段');
   $('auditMore').click();await settle();
   assert(cards().length===4&&calls[1].cursor==='next','分頁未加入目前這週');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();

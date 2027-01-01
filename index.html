@@ -5657,7 +5657,6 @@ function renderAuditWeek(){
  const short=date=>date.slice(5).replace('-','/');
  const range=state.week.slice(0,4)+'/'+short(days[0])+' – '+(days[0].slice(0,4)===days[6].slice(0,4)?'':days[6].slice(0,4)+'/')+short(days[6]);
  $('auditWeekRange').textContent=range;
- $('auditWeekDate').value=state.week;
  $('auditWeekEmpty').textContent=shown.length?'':'這週沒有符合條件的已載入課程異動。';
  const oldScroll=calendar.querySelector('.auditWeekScroll');
  const left=oldScroll?.scrollLeft||0;
@@ -5725,7 +5724,7 @@ function openAuditLog(){
  <div class="auditFilters"><label>操作起日<input type="date" id="auditFrom"></label><label>操作迄日<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div>
  <div class="auditToolbar"><div class="row"><button type="button" class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button type="button" class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button type="button" class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button><button class="btn sm" id="auditReset" type="button">清除條件</button></div>
  <div class="row" id="auditViewButtons" aria-label="操作紀錄檢視"><button type="button" class="auditQuick" data-audit-view="week" aria-pressed="true">週曆</button><button type="button" class="auditQuick" data-audit-view="list" aria-pressed="false">清單</button></div></div>
- <div id="auditWeekView"><div class="auditWeekBar"><button class="btn sm" type="button" data-audit-week="-7" aria-label="前一週">‹</button><button class="btn sm" type="button" data-audit-week="7" aria-label="下一週">›</button><strong id="auditWeekRange"></strong><label>跳至上課週次 <input type="date" id="auditWeekDate"></label></div>
+ <div id="auditWeekView"><div class="auditWeekBar"><button class="btn sm" type="button" data-audit-week="-7" aria-label="前一週">‹</button><button class="btn sm" type="button" data-audit-week="7" aria-label="下一週">›</button><strong id="auditWeekRange"></strong></div>
  <div class="auditWeekLegend"><span class="auditBadge create">新增</span><span class="auditBadge update">修改</span><span class="auditBadge delete">刪除</span><span>刪除留在原時段，改期放在新時段。</span></div>
  <div class="auditWeekEmpty" id="auditWeekEmpty" role="status"></div><div id="auditWeekCalendar"></div><div id="auditWeekOther" class="auditWeekOther"></div></div><div id="auditList" aria-live="polite" hidden></div>
  <div class="auditFoot"><span id="auditStatus" role="status"></span><button class="btn sm" type="button" id="auditMore" hidden>載入更多紀錄</button></div><p class="auditItemNote">每次讀取最多 50 筆操作紀錄。切換上課週次不會更改操作日期篩選；找不到較早的操作時，可調整操作日期或載入更多。缺少個別時段的舊批次只顯示代表課程。</p>`,null,true);
@@ -5758,9 +5757,6 @@ function openAuditLog(){
   if(move&&auditState.week){auditState.week=addDaysIso(auditState.week,Number(move));renderAuditWeek();return}
   const slot=ev.target.closest('[data-audit-slot]')?.dataset.auditSlot;
   if(slot)auditShowWeekDetail(slot,true);
- });
- $('auditWeekDate').addEventListener('change',ev=>{
-  if(validDate(ev.target.value)){auditState.week=auditMonday(ev.target.value);renderAuditWeek()}
  });
  $('auditMore').addEventListener('click',()=>loadAuditRows(false));
  selectQuickDate(1);
