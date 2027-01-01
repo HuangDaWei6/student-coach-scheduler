@@ -860,8 +860,18 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekDetail .auditWeekNote{margin-top:6px;white-space:pre-wrap;color:#525b73}
 .auditWeekDetail .auditWeekMeta{margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid #e4e6f0;color:#525b73;font-size:12px}
 .auditWeekDetail .auditWeekMeta p+p{margin-top:2px}
-.auditWeekChoice{display:block;margin:0 0 8px;color:#525b73;font-size:12px}
-.auditWeekChoice select{display:block;width:100%;margin:3px 0 0}
+.auditWeekDetail.hasOverlap{max-height:420px;overflow-y:auto}
+.auditWeekDetail .auditWeekOverlapTitle{margin:0 0 8px;color:#525b73;font-weight:600}
+.auditWeekEntries{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.auditWeekEntry{min-width:0;padding:8px;border:1px solid #e4e6f0;border-inline-start:3px solid transparent;border-radius:8px;background:#fff}
+.auditWeekEntry[aria-current=true]{border-inline-start-color:#6151b7;background:#f8f6ff}
+.auditWeekEntry .auditWeekMeta{margin-bottom:6px;padding-bottom:5px}
+.auditWeekEntryPick{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.auditWeekBatch{margin-top:5px;color:#525b73;font-size:12px}
+.auditWeekBatch>summary{cursor:pointer;color:#5e4b95}
+.auditWeekBatch ul{display:grid;gap:4px;padding:4px 0 0;margin:0;list-style:none}
+.auditWeekBatch button{padding:2px 6px;text-align:start}
+.auditWeekBatch button[aria-current=true]{font-weight:700}
 .auditWeekHistory{margin-top:9px;color:#525b73}
 .auditWeekHistory>summary{cursor:pointer;color:#5e4b95;font-weight:600;font-size:12px}
 .auditWeekHistory>ol{list-style:none;padding:0;margin:6px 0 0}
@@ -871,7 +881,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 .auditWeekHistory li:last-child{padding-bottom:0}
 .auditWeekOther{margin-top:12px}
 .auditWeekEmpty{margin:8px 0;color:#525b73;font-size:13px}
-@media(max-width:850px){.auditWeekLayout{grid-template-columns:minmax(0,1fr)}.auditWeekScroll{max-height:320px;border-radius:10px 10px 0 0}.auditWeekDetail{border-inline-start:0;border-top:1px solid #dfe3ef;border-radius:0 0 10px 10px}}
+@media(max-width:850px){.auditWeekLayout{grid-template-columns:minmax(0,1fr)}.auditWeekScroll{max-height:320px;border-radius:10px 10px 0 0}.auditWeekDetail{border-inline-start:0;border-top:1px solid #dfe3ef;border-radius:0 0 10px 10px}.auditWeekDetail.hasOverlap{max-height:none;overflow:visible}}
 @media(max-width:640px){.auditWeekGrid{grid-template-columns:36px repeat(7,minmax(0,1fr));font-size:10px}.auditWeekDay{padding-inline:1px}.auditWeekDay span{display:block}.auditWeekEvent{inset-inline:1px;padding-inline:1px;font-size:10px}.auditWeekEvent .auditWeekTimeEnd,.auditWeekEvent .auditWeekCoach,.auditWeekEvent .auditStackHeadingTime,.auditWeekEvent .auditStackTime{display:none}}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
@@ -5874,9 +5884,25 @@ function auditWeekHistory(item){
   return '<li><div class="auditWeekEventMeta">'+auditBadge(item)+'<span>'+e(auditTimeLabel(row.at))+'</span></div>'+auditActorHtml(row)+batch+time+auditWeekFacts(item,slot)+'</li>';
  }).join('')+'</ol></details>';
 }
+function auditWeekEntryHtml(card,batchCards,overlap=false){
+ const {slot,item,row}=card;
+ const previous=slot.previous?'<p class="auditWeekNote">原時段：'+e(auditSlotRange(slot.previous))+'</p>':'';
+ const students=auditWeekStudentNames(item),courseField=(item.ch||[]).find(c=>c.f==='課程名稱');
+ const studentTitle=students&&(slot.name===students||students.split('、').includes(slot.name));
+ const course=courseField?auditClean(item.a==='delete'?courseField.from:courseField.to):slot.name==='課程'||studentTitle?'':slot.name;
+ const name=course?'<p class="auditWeekName">'+e(course)+'</p>':'';
+ const batch=item.n>1?'<p class="auditWeekNote">批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+(!item.slots?.length?'｜代表課程':'')+'</p>':'';
+ const batchList=batchCards?.length>1?'<details class="auditWeekBatch"><summary>查看批次課程時段（'+batchCards.length+' 堂）</summary><ul>'+[...batchCards].sort((a,b)=>a.slot.date.localeCompare(b.slot.date)||a.slot.start-b.slot.start).map(c=>
+  '<li><button type="button" class="auditQuick" data-audit-batch-slot="'+e(c.key)+'">'+e(auditSlotRange(c.slot))+'</button></li>').join('')+'</ul></details>':'';
+ const badge=auditBadge(item,true);
+ const action=overlap?'<button type="button" class="auditWeekEntryPick" data-audit-entry-pick="'+e(card.key)+'" aria-label="'+e((AUDIT_VERBS[item.a]||item.a)+'課程 '+auditSlotRange(slot))+'">'+badge+'</button>':badge;
+ return '<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
+  action+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot,students)+batch+batchList+auditWeekHistory(item);
+}
 function auditShowWeekDetail(key,scroll=false){
  const state=auditState,card=state.weekCards?.get(key),detail=$('auditWeekDetail');
  if(!detail)return;
+ const changed=state.selectedWeekCard!==key;
  state.selectedWeekCard=card?key:null;
  const calendar=$('auditWeekCalendar');
  let selected;
@@ -5886,21 +5912,36 @@ function auditShowWeekDetail(key,scroll=false){
   if(active)selected=btn;
  });
  updateAuditEventNavigation();
- if(!card){detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';return}
- const {slot,item,row}=card;
- const previous=slot.previous?'<p class="auditWeekNote">原時段：'+e(auditSlotRange(slot.previous))+'</p>':'';
- const students=auditWeekStudentNames(item),courseField=(item.ch||[]).find(c=>c.f==='課程名稱');
- const studentTitle=students&&(slot.name===students||students.split('、').includes(slot.name));
- const course=courseField?auditClean(item.a==='delete'?courseField.from:courseField.to):slot.name==='課程'||studentTitle?'':slot.name;
- const name=course?'<p class="auditWeekName">'+e(course)+'</p>':'';
- const batch=item.n>1?'<p class="auditWeekNote">批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+(!item.slots?.length?'｜代表課程':'')+'</p>':'';
- const batchCards=state.weekEvents[auditEventIndex(state)]?.cards;
- const batchChoice=batchCards?.length>1?'<label class="auditWeekChoice">批次課程時段<select id="auditBatchChoices">'+batchCards.map(c=>
-  '<option value="'+e(c.key)+'"'+(c.key===card.key?' selected':'')+'>'+e(auditSlotRange(c.slot))+'</option>').join('')+'</select></label>':'';
- const choice=card.group.cards.length>1?'<label class="auditWeekChoice">重疊異動（'+card.group.cards.length+' 筆）<select id="auditWeekChoices">'+card.group.cards.map(c=>
-  '<option value="'+e(c.key)+'"'+(c===card?' selected':'')+'>'+e(c.slot.time+' '+(AUDIT_VERBS[c.item.a]||c.item.a)+'｜'+c.slot.name)+'</option>').join('')+'</select></label>':'';
- detail.innerHTML='<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
-  choice+auditBadge(item,true)+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot,students)+batch+batchChoice+auditWeekHistory(item);
+ if(!card){
+  delete detail.dataset.auditGroup;
+  detail.classList.remove('hasOverlap');
+  detail.innerHTML='<p class="auditWeekEmpty">點選課卡查看操作明細。</p>';
+  return;
+ }
+ const {group}=card,overlap=group.cards.length>1,reused=detail.dataset.auditGroup===group.key;
+ if(!reused){
+  detail.dataset.auditGroup=group.key;
+  detail.classList.toggle('hasOverlap',overlap);
+  const orders=new Map(state.weekEvents.map((event,index)=>[event.eventKey,index]));
+  const entry=c=>auditWeekEntryHtml(c,state.weekEvents[orders.get(c.eventKey)]?.cards,overlap);
+  detail.innerHTML=overlap?'<p class="auditWeekOverlapTitle">重疊異動（'+group.cards.length+' 筆）</p><ol class="auditWeekEntries">'+
+   [...group.cards].sort((a,b)=>orders.get(a.eventKey)-orders.get(b.eventKey)||a.slot.start-b.slot.start).map(c=>
+   '<li class="auditWeekEntry" data-audit-detail-card="'+e(c.key)+'">'+entry(c)+'</li>').join('')+'</ol>':entry(card);
+  detail.scrollTop=0;
+ }
+ let entry;
+ detail.querySelectorAll('[data-audit-detail-card]').forEach(el=>{
+  const active=el.dataset.auditDetailCard===key;
+  el.setAttribute('aria-current',String(active));
+  if(active)entry=el;
+ });
+ detail.querySelectorAll('[data-audit-entry-pick]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.auditEntryPick===key)));
+ detail.querySelectorAll('[data-audit-batch-slot]').forEach(btn=>btn.setAttribute('aria-current',String(btn.dataset.auditBatchSlot===key)));
+ if(scroll)detail.scrollTop=0;
+ if(entry&&(!reused||changed)&&!scroll&&detail.scrollHeight>detail.clientHeight){
+  const bounds=detail.getBoundingClientRect(),entryBounds=entry.getBoundingClientRect();
+  if(entryBounds.top<bounds.top||entryBounds.bottom>bounds.bottom)detail.scrollTop+=entryBounds.top-bounds.top-8;
+ }
  if(selected){
   const scroller=calendar.querySelector('.auditWeekScroll');
   const bounds=scroller.getBoundingClientRect(),cardBounds=selected.getBoundingClientRect();
@@ -6128,19 +6169,14 @@ function openAuditLog(){
  $('auditWeekView').addEventListener('click',ev=>{
   const move=ev.target.closest('[data-audit-event]')?.dataset.auditEvent;
   if(move){moveAuditEvent(Number(move));return}
+  const batchSlot=ev.target.closest('[data-audit-batch-slot]')?.dataset.auditBatchSlot;
+  if(batchSlot){selectAuditEventCard(batchSlot);return}
+  const entry=ev.target.closest('[data-audit-entry-pick]')?.dataset.auditEntryPick;
+  if(entry){auditShowWeekDetail(entry);return}
   const slot=ev.target.closest('[data-audit-slot]')?.dataset.auditSlot;
   if(slot){
    const current=auditState.weekCards.get(auditState.selectedWeekCard);
    auditShowWeekDetail(current?.group.key===slot?current.key:slot,true);
-  }
- });
- $('auditWeekView').addEventListener('change',ev=>{
-  if(ev.target.id==='auditWeekChoices'){
-   auditShowWeekDetail(ev.target.value);
-   $('auditWeekChoices')?.focus({preventScroll:true});
-  }else if(ev.target.id==='auditBatchChoices'){
-   selectAuditEventCard(ev.target.value);
-   $('auditBatchChoices')?.focus({preventScroll:true});
   }
  });
  $('auditMore').addEventListener('click',()=>loadAuditRows(false));

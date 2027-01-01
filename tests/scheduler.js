@@ -408,9 +408,11 @@
    if(options.cursor)return {done:true,rows:[{at:new Date(2026,11,31,9),items:[{t:'lesson',a:'create',label:monday+' 16:00 分頁課程'}]}]};
    return {done:false,cursor:'next',rows:[{uid:'actor',email:'editor@example.test',at:new Date(2027,0,2,9,16),items:[
     {t:'lesson',a:'delete',n:2,slots:[slot(monday,'14:00','刪除班'),slot(next,'14:00','下週刪除班')]},
-    {t:'lesson',a:'update',slots:[slot(monday,'14:30','<b>改期班</b>')],ch:[{f:'日期',from:'2027-03-07',to:monday},{f:'時間',from:'10:00',to:'14:30'}]},
-    {t:'lesson',a:'update',label:monday+' 23:30 舊班',ch:[{f:'備註',from:'',to:'晚一點'}]},
     {t:'student',a:'create',label:'學生甲'},{t:'lesson',a:'delete',label:'時間未記錄'}
+   ]},{email:'editor@example.test',at:new Date(2027,0,2,9,15),items:[
+    {t:'lesson',a:'update',slots:[slot(monday,'14:30','<b>改期班</b>')],ch:[{f:'日期',from:'2027-03-07',to:monday},{f:'時間',from:'10:00',to:'14:30'}]}
+   ]},{at:new Date(2027,0,2,9,14),items:[
+    {t:'lesson',a:'update',label:monday+' 23:30 舊班',ch:[{f:'備註',from:'',to:'晚一點'}]}
    ]},{at:new Date(2027,0,1,9),items:[{t:'lesson',a:'update',slots:[slot(sparse,'10:00','較早操作班')]}]}]}
   }};
   openAuditLog();await settle();
@@ -424,25 +426,29 @@
   assert(group.querySelector('.auditStackLine').textContent.includes('刪除 刪除班')&&[...group.querySelectorAll('.auditStackLine')].some(line=>line.textContent.includes('修改 <b>改期班</b>'))&&!group.querySelector('.auditStackLine b b'),'合併卡應預覽每筆可放下的異動，並跳脫課名');
   assert(legacy.textContent.includes('23:30')&&!legacy.textContent.includes('次日'),'不應推測舊紀錄的時長');
   group.click();
-  const choices=$('auditWeekChoices');
-  assert(choices.options.length===2&&$('auditWeekDetail').textContent.includes('2027-03-08 14:00–15:00'),'重疊明細未保留刪除紀錄');
-  choices.selectedIndex=1;choices.dispatchEvent(new Event('change',{bubbles:true}));
-  const detail=$('auditWeekDetail');
+  const entries=[...$('auditWeekDetail').querySelectorAll('ol.auditWeekEntries > li')];
+  assert(!$('auditWeekDetail').querySelector('select')&&entries.length===2,'重疊明細應全部列出，不使用下拉選單');
+  assert(entries[0].textContent.includes('09:15')&&entries[0].textContent.includes('改期班')&&entries[1].textContent.includes('09:16')&&entries[1].textContent.includes('2027-03-08 14:00–15:00'),'重疊異動應依操作時間由舊到新列出');
+  entries[0].querySelector('[data-audit-entry-pick]').click();
+  const activeDetail=()=>$('auditWeekDetail').querySelector('.auditWeekEntry[aria-current="true"]')||$('auditWeekDetail');
+  const detail=activeDetail();
   assert(detail.textContent.includes('2027-03-07 10:00–11:00')&&detail.textContent.includes('2027-03-08 14:30–15:30'),'未顯示改期前後時段');
-  assert(detail.textContent.includes('editor@example.test')&&detail.textContent.includes('09:16')&&detail.textContent.includes('<b>改期班</b>')&&!detail.querySelector('.auditWeekName b'),'操作者或操作時間遺失，或內容未跳脫');
+  assert(detail.textContent.includes('editor@example.test')&&detail.textContent.includes('09:15')&&detail.textContent.includes('<b>改期班</b>')&&!detail.querySelector('.auditWeekName b'),'操作者或操作時間遺失，或內容未跳脫');
   assert(!detail.querySelector('.auditLessonEdits')&&detail.textContent.split('14:30–15:30').length===2,'已呈現的改期資訊不應再顯示一次');
   assert($('auditWeekOther').textContent.includes('學生甲')&&$('auditWeekOther').textContent.includes('時間未記錄'),'無法定位的異動沒有保留');
   const scroller=()=>$('auditWeekCalendar').querySelector('.auditWeekScroll');
   assert(scroller().querySelectorAll('.auditWeekLane').length===7&&scroller().scrollWidth<=scroller().clientWidth,'週曆必須在同一畫面顯示七天，不能橫向捲動');
   const arrow=(target,key)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
   const range=()=>$('auditWeekRange').textContent;
-  const heading=()=>$('auditWeekDetail').querySelector('.auditWeekSlot').textContent;
+  const heading=()=>activeDetail().querySelector('.auditWeekSlot').textContent;
   assert(arrow($('auditFrom'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'日期欄內的方向鍵誤切異動');
-  assert(arrow($('auditWeekChoices'),'ArrowRight')&&heading().startsWith(monday+' 14:30'),'重疊異動選單內的方向鍵誤切異動');
   scroller().focus();
   assert(!arrow(scroller(),'ArrowRight')&&heading().startsWith(monday+' 14:00')&&range().includes('03/08'),'右鍵必須切到同週較新的異動，不應切到下週');
-  const batchChoice=$('auditBatchChoices'),position=$('auditWeekPosition').textContent;
-  batchChoice.selectedIndex=1;batchChoice.dispatchEvent(new Event('change',{bubbles:true}));
+  const batchPicker=activeDetail().querySelector('.auditWeekBatch'),position=$('auditWeekPosition').textContent;
+  batchPicker.open=true;
+  const batchButtons=batchPicker.querySelectorAll('[data-audit-batch-slot]');
+  assert(batchButtons.length===2&&batchButtons[0].textContent.startsWith(monday),'批次時段應以按時間排列的清單呈現');
+  batchButtons[1].click();
   assert(heading().startsWith(next+' 14:00')&&$('auditWeekPosition').textContent===position,'批次的其他時段應可查看，且不算成另一筆異動');
   scroller().focus();
   assert(!arrow(scroller(),'ArrowLeft')&&heading().startsWith(monday+' 14:30')&&document.activeElement===scroller(),'左鍵應回到上一個事件並保留鍵盤焦點');
