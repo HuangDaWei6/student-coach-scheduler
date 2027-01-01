@@ -247,45 +247,50 @@
   resolveOld({rows:[{summary:'stale',items:[{t:'student',a:'delete'}]}],cursor:'old',done:false});await settle();
   assert(auditState.rows.length===0&&auditState.done,'舊請求改寫新視窗');
  });
- await test('Past date and time clicks wait for acknowledgement without changing selection',()=>{
+ await test('Past selections ask before applying and can be cancelled or accepted',async()=>{
   createScheduleType='personal';openModal('Create lesson',makeForm('schedules'));
-  const form=$('dialogBody').querySelector('form'),date=form.elements.date,toggle=form.elements.allowBackfill;
-  const yesterday=addDaysIso(today(),-1),originalAlert=window.alert;
-  let alerts=0;window.alert=()=>{alerts++};
+  const form=$('dialogBody').querySelector('form'),date=form.elements.date,time=form.elements.time;
+  assert(!form.elements.allowBackfill,'Backfill checkbox should be removed');
+  const yesterday=addDaysIso(today(),-1),originalConfirm=window.confirm;
+  let questions=0,accept=false;window.confirm=()=>{questions++;return accept};
   const openDate=()=>date.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+  const openTime=()=>time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
   try{
    openDate();const originalDate=date.value;
    const day=$('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]');
    assert(day&&!day.disabled,'Past date should be clickable');day.click();
-   assert(alerts===1&&date.value===originalDate&&activePicker?.kind==='date','Past date must alert and keep picker open');
-   $('pickerBody').querySelector('[data-picker-date="'+today()+'"]').click();
-   assert(alerts===1&&!activePicker,'Today should be selectable');
-   date.value=yesterday;
-   form.elements.time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
-   const time=$('pickerBody').querySelector('[data-picker-opt="07:00"]'),originalTime=form.elements.time.value;
-   assert(!time.disabled,'Past time should be clickable');time.click();
-   assert(alerts===2&&form.elements.time.value===originalTime&&activePicker?.kind==='select','Past time must alert and keep selection');
-   closePicker();toggle.checked=true;toggle.dispatchEvent(new Event('change',{bubbles:true}));openDate();
-   $('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]').click();
-   assert(date.value===yesterday&&alerts===2,'Backfill should allow past dates without reminder');
-   toggle.checked=false;toggle.dispatchEvent(new Event('change',{bubbles:true}));openDate();
-   $('pickerBody').querySelector('[data-picker-date="'+yesterday+'"]').click();
-   assert(alerts===3&&activePicker,'Unchecking must restore reminder');
-  }finally{window.alert=originalAlert;closePicker()}
+   assert(questions===1&&date.value===originalDate&&activePicker?.kind==='date','Cancel must keep date and picker');
+   accept=true;day.click();
+   assert(questions===2&&date.value===yesterday&&!activePicker&&date.checkValidity(),'Accept must apply a valid past date');
+   openTime();const option=$('pickerBody').querySelector('[data-picker-opt="07:00"]'),originalTime=time.value;
+   accept=false;option.click();
+   assert(questions===3&&time.value===originalTime&&activePicker?.kind==='select','Cancel must keep time and picker');
+   accept=true;option.click();
+   assert(questions===4&&time.value==='07:00'&&!activePicker&&time.checkValidity(),'Accept must apply past time');
+   addParticipant(form,db.students[0]);
+   form.requestSubmit();await settle();
+   assert(db.schedules.length===1&&db.schedules[0].date===yesterday&&db.schedules[0].time==='07:00','Accepted past lesson must save');
+  }finally{window.confirm=originalConfirm;closePicker()}
  });
- await test('Today before current time warns even within the previous one-hour allowance',()=>{
-  const NativeDate=window.Date,originalAlert=window.alert;let alerts=0;
+ await test('Only past times ask, including today within the previous hour',()=>{
+  const NativeDate=window.Date,originalConfirm=window.confirm;let questions=0,accept=false;
   window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[2027,0,15,12,0,0]))}};
-  window.alert=()=>{alerts++};
+  window.confirm=()=>{questions++;return accept};
   try{
    createScheduleType='personal';openModal('Create lesson',makeForm('schedules'));
    const form=$('dialogBody').querySelector('form'),time=form.elements.time;
    time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
    $('pickerBody').querySelector('[data-picker-opt="11:30"]').click();
-   assert(alerts===1&&time.value===''&&activePicker,'Earlier today must alert before applying');
+   assert(questions===1&&time.value===''&&activePicker,'Earlier today must ask before applying');
+   accept=true;$('pickerBody').querySelector('[data-picker-opt="07:00"]').click();
+   assert(questions===2&&time.value==='07:00'&&!activePicker,'Accepted disabled native option must become selectable');
+   time.closest('.pickerWrap').querySelector('[data-picker-open]').click();
    $('pickerBody').querySelector('[data-picker-opt="12:30"]').click();
-   assert(alerts===1&&time.value==='12:30'&&!activePicker,'Future time should apply without warning');
-  }finally{window.Date=NativeDate;window.alert=originalAlert;closePicker()}
+   assert(questions===2&&time.value==='12:30'&&!activePicker,'Future time should apply without asking');
+   form.elements.date.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+   $('pickerBody').querySelector('[data-picker-date="'+today()+'"]').click();
+   assert(questions===2&&!activePicker,'Today with future time should not ask');
+  }finally{window.Date=NativeDate;window.confirm=originalConfirm;closePicker()}
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
