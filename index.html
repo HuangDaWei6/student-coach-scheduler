@@ -219,7 +219,7 @@ body.calFullscreenLock{overflow:hidden}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slotCoachPill.pending{background:#d4202f}
-.slotCoachPill.pending,.event.pending .eventCoachBadge,.weekBlock.pending .eventCoachBadge,.dayCoachPill.pending{outline:2.5px solid #ff9aa2;outline-offset:0;animation:pendingBlink 1.4s infinite}
+.slotCoachPill.pending,.event.pending .eventCoachBadge,.weekBlock.pending .eventCoachBadge,.dayCoachPill.pending{outline:2.5px solid #ff9aa2;outline-offset:0;animation:pendingBlink 2.8s ease-in-out infinite}
 @keyframes pendingBlink{50%{outline-color:#d4202f}}
 @media (prefers-reduced-motion:reduce){.slotCoachPill.pending,.event.pending .eventCoachBadge,.weekBlock.pending .eventCoachBadge,.dayCoachPill.pending{animation:none;outline-color:#d4202f}}
 .slotCoachType{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none;line-height:1.35}
@@ -517,10 +517,10 @@ body.weekDragging .weekHourSlot:hover:enabled::after{background:transparent;box-
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
 .weekBlock.slotGroup.isSoon{background:#fff8e6;border-color:#f0a500;border-left-color:#d97706}
 .weekBlock.slotGroup.hasPending{background:#ffdfe1;border-color:#d4202f;border-left-color:#d4202f;box-shadow:0 0 0 2px #d4202f44}
-.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive{animation:liveEventBlink 1.4s ease-in-out infinite}
-.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:soonEventBlink 1.4s ease-in-out infinite}
-@keyframes liveEventBlink{0%,100%{box-shadow:0 0 0 1.5px #1e9e6f44,inset 0 0 0 1px #1e9e6f33;opacity:1}50%{box-shadow:0 0 0 3px #1e9e6fdd,0 0 10px #1e9e6f66,inset 0 0 0 2px #1e9e6f99;opacity:.76}}
-@keyframes soonEventBlink{0%,100%{box-shadow:0 0 0 1.5px #d9770644,inset 0 0 0 1px #d9770633;opacity:1}50%{box-shadow:0 0 0 3px #d97706dd,0 0 10px #f59e0b66,inset 0 0 0 2px #d9770699;opacity:.76}}
+.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive{animation:liveEventBlink 2.8s ease-in-out infinite}
+.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:soonEventBlink 2.8s ease-in-out infinite}
+@keyframes liveEventBlink{0%,100%{box-shadow:0 0 0 1.5px #1e9e6f44,inset 0 0 0 1px #1e9e6f33;opacity:1}50%{box-shadow:0 0 0 3px #1e9e6fcc,0 0 10px #1e9e6f55,inset 0 0 0 2px #1e9e6f88;opacity:.84}}
+@keyframes soonEventBlink{0%,100%{box-shadow:0 0 0 1.5px #d9770644,inset 0 0 0 1px #d9770633;opacity:1}50%{box-shadow:0 0 0 3px #d97706cc,0 0 10px #f59e0b55,inset 0 0 0 2px #d9770688;opacity:.84}}
 @media (prefers-reduced-motion:reduce){.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive,.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:none}}
 .weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
 .weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;font-size:10px;line-height:1.15;flex-wrap:nowrap}
