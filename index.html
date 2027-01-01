@@ -1744,9 +1744,13 @@ function options(items,selected,first){return '<option value="">'+first+'</optio
 const isGroupClass=s=>Array.isArray(s?.participants)&&s.mode!=='personal';
 function isCampClass(s){
  if(!isGroupClass(s))return false;
+ const series=s?.seriesId?seriesLessons(s):[s];
+ const dates=[...new Set(series.map(x=>x.date))].sort();
+ // 多週重複（相鄰日期皆相隔 7 的倍數，允許因假日跳週）一律視為常態班
+ if(dates.length>1&&dates.every((d,i)=>i===0||(Date.parse(d+'T00:00:00Z')-Date.parse(dates[i-1]+'T00:00:00Z'))%(7*86400000)===0))return false;
  if(s?.groupType==='camp')return true;
  if(s?.groupType==='regular')return false;
- return !!s?.seriesId&&!isWeeklySeries(seriesLessons(s));
+ return !!s?.seriesId&&!isWeeklySeries(series);
 }
 const lessonKind=s=>isCampClass(s)?'camp':isGroupClass(s)?'group':'personal';
 const lessonKindChar=k=>k==='camp'?'育':k==='group'?'團':'個';
@@ -4887,6 +4891,7 @@ function openScheduleDetailModal(spec){
   title=shortDate(spec.date)+' '+pad(spec.hour)+':00–'+pad(spec.hour+1)+':00';
   metaLeft='整點時段總覽（'+spec.date+'）';
   metaRight='共 '+matched.length+' 堂';
+  timelineHtml=buildDetailTimelineHtml(matched,colors,true);
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">這個整點時段目前沒有排課，教練皆空堂。</div>';
  }else if(spec.kind==='coach'){
   const cName=spec.coachId?(db.coaches.find(c=>c.id===spec.coachId)?.name||pool.find(s=>s.coachId===spec.coachId)?.coachName||'教練'):'待確認';
@@ -4922,6 +4927,7 @@ function openScheduleDetailModal(spec){
   title='現在上課中（'+pad(now.getHours())+':'+pad(now.getMinutes())+'）';
   metaLeft='今日即時總覽（'+todayStr+'）';
   metaRight='共 '+matched.length+' 堂進行中';
+  timelineHtml=buildDetailTimelineHtml(matched,colors,true);
   cardsHtml=matched.length?matched.map(s=>detailLessonCard(s,colors,now,todayStr,false)).join(''):'<div class="detailEmpty">目前沒有正在進行中的課程。</div>';
  }
  const jumpBtn=calendarView!=='day'&&targetDate?button('openDay','查看 '+shortDate(targetDate)+' 教練時間軸','calendar','btn sm','data-date="'+e(targetDate)+'"'):'<span></span>';
