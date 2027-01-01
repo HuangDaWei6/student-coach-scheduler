@@ -22,6 +22,61 @@
  const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
  const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
  function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
+ await test('AI 代理可測試並儲存模型，切換後沿用對話',async()=>{
+  const saved=localStorage.getItem(AI_PREFERENCES_KEY),fetchBefore=window.fetch;
+  const form=()=>document.querySelector('[data-ai-proxy-form]');
+  const model=()=>form().elements.namedItem('model');
+  const select=value=>{
+   model().value=value;
+   model().dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  const requests=[];
+  const respond=data=>({ok:true,status:200,json:async()=>data});
+  try{
+   localStorage.removeItem(AI_PREFERENCES_KEY);
+   const initial=getAiConfig().model;
+   openAiProxyModal();
+   assert(form().elements.namedItem('workerUrl').readOnly,'共用代理網址不應可編輯');
+   assert(model().value===''&&model().options.length===3,'缺少網站預設或可切換模型');
+   select('gemini-3.5-flash-lite');
+   window.fetch=async(url,params)=>{
+    if(url.endsWith('/health'))return respond({ok:true,providers:{gemini:true,openai:false}});
+    const body=JSON.parse(params.body);
+    requests.push(body);
+    if(requests.length===1){
+     openAiProxyModal();
+     select('gpt-6-luna');
+     form().requestSubmit();
+     return respond({model:body.model,candidates:[{content:{parts:[
+      {functionCall:{name:'query_schedules',args:{pendingOnly:true}}}
+     ]}}]});
+    }
+    return respond({model:body.model,candidates:[{content:{parts:[{text:'沒有待確認課程。'}]}}]});
+   };
+   click('testAiProxy');await settle();
+   assert($('aiProxyTestResult').textContent.includes('gemini-3.5-flash-lite'),'測試沒有使用尚未儲存的選項：'+$('aiProxyTestResult').textContent);
+   assert(getAiConfig().model===initial,'測試不應儲存選項');
+   form().requestSubmit();
+   openAiProxyModal();
+   assert(model().value==='gemini-3.5-flash-lite','重新開啟沒有保留模型');
+   closeModal();
+   cloud={getIdToken:async()=> 'mock-token'};cloudUser='ai-test';
+   await askAi('列出待確認課程');
+   await askAi('還有其他課程嗎？');
+   assert(requests.map(body=>body.model).join()===[
+    'gemini-3.5-flash-lite','gemini-3.5-flash-lite','gpt-6-luna'
+   ].join(),'同一問題中途換模型，或下一問未切換');
+   assert(requests[2].contents.some(content=>content.parts[0].text==='沒有待確認課程。'),'切換後沒有沿用對話');
+   openAiProxyModal();
+   select('');
+   form().requestSubmit();
+   assert(getAiConfig().model===initial,'無法恢復網站預設');
+  }finally{
+   window.fetch=fetchBefore;
+   if(saved===null)localStorage.removeItem(AI_PREFERENCES_KEY);
+   else localStorage.setItem(AI_PREFERENCES_KEY,saved);
+  }
+ });
  await test('AI follow-up deletes only the eight lessons from the previous pending query',async()=>{
   const pending=Array.from({length:8},(_,i)=>lesson('pending-'+i,{
    date:addDaysIso(today(),i-3),coachId:'',coachName:'',

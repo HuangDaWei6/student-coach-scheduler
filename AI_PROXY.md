@@ -49,7 +49,7 @@
      "model": "gpt-6-luna"
    }
    ```
-2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。
+2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。教練可在「代理設定」切換 GPT-6 Luna 或 Gemini 3.5 Flash-Lite；選擇只儲存在目前瀏覽器，共用網址與網站預設不受影響。
 
 > **搶先測試**：可以先將新版部署到測試 Worker，再讓本機 `index.html` 的 `aiConfig.workerUrl` 指向它。若要切回 Gemini，將 `aiConfig.model` 和 Worker 的 `AI_MODEL` 設回 `gemini-3.5-flash-lite`，並保留 `GEMINI_API_KEY`。
 

@@ -2784,6 +2784,12 @@ function renderUpcoming(){
   renderSection('未來的課程','明天、後天',futureEntries,upcomingFutureExpanded,'toggleUpcomingFuture','明天與後天尚無接下來的課程','future');
 }
 const AI_PROXY_STORAGE_KEY='scheduler_ai_worker_url_v1';
+const AI_PREFERENCES_KEY='scheduler_ai_preferences_v1';
+const AI_MODEL_OPTIONS=[
+ {id:'gpt-6-luna',name:'GPT-6 Luna'},
+ {id:'gemini-3.5-flash-lite',name:'Gemini 3.5 Flash-Lite'}
+];
+const isAiModelOption=value=>AI_MODEL_OPTIONS.some(option=>option.id===value);
 const AI_MAX_HISTORY_TURNS=15;
 const AI_MAX_TOOL_ROUNDS=4;
 let aiMessages=[],aiPanelExpanded=false,aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
@@ -2923,15 +2929,22 @@ function getAiConfig(){
   const raw=$('aiConfig')?.textContent;
   if(raw)fileCfg={...fileCfg,...JSON.parse(raw)};
  }catch{}
- let localOverride='';
- try{localOverride=localStorage.getItem(AI_PROXY_STORAGE_KEY)||''}catch{}
+ let localCfg={},legacyUrl='';
+ try{
+  legacyUrl=localStorage.getItem(AI_PROXY_STORAGE_KEY)||'';
+  localCfg=JSON.parse(localStorage.getItem(AI_PREFERENCES_KEY))||{};
+ }catch{}
  const fileUrl=normalizeWorkerUrl(fileCfg.workerUrl);
- const localUrl=normalizeWorkerUrl(localOverride);
+ const localUrl=normalizeWorkerUrl(localCfg.workerUrl??legacyUrl);
+ const defaultModel=typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gpt-6-luna';
+ const modelOverride=isAiModelOption(localCfg.model)?localCfg.model:'';
  return {
   workerUrl:fileUrl||localUrl,
   fromFile:Boolean(fileUrl),
   localUrl,
-  model:typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():'gpt-6-luna'
+  defaultModel,
+  modelOverride,
+  model:modelOverride||defaultModel
  };
 }
 function resetAiChat(shouldRender=true){
@@ -3690,7 +3703,7 @@ function formatAiText(text){
  closeList();
  return html||'<p>（無回覆內容）</p>';
 }
-async function callAiProxy(payload,signal){
+async function callAiProxy(payload,signal,cfg=getAiConfig()){
  const controller=new AbortController();
  let timer;
  const cancelled=new Promise((_,reject)=>{
@@ -3703,11 +3716,10 @@ async function callAiProxy(payload,signal){
   reject(Error('AI 請求超過 45 秒未完成，可能是登入驗證或 AI 服務無回應，請稍後重試。'));
   controller.abort();
  },45000)});
- try{return await Promise.race([callAiProxyOnce(payload,controller.signal),cancelled,timeout])}
+ try{return await Promise.race([callAiProxyOnce(payload,controller.signal,cfg),cancelled,timeout])}
  finally{clearTimeout(timer);controller.abort()}
 }
-async function callAiProxyOnce(payload,signal,retried=false){
- const cfg=getAiConfig();
+async function callAiProxyOnce(payload,signal,cfg,retried=false){
  if(!cfg.workerUrl)throw Error('尚未設定 Cloudflare Workers 代理網址。');
  if(!cloud||!cloudUser||!cloud.getIdToken)throw Error('請先登入共用排課帳號後再使用 AI 助理。');
  const idToken=await cloud.getIdToken(retried);
@@ -3718,7 +3730,7 @@ async function callAiProxyOnce(payload,signal,retried=false){
   body:JSON.stringify({...payload,model:cfg.model}),
   signal
  });
- if(res.status===401&&!retried)return callAiProxyOnce(payload,signal,true);
+ if(res.status===401&&!retried)return callAiProxyOnce(payload,signal,cfg,true);
  const data=await res.json().catch(()=>({}));
  if(!res.ok)throw Error(data?.error||'AI 代理回應錯誤（HTTP '+res.status+'）。');
  if(cfg.model==='gpt-6-luna'&&data.model!==cfg.model)throw Error('代理尚未回傳 GPT-6 Luna，請更新 Cloudflare Worker 後再試。');
@@ -3777,7 +3789,7 @@ async function askAi(question,{retryIndex=-1}={}){
     contents,
     tools:aiToolDeclarations,
     generationConfig:{temperature:0,maxOutputTokens:512}
-   },aiAbortController.signal);
+   },aiAbortController.signal,cfg);
    if(data?.usageMetadata?.totalTokenCount)totalTokens+=data.usageMetadata.totalTokenCount;
    const candidate=data?.candidates?.[0];
    const parts=candidate?.content?.parts||[];
@@ -3844,11 +3856,12 @@ function openAiProxyModal(){
  const body='<form class="form" data-ai-proxy-form>'+
   '<p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">'+e(sourceNote)+'</p>'+
   field('Cloudflare Workers 代理網址','<input name="workerUrl" type="url" value="'+e(cfg.workerUrl)+'" placeholder="https://scheduler-ai-proxy.你的帳號.workers.dev"'+(cfg.fromFile?' readonly':'')+'>'+(cfg.fromFile?'<small>由 index.html 的 aiConfig 統一管理。</small>':'<small>僅儲存在這台裝置供搶先測試，詳見專案內的 AI_PROXY.md。</small>'))+
-  '<div id="aiProxyTestResult" class="hint" hidden></div>'+
+  field('AI 模型','<select name="model">'+options(AI_MODEL_OPTIONS,cfg.modelOverride,'使用網站預設（'+e(AI_MODEL_OPTIONS.find(option=>option.id===cfg.defaultModel)?.name||cfg.defaultModel)+'）')+'</select><small>此設定只套用於目前瀏覽器，儲存後從下一次提問開始使用。</small>')+
+  '<div id="aiProxyTestResult" class="hint" role="status" hidden></div>'+
   '<div class="actions row">'+
    button('testAiProxy','測試連線','','btn sm')+
    button('close','關閉')+
-   (cfg.fromFile?'':'<button type="submit" class="btn primary">儲存本機測試網址</button>')+
+   '<button type="submit" class="btn primary">儲存設定</button>'+
   '</div></form>';
  openModal('AI 代理設定（方案 A）',body);
 }
@@ -6300,20 +6313,24 @@ document.addEventListener('submit',async ev=>{
  }
  if(form.matches('form[data-ai-proxy-form]')){
   ev.preventDefault();
+  const cfg=getAiConfig();
   const raw=form.elements.namedItem('workerUrl')?.value?.trim()||'';
-  if(raw&&!normalizeWorkerUrl(raw)){
+  const normalized=normalizeWorkerUrl(raw);
+  if(!cfg.fromFile&&raw&&!normalized){
    toast('請輸入有效的 https:// Cloudflare Workers 網址。');
    form.elements.namedItem('workerUrl')?.focus();
    return;
   }
+  const model=form.elements.namedItem('model').value;
   try{
-   const normalized=normalizeWorkerUrl(raw);
-   if(normalized)localStorage.setItem(AI_PROXY_STORAGE_KEY,normalized);
-   else localStorage.removeItem(AI_PROXY_STORAGE_KEY);
+   localStorage.setItem(AI_PREFERENCES_KEY,JSON.stringify({
+    workerUrl:cfg.fromFile?cfg.localUrl:normalized,
+    model:isAiModelOption(model)?model:''
+   }));
   }catch{toast('無法寫入本機瀏覽器儲存空間。');return}
   closeModal();
   renderAiAssistant();
-  toast(raw?'已儲存本機 AI 代理測試網址。':'已清除本機 AI 代理測試網址。');
+  toast('已儲存本機 AI 設定。');
   return;
  }
  if(form.matches('form[data-bulk-students]')){
@@ -6721,9 +6738,16 @@ document.addEventListener('click',ev=>{
  }
  if(act==='testAiProxy'){
   const form=btn.closest('form');
-  const raw=form?.elements.namedItem('workerUrl')?.value?.trim()||'';
-  const url=normalizeWorkerUrl(raw);
-  const box=$('aiProxyTestResult');
+  const urlField=form.elements.namedItem('workerUrl');
+  const modelField=form.elements.namedItem('model');
+  const url=normalizeWorkerUrl(urlField.value);
+  const model=modelField.value||getAiConfig().defaultModel;
+  const box=form.querySelector('#aiProxyTestResult');
+  const showResult=message=>{
+   if(normalizeWorkerUrl(urlField.value)!==url||(modelField.value||getAiConfig().defaultModel)!==model)return;
+   box.textContent=message;
+   box.hidden=false;
+  };
   if(!url){
    if(box){box.textContent='請先輸入有效的 https:// Cloudflare Workers 網址。';box.hidden=false}
    return;
@@ -6733,19 +6757,18 @@ document.addEventListener('click',ev=>{
   fetch(url+'/health').then(async res=>{
    const data=await res.json().catch(()=>({}));
    if(res.ok&&data?.ok){
-    const model=getAiConfig().model;
     const isLuna=model==='gpt-6-luna';
     const providerReady=data.providers?.[isLuna?'openai':'gemini']??data.configured;
-    box.textContent=isLuna&&!data.providers
+    showResult(isLuna&&!data.providers
      ?'已連上 Worker，但此版本不支援 GPT-6 Luna，請更新 ai-proxy/worker.js。'
      :providerReady
       ?'連線成功！模型：'+model+'，代理環境變數已就緒。'
-      :'已連上 Worker，但尚未設定 '+(isLuna?'OPENAI_API_KEY':'GEMINI_API_KEY')+' 或 Firebase 環境變數。';
+      :'已連上 Worker，但尚未設定 '+(isLuna?'OPENAI_API_KEY':'GEMINI_API_KEY')+' 或 Firebase 環境變數。');
    }else{
-    box.textContent='連線異常（HTTP '+res.status+'），請確認已部署 ai-proxy/worker.js。';
+    showResult('連線異常（HTTP '+res.status+'），請確認已部署 ai-proxy/worker.js。');
    }
   }).catch(()=>{
-   if(box)box.textContent='無法連線至該網址，請檢查網址與 Cloudflare Worker 的 ALLOWED_ORIGIN 設定。';
+   showResult('無法連線至該網址，請檢查網址與 Cloudflare Worker 的 ALLOWED_ORIGIN 設定。');
   }).finally(()=>{btn.disabled=false});
   return;
  }
@@ -7082,6 +7105,10 @@ document.addEventListener('click',ev=>{
  }
 });
 document.addEventListener('change',ev=>{
+ if(ev.target.matches('form[data-ai-proxy-form] :is([name="model"],[name="workerUrl"])')){
+  ev.target.form.querySelector('#aiProxyTestResult').hidden=true;
+  return;
+ }
  const input=ev.target;
  if(input.matches('[data-ai-draft-field]')){
   const fieldName=input.dataset.aiDraftField;
