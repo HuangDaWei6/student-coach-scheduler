@@ -12,6 +12,7 @@
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
   calendarView='month';calendarDate=today();calendarFullscreen=false;
+  clearWeekDrag();weekDragSuppressClickUntil=0;
   aiDraft='';aiMessages=[];prompts=[];window.confirm=message=>{prompts.push(message);return true};
   $('workspace').hidden=false;render();
  }
@@ -413,6 +414,38 @@
   const wOther=$('content').querySelector('.weekDayLane:not(.isToday)');
   assert(wHead&&wLane&&wOther,'週檢視表頭與日欄應標記今日');
   assert(getComputedStyle(wLane).backgroundColor!==getComputedStyle(wOther).backgroundColor,'週檢視今日背景色應與他日不同');
+ });
+ await test('Dragging down on week timeline prefills start time and duration',()=>{
+  const date=addDaysIso(today(),10);
+  calendarDate=date;calendarView='week';render();
+  const lane=$('content').querySelector('.weekDayLane[data-date="'+date+'"]');
+  const slot13=lane?.querySelector('.weekHourSlot[data-time="13:00"]');
+  assert(lane&&slot13,'找不到週檢視 13:00 時段格');
+  lane.getBoundingClientRect=()=>({top:0,left:0,right:100,bottom:600,width:100,height:600,x:0,y:0,toJSON(){}});
+  slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
+  document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:285}));
+  const ghost=lane.querySelector('.weekDragGhost');
+  assert(ghost&&ghost.textContent.includes('13:00–15:00'),'拖曳時應顯示起訖時間預覽');
+  document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:285}));
+  assert(!lane.querySelector('.weekDragGhost'),'放開滑鼠後應清除預覽框');
+  const form=$('dialogBody').querySelector('form');
+  assert(!$('overlay').hidden&&form.elements.mode.value==='personal','拖曳放開應開啟預設個教課新增視窗');
+  assert(form.elements.date.value===date,'拖曳應帶入日期');
+  assert(form.elements.time.value==='13:00','拖曳應帶入開始時間 13:00');
+  assert(form.elements.durationMinutes.value==='120','13:00 拖到 15:00 應帶入 120 分鐘（2 小時）');
+  closeModal();
+  weekDragSuppressClickUntil=0;
+  slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
+  document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:560}));
+  document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:560}));
+  assert($('dialogBody').querySelector('form').elements.durationMinutes.value==='240','拖曳超過 4 小時應自動夾在最大時數 240 分鐘');
+  closeModal();
+  weekDragSuppressClickUntil=0;
+  slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
+  document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:260}));
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:260}));
+  assert($('overlay').hidden&&!lane.querySelector('.weekDragGhost'),'按 Escape 應取消拖曳不開視窗');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
