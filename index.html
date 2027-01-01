@@ -88,7 +88,7 @@
 @keyframes updatePulse{0%{box-shadow:0 0 0 0 #e5483b7a}70%{box-shadow:0 0 0 7px #e5483b00}100%{box-shadow:0 0 0 0 #e5483b00}}
 @media(prefers-reduced-motion:reduce){#cloudRefresh.hasUpdate::after{animation:none}}
 .participants{margin:0;padding:0;border:0;min-width:0}.participants legend{font-weight:600;margin-bottom:6px}.participants legend span{color:#cb5353}.participants p{margin:0 0 6px}
-.participantResults{display:grid;gap:3px;max-height:180px;overflow:auto;margin-top:5px;padding:4px;border:1px solid #dfe2eb;border-radius:8px}.participantResults:empty,.selectedStudents:empty{display:none}
+[data-participant-search]{display:block;width:100%;min-width:0;height:44px;color:#343b51;background:white;border:1px solid #d9dce7;border-radius:12px;padding:9px 14px;font-weight:400}[data-participant-search]:focus{outline:2px solid #b5adeb;outline-offset:1px}.participantResults{display:grid;gap:3px;max-height:180px;overflow:auto;margin-top:5px;padding:4px;border:1px solid #dfe2eb;border-radius:8px}.participantResults:empty,.selectedStudents:empty{display:none}
 .participantResults button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}.participantResults p{margin:0;padding:6px 8px}
 .selectedStudents{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.selectedStudent{display:inline-flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}.selectedStudent button{display:grid;place-items:center;flex:none;width:28px;height:28px;border:0;border-radius:5px;background:transparent;color:inherit}.selectedStudent .ico{width:14px;height:14px}
 .layout.overview{grid-template-columns:minmax(0,1fr)}.eventType{display:table;margin:0 0 2px;padding:0 4px;border-radius:3px;background:#ddd8fa;color:#403293}.eventType.group{background:#d5efe5;color:#175c48}.eventType.camp{background:#d7f0fb;color:#0d5c86}
@@ -187,8 +187,8 @@ body.calFullscreenLock{overflow:hidden}
 .eventTime .liveDot{margin-right:3px}
 .eventStart{font-weight:800;color:#2b3248}
 .eventEnd{font-weight:600;color:#555d75}
-.event.pending .eventStart,.weekBlock.pending .eventStart{color:#8f1d28}
-.event.pending .eventEnd,.weekBlock.pending .eventEnd{color:#a8323d}
+.event.pending .eventStart,.weekBlock.pending .eventStart{color:#b4121f}
+.event.pending .eventEnd,.weekBlock.pending .eventEnd{color:#c52a36}
 .eventHead .eventType,.slotGroupHead .eventType{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0 5px;border-radius:99px;font-size:9.5px;font-weight:700;line-height:1.45;white-space:nowrap;flex:none}
 .eventHead .eventTypeChar,.slotGroupHead .eventTypeChar{padding:0 4px;border-radius:4px;font-weight:800;line-height:1.4}
 .slotHeadBadges{display:inline-flex;align-items:center;gap:3px;flex:none}
@@ -205,7 +205,7 @@ body.calFullscreenLock{overflow:hidden}
 .slotCoachPill{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:1.25;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.slotCoachPill.pending{background:#c62f3b}
+.slotCoachPill.pending{background:#d4202f}
 .slotCoachType{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none;line-height:1.35}
 .slotCoachType.group{background:#d5efe5;color:#11543f}
 .slotCoachType.camp{background:#d7f0fb;color:#0d5c86}
@@ -249,7 +249,7 @@ body.calFullscreenLock{overflow:hidden}
 .dayLessonBlock{position:absolute;border:1.5px solid hsl(var(--coach-hue) 56% 74%);border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:7px;background:hsl(var(--coach-hue) 74% 95%);padding:5px 7px;text-align:left;color:#1e233a;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.3;transition:box-shadow .14s ease,border-color .14s ease}
 .dayLessonBlock.compact{padding:2px 6px;gap:0;justify-content:center}
 .dayLessonBlock.compact .dayLessonSub{display:none}
-.dayLessonBlock.pending{border-color:#f0b4b4;border-left-color:#d64550;background:#fff1f1}
+.dayLessonBlock.pending{border-color:#ee8f96;border-left-color:#d4202f;border-left-width:4px;background:#ffdfe1;box-shadow:0 0 0 1px #d4202f33}
 .dayLessonBlock:hover:enabled{filter:none;z-index:5;box-shadow:0 4px 14px #1e233a22;border-color:hsl(var(--coach-hue) 64% 46%)}
 .dayLessonBlock.pending:hover:enabled{border-color:#c23a45}
 .dayLessonBlock.isLive{border-color:#1e9e6f;box-shadow:0 2px 10px #1e9e6f2e}
@@ -465,9 +465,9 @@ body.calFullscreenLock{overflow:hidden}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
 .weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:2;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
 .weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(2 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
-.weekBlock.pending{border-color:#f0b4b4;border-left-color:#d64550;background:#fff1f1}
+.weekBlock.pending{border-color:#ee8f96;border-left-color:#d4202f;border-left-width:4px;background:#ffdfe1;box-shadow:0 0 0 1px #d4202f33}
 .weekBlock.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
-.weekBlock.pending .eventCoachBadge{background:#c62f3b;color:white}
+.weekBlock.pending .eventCoachBadge{background:#d4202f;color:white}
 .weekBlock.slotGroup{background:#f8f8fe;border-color:#dfe2ef;border-left-color:#6254d2}
 .weekBlock.isLive{border-color:#1e9e6f;box-shadow:0 0 0 1px #1e9e6f66}
 .weekBlock.slotGroup.isLive{background:#eefaf4;border-color:#9cdbc0;border-left-color:#1e9e6f}
@@ -2194,7 +2194,7 @@ function renderAnalyticsView(stats,scope,todayStr,colors){
   if(!stats.count)return '<div class="aCard"><div class="aEmpty">此時間區間尚無排課紀錄，切換「全部」或新增課程即可檢視排課總覽。</div></div>';
   const left='<section class="aCard"><div class="aCardHead"><h3>排課結構與執行狀態</h3><span class="aSub">共 '+stats.count+' 堂 · '+formatHours(stats.totalMinutes)+' 小時</span></div><div class="stackList">'+
    '<div class="stackBlock"><div class="stackLabel"><span>課程類型分佈</span><span>個教 '+personalPct+'% · 團課 '+groupPct+'%</span></div><div class="stackBar"><i style="width:'+personalPct+'%;background:#6a5cd8"></i><i style="width:'+groupPct+'%;background:#2aa583"></i></div><div class="stackLegend"><span><i style="background:#6a5cd8"></i>個教 '+stats.personalCount+' 堂（'+formatHours(stats.personalMinutes)+'h）</span><span><i style="background:#2aa583"></i>團體課 '+stats.groupCount+' 堂（'+formatHours(stats.groupMinutes)+'h'+(stats.groupCount?'，均 '+avgGroupSize+' 人':'')+'）</span></div></div>'+
-   '<div class="stackBlock"><div class="stackLabel"><span>教練指派狀態</span><span>指派率 '+assignedPct+'%</span></div><div class="stackBar"><i style="width:'+assignedPct+'%;background:#2aa583"></i><i style="width:'+(100-assignedPct)+'%;background:#e2af43"></i></div><div class="stackLegend"><span><i style="background:#2aa583"></i>已指派 '+stats.assignedCount+' 堂</span><span><i style="background:#e2af43"></i>待確認 '+stats.pendingCount+' 堂'+(stats.pendingCount?' '+button('filterPending','立即查看','','link'):'')+'</span></div></div>'+
+   '<div class="stackBlock"><div class="stackLabel"><span>教練指派狀態</span><span>指派率 '+assignedPct+'%</span></div><div class="stackBar"><i style="width:'+assignedPct+'%;background:#2aa583"></i><i style="width:'+(100-assignedPct)+'%;background:#dc2f3f"></i></div><div class="stackLegend"><span><i style="background:#2aa583"></i>已指派 '+stats.assignedCount+' 堂</span><span><i style="background:#dc2f3f"></i>待確認 '+stats.pendingCount+' 堂'+(stats.pendingCount?' '+button('filterPending','立即查看','','link'):'')+'</span></div></div>'+
    '<div class="stackBlock"><div class="stackLabel"><span>課程執行進度</span><span>未來 '+upcomingPct+'%</span></div><div class="stackBar"><i style="width:'+pastPct+'%;background:#9aa3ba"></i><i style="width:'+todayPct+'%;background:#d98a1c"></i><i style="width:'+upcomingPct+'%;background:#584bcc"></i></div><div class="stackLegend"><span><i style="background:#9aa3ba"></i>已結束 '+stats.pastCount+' 堂（'+formatHours(stats.pastMinutes)+'h）</span><span><i style="background:#d98a1c"></i>今日 '+stats.todayCount+' 堂</span><span><i style="background:#584bcc"></i>未來 '+stats.upcomingCount+' 堂（'+formatHours(stats.upcomingMinutes)+'h）</span></div></div>'+
   '</div></section>';
   const seriesPct=pct(stats.seriesCount,stats.count);
@@ -4370,7 +4370,7 @@ function renderContent(){
  const colors=coachColors();
  const visibleCoaches=new Map(rows.filter(s=>s.coachId).map(s=>[s.coachId,coachName(s)]));
  const legend=[...visibleCoaches].map(([id,name])=>'<span>'+coachSwatch(colors.get(id))+e(name)+'</span>').join('')+
-  (rows.some(s=>!s.coachId)?'<span><i style="background:#e2af43"></i>待確認</span>':'');
+  (rows.some(s=>!s.coachId)?'<span><i style="background:#dc2f3f"></i>待確認</span>':'');
  const idleCoachCount=cal&&calendarView==='day'&&!filters.coach?db.coaches.filter(c=>!rows.some(s=>s.coachId===c.id)).length:0;
  const idleToggleBtn=cal&&calendarView==='day'&&(idleCoachCount>0||dayShowIdleCoaches)
   ?button('toggleIdleCoaches',dayShowIdleCoaches?'隱藏無課教練':'顯示無課教練 (+'+idleCoachCount+')','','btn sm idleToggleBtn','aria-pressed="'+dayShowIdleCoaches+'"'):'';
