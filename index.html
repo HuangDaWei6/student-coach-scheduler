@@ -1362,7 +1362,7 @@ function saveUpdateDrafts(){
  }
  const form=captureUpdateForm($('side').querySelector('form'));
  if(form)side.push({key:$('side').dataset.draftKey||sideDraftKey(),form,mode:createScheduleType,pattern:createGroupPattern,overrides:[...campDateOverrides],extras:[...campExtraDates]});
- const payload={version:1,side,modal:captureUpdateForm($('dialogBody').querySelector('form[data-group],form[data-bulk-students]')),tab,groupMode,createScheduleType,createGroupPattern,sideFormOpen,allowBackfill,overrides:[...campDateOverrides],extras:[...campExtraDates],aiDraft,aiMessages,aiPanelExpanded};
+ const payload={version:1,side,modal:captureUpdateForm($('dialogBody').querySelector('form[data-group],form[data-bulk-students]')),tab,groupMode,createScheduleType,createGroupPattern,sideFormOpen,allowBackfill,overrides:[...campDateOverrides],extras:[...campExtraDates]};
  const raw=JSON.stringify(payload),key=updateDraftKey();
  sessionStorage.setItem(key,raw);
  if(sessionStorage.getItem(key)!==raw)throw Error('Draft storage failed');
@@ -1414,7 +1414,6 @@ function restoreUpdateDrafts(){
  createScheduleType=saved.createScheduleType;createGroupPattern=saved.createGroupPattern;
  campDateOverrides=new Map(saved.overrides);campExtraDates=new Set(saved.extras);
  for(const [key,draft] of drafts)sideDrafts.set(key,draft);
- aiDraft=saved.aiDraft;aiMessages=saved.aiMessages;aiPanelExpanded=saved.aiPanelExpanded;
  delete $('side').dataset.draftKey;$('side').replaceChildren();render();renderAiAssistant();
  if(saved.modal){
   const form=rebuildUpdateForm(saved.modal);
@@ -1422,7 +1421,7 @@ function restoreUpdateDrafts(){
   $('dialogBody').replaceChildren(form);
  }
  sessionStorage.removeItem(updateDraftKey());
- return saved.side.length>0||!!saved.modal||!!saved.aiDraft||saved.aiMessages.some(msg=>msg.drafts?.some(d=>d.status==='pending'));
+ return saved.side.length>0||!!saved.modal;
 }
 function reloadLatestApp(targetHash=''){
  try{saveUpdateDrafts()}catch{toast('無法保存草稿，已暫停更新，請先儲存內容後重試。');return false}
@@ -1455,7 +1454,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(cloudRead!==request||saving)return;
   if(versionResult.hasUpdate){
    reloading=reloadLatestApp(versionResult.hash);
-   if(reloading)toast('草稿已自動保存，正在更新程式…');
+   if(reloading)toast('表單草稿已自動保存，正在更新程式…');
    return;
   }
   if(!cloudResult.ok)throw cloudResult.err;
@@ -2885,6 +2884,7 @@ const isAiModelOption=value=>AI_MODEL_OPTIONS.some(option=>option.id===value);
 const aiModelDisplayName=model=>AI_MODEL_OPTIONS.find(option=>option.id===model)?.name||model;
 const AI_MAX_HISTORY_TURNS=15;
 const AI_MAX_TOOL_ROUNDS=4;
+let aiModelOverride='';
 let aiMessages=[],aiPanelExpanded=false,aiThreadExpanded=true,aiLoading=false,aiLoadingAfterIdx=-1,aiDraft='',aiAbortController=null,aiLastCreatedLessonIds=[];
 const aiQuickPrompts=[
  ['今日與明日課況','整理今明兩天課程重點'],
@@ -3030,14 +3030,13 @@ function getAiConfig(){
  const fileUrl=normalizeWorkerUrl(fileCfg.workerUrl);
  const localUrl=normalizeWorkerUrl(localCfg.workerUrl??legacyUrl);
  const defaultModel=typeof fileCfg.model==='string'&&fileCfg.model.trim()?fileCfg.model.trim():AI_DEFAULT_MODEL;
- const modelOverride=isAiModelOption(localCfg.model)?localCfg.model:'';
  return {
   workerUrl:fileUrl||localUrl,
   fromFile:Boolean(fileUrl),
   localUrl,
   defaultModel,
-  modelOverride,
-  model:modelOverride||defaultModel
+  modelOverride:aiModelOverride,
+  model:aiModelOverride||defaultModel
  };
 }
 function resetAiChat(shouldRender=true){
@@ -3950,7 +3949,7 @@ function openAiProxyModal(){
  const body='<form class="form" data-ai-proxy-form>'+
   '<p class="muted" style="margin:0;font-size:12.5px;line-height:1.55">'+e(sourceNote)+'</p>'+
   field('Cloudflare Workers 代理網址','<input name="workerUrl" type="url" value="'+e(cfg.workerUrl)+'" placeholder="https://scheduler-ai-proxy.你的帳號.workers.dev"'+(cfg.fromFile?' readonly':'')+'>'+(cfg.fromFile?'<small>由 index.html 的 aiConfig 統一管理。</small>':'<small>僅儲存在這台裝置供搶先測試，詳見專案內的 AI_PROXY.md。</small>'))+
-  field('AI 模型','<select name="model">'+options(AI_MODEL_OPTIONS,cfg.modelOverride,'使用網站預設（'+e(aiModelDisplayName(cfg.defaultModel))+'）')+'</select><small>此設定只套用於目前瀏覽器，儲存後從下一次提問開始使用。</small>')+
+  field('AI 模型','<select name="model">'+options(AI_MODEL_OPTIONS,cfg.modelOverride,'使用網站預設（'+e(aiModelDisplayName(cfg.defaultModel))+'）')+'</select><small>從下一次提問開始使用；重新載入頁面後會恢復網站預設並清空對話。</small>')+
   '<div id="aiProxyTestResult" class="hint" role="status" hidden></div>'+
   '<div class="actions row">'+
    button('testAiProxy','測試連線','','btn sm')+
@@ -5803,17 +5802,18 @@ function auditActorHtml(row){
 function auditTimeLabel(at){
  return at?.toLocaleString('zh-TW',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})||'時間待確認';
 }
-function auditHistoryEvents(item,excludeCurrent=false){
- if(item.t!=='lesson'||!item.ids?.length)return [];
- const ids=new Set(item.ids),events=[];
+function auditHistoryEvents(items,excludeShown=false){
+ const ids=new Set(items.flatMap(item=>item.t==='lesson'?item.ids||[]:[]));
+ if(!ids.size)return [];
+ const shown=excludeShown?new Set(items):null,events=[];
  for(const row of auditState?.loadedRows||[])for(const other of row.items||[]){
-  if((!excludeCurrent||other!==item)&&other.t==='lesson'&&other.ids?.some(id=>ids.has(id)))events.push({row,item:other});
+  if(!shown?.has(other)&&other.t==='lesson'&&other.ids?.some(id=>ids.has(id)))events.push({row,item:other});
  }
  return events.sort((a,b)=>(a.row.revision??0)-(b.row.revision??0)||(a.row.at?.getTime()||0)-(b.row.at?.getTime()||0));
 }
 function auditHistory(item){
  if(item.t!=='lesson'||!item.ids?.length)return '';
- const events=auditHistoryEvents(item);
+ const events=auditHistoryEvents([item]);
  return '<details class="auditHistory"><summary>'+(item.ids.length>1?'批次':'課程')+'歷程 · '+events.length+' 筆</summary><p class="auditItemNote">已載入紀錄，由舊到新；可載入更多。批次包含所選課程的交集。</p><ol>'+events.map(v=>'<li><div class="auditHistoryMeta">'+auditBadge(v.item)+' '+e(auditTimeLabel(v.row.at))+auditActorHtml(v.row)+'</div>'+auditLessonHtml(v.item,false)+'</li>').join('')+'</ol></details>';
 }
 function auditRowHtml(row){
@@ -5875,10 +5875,10 @@ function auditWeekFacts(item,slot,students=auditWeekStudentNames(item)){
  return (name?'<p class="auditWeekName">'+e(name)+'</p>':'')+(tags.length?'<div class="auditWeekTags">'+tags.map(tag=>'<span class="auditLessonTag">'+e(tag)+'</span>').join('')+'</div>':'')+auditWeekStudentLine(students)+
   (fields.has('備註')?'<p class="auditWeekNote">備註：'+e(fields.get('備註'))+'</p>':'');
 }
-function auditWeekHistory(item){
- const events=auditHistoryEvents(item,true);
+function auditWeekHistory(cards){
+ const events=auditHistoryEvents(cards.map(card=>card.item),true);
  if(!events.length)return '';
- return '<details class="auditWeekHistory"><summary>'+(item.ids.length>1?'相關批次歷程':'其他課程歷程')+' · '+events.length+' 筆</summary><ol>'+events.map(({item,row})=>{
+ return '<details class="auditWeekHistory"><summary>其他歷程 · '+events.length+' 筆</summary><ol>'+events.map(({item,row})=>{
   const slot=auditCalendarSlots(item)[0];
   const time=slot?'<p>'+(item.n>1?'代表時段：':'')+e(slot.previous?auditSlotRange(slot.previous)+' → '+auditSlotRange(slot):auditSlotRange(slot))+'</p>':'';
   const batch=item.n>1?'<p>批次 '+e(item.n)+' 堂'+(item.range?' · '+e(item.range):'')+'</p>':'';
@@ -5898,7 +5898,7 @@ function auditWeekEntryHtml(card,batchCards,overlap=false){
  const badge=auditBadge(item,true);
  const action=overlap?'<button type="button" class="auditWeekEntryPick" data-audit-entry-pick="'+e(card.key)+'" aria-label="'+e((AUDIT_VERBS[item.a]||item.a)+'課程 '+auditSlotRange(slot))+'">'+badge+'</button>':badge;
  return '<div class="auditWeekMeta">'+auditActorHtml(row)+'<p>操作時間：'+e(auditTimeLabel(row.at))+'</p></div>'+
-  action+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot,students)+batch+batchList+auditWeekHistory(item);
+  action+'<h4 class="auditWeekSlot">'+e(auditSlotRange(slot))+'</h4>'+previous+name+auditWeekFacts(item,slot,students)+batch+batchList;
 }
 function auditShowWeekDetail(key,scroll=false){
  const state=auditState,card=state.weekCards?.get(key),detail=$('auditWeekDetail');
@@ -5925,9 +5925,10 @@ function auditShowWeekDetail(key,scroll=false){
   detail.classList.toggle('hasOverlap',overlap);
   const orders=new Map(state.weekEvents.map((event,index)=>[event.eventKey,index]));
   const entry=c=>auditWeekEntryHtml(c,state.weekEvents[orders.get(c.eventKey)]?.cards,overlap);
-  detail.innerHTML=overlap?'<p class="auditWeekOverlapTitle">重疊異動（'+group.cards.length+' 筆）</p><ol class="auditWeekEntries">'+
+  const entries=overlap?'<p class="auditWeekOverlapTitle">重疊異動（'+group.cards.length+' 筆）</p><ol class="auditWeekEntries">'+
    [...group.cards].sort((a,b)=>orders.get(a.eventKey)-orders.get(b.eventKey)||a.slot.start-b.slot.start).map(c=>
    '<li class="auditWeekEntry" data-audit-detail-card="'+e(c.key)+'">'+entry(c)+'</li>').join('')+'</ol>':entry(card);
+  detail.innerHTML=entries+auditWeekHistory(group.cards);
   detail.scrollTop=0;
  }
  let entry;

@@ -13,7 +13,7 @@
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
   calendarView='month';calendarDate=today();calendarFullscreen=false;
   clearWeekDrag();weekDragSuppressClickUntil=0;
-  aiDraft='';aiMessages=[];prompts=[];window.confirm=message=>{prompts.push(message);return true};
+  aiDraft='';aiMessages=[];aiModelOverride='';aiPanelExpanded=false;prompts=[];window.confirm=message=>{prompts.push(message);return true};
   $('workspace').hidden=false;render();
  }
  async function test(name,fn){
@@ -22,8 +22,9 @@
  const click=act=>{const button=document.querySelector('[data-act="'+act+'"]');assert(button,'找不到按鈕 '+act);button.click()};
  const type=(control,value)=>{control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}))};
  function edit(item){openModal('測試編輯',makeForm('schedules',item));const form=$('dialogBody').querySelector('form');form.dataset.baseRecord=JSON.stringify(item);return form}
- await test('AI 代理可測試並儲存模型，切換後沿用對話',async()=>{
+ await test('AI 模型只在目前頁面生效，切換後沿用對話',async()=>{
   const saved=localStorage.getItem(AI_PREFERENCES_KEY),fetchBefore=window.fetch;
+  const legacy=JSON.stringify({model:'gpt-6-luna',workerUrl:'https://local-proxy.example'});
   const form=()=>document.querySelector('[data-ai-proxy-form]');
   const model=()=>form().elements.namedItem('model');
   const select=value=>{
@@ -33,9 +34,10 @@
   const requests=[];
   const respond=data=>({ok:true,status:200,json:async()=>data});
   try{
-   localStorage.removeItem(AI_PREFERENCES_KEY);
+   localStorage.setItem(AI_PREFERENCES_KEY,legacy);
    const initial=getAiConfig().model;
-   assert(initial==='gemini-3.5-flash-lite','未選擇模型時應使用 Gemini');
+   assert(initial==='gemini-3.5-flash-lite','載入後不應沿用先前儲存的模型');
+   assert(getAiConfig().localUrl==='https://local-proxy.example','本機代理網址應保留');
    openAiProxyModal();
    assert(form().elements.namedItem('workerUrl').readOnly,'共用代理網址不應可編輯');
    assert(model().value===''&&[...model().options].some(o=>o.value==='@cf/openai/gpt-oss-20b'),'缺少網站預設或 Workers AI 選項');
@@ -76,6 +78,7 @@
    assert($('aiAssistant').querySelector('.aiModelSuffix').textContent.trim()==='· gpt-oss-20b（Cloudflare）','狀態標籤應顯示模型名稱而非 API ID');
    await askAi('還有別的嗎？');
    assert(requests[3].model==='@cf/openai/gpt-oss-20b','送出的請求未使用 gpt-oss-20b');
+   assert(localStorage.getItem(AI_PREFERENCES_KEY)===legacy,'切換模型不應寫入瀏覽器儲存');
    openAiProxyModal();
    select('');
    form().requestSubmit();
@@ -142,7 +145,7 @@
   assert(drafts[0].status==='stale'&&db.schedules.length===2,'changed batch was partially deleted');
   assert(!prepare().ok&&drafts.length===1,'changed query still generated a draft');
  });
- await test('Auto-save restores active, hidden, modal and AI drafts without submitting records',()=>{
+ await test('Auto-save restores forms without carrying over the AI chat or submitting records',()=>{
   cloudUser='draft-test';const original=JSON.stringify(db);
   click('selectCreateMode');const side=$('side').querySelector('form');
   type(side.elements.notes,'unfinished');addParticipant(side,db.students[0]);
@@ -150,11 +153,14 @@
   const item=lesson('editing');db.schedules=[item];const modal=edit(item);type(modal.elements.notes,'edit draft');
   aiDraft='unsent';aiMessages=[{role:'assistant',drafts:[{id:'pending',status:'pending'}]}];
   saveUpdateDrafts();const key=updateDraftKey();assert(sessionStorage.getItem(key),'missing backup');
+  const backup=JSON.parse(sessionStorage.getItem(key));
+  assert(!('aiMessages' in backup)&&!('aiDraft' in backup),'AI chat was saved in the update backup');
+  sessionStorage.setItem(key,JSON.stringify({...backup,aiDraft,aiMessages,aiPanelExpanded:true}));
   reset();cloudUser='draft-test';db.schedules=[item];
   assert(restoreUpdateDrafts(),'nothing restored');
   assert($('side').querySelector('[name="name"]').value==='new student','active form lost');
   assert($('dialogBody').querySelector('[name="notes"]').value==='edit draft','modal lost');
-  assert(aiDraft==='unsent'&&aiMessages[0].drafts[0].status==='pending','AI lost');
+  assert(!aiDraft&&!aiMessages.length&&!aiPanelExpanded,'legacy AI chat was restored');
   closeModal();click('overview');const restored=$('side').querySelector('form');
   assert(restored.elements.notes.value==='unfinished','hidden draft lost');
   assert(new FormData(restored).get('participantId')==='s1','student lost');
@@ -464,6 +470,27 @@
   assert($('auditPrevEvent').getAttribute('aria-disabled')==='true','沒有更早異動時應停在邊界');
   $('auditAction').value='delete';$('auditAction').dispatchEvent(new Event('change'));await settle();
   assert(cards().length===1&&cards()[0].classList.contains('delete')&&!$('auditWeekOther').textContent.includes('學生甲'),'動作篩選未排除同單其他動作');
+ });
+ await test('重疊異動的其他歷程不重複列出同組紀錄',async()=>{
+  cloudAdmin=true;cloudUser='admin';
+  const date='2027-01-21',at=new Date(2027,0,2,0,14);
+  const slot=(date,time)=>({date,time,minutes:120,name:'團體班',coach:'小白'});
+  const created={t:'lesson',a:'create',ids:['l1','l2'],n:2,slots:[slot(date,'09:00')]};
+  const edited={t:'lesson',a:'update',ids:['l1'],slots:[slot(date,'09:00')],ch:[{f:'教練',from:'',to:'小白'}]};
+  const outside={t:'lesson',a:'update',ids:['l1','l2'],n:2,slots:[slot('2027-01-29','14:00')],ch:[{f:'備註',from:'',to:'補充備註'}]};
+  const unrelated={...outside,ids:['other'],ch:[{f:'備註',from:'',to:'無關課程'}]};
+  cloud={listAuditLogs:async ({cursor})=>cursor?
+   {done:true,rows:[{at,revision:3,items:[outside,unrelated]}]}:
+   {done:false,cursor:'next',rows:[{at,revision:1,items:[created]},{at,revision:2,items:[edited]}]}};
+  openAuditLog();await settle();
+  const detail=()=>$('auditWeekDetail');
+  assert(detail().querySelectorAll('ol.auditWeekEntries > li').length===2&&detail().textContent.includes('小白'),'應顯示新增與修改兩筆同時段的異動');
+  assert(!detail().querySelector('.auditWeekHistory'),'其他歷程不應重複顯示清單內的新增與修改');
+  $('auditMore').click();await settle();
+  const histories=detail().querySelectorAll('.auditWeekHistory'),history=histories[0];
+  assert(histories.length===1&&history.previousElementSibling.matches('.auditWeekEntries'),'未顯示在清單的歷程應在底部合併一處');
+  assert(!history.open&&history.querySelector('summary').textContent==='其他歷程 · 1 筆','跨批次共用的同一筆歷程應只算一次，並預設收合');
+  assert(history.querySelectorAll('li').length===1&&history.textContent.includes('補充備註')&&!history.textContent.includes('無關課程'),'不應只依操作時間或課名判定相關紀錄');
  });
  await test('今日操作預設及再次按今天都跳到最早異動，向右載入較新的紀錄',async()=>{
   cloudAdmin=true;cloudUser='admin';

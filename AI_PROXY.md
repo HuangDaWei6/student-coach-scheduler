@@ -57,9 +57,9 @@
      "model": "gemini-3.5-flash-lite"
    }
    ```
-2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。教練可在「代理設定」切換 GPT-6 Luna、Gemini 3.5 Flash-Lite 或 gpt-oss-20b；選擇只儲存在目前瀏覽器，共用網址與網站預設不受影響。
+2. 填入你的 Worker 網址並推送到 GitHub Pages，所有授權教練登入後即可直接在頁面最上方使用 AI助理，**無需個別設定任何金鑰**。教練可在「代理設定」切換 GPT-6 Luna、Gemini 3.5 Flash-Lite 或 gpt-oss-20b；選擇只在目前頁面生效，重新載入後會恢復網站預設。
 
-> **搶先測試**：可以先將新版部署到測試 Worker，再讓本機 `index.html` 的 `aiConfig.workerUrl` 指向它。若已儲存其他模型，可在「代理設定」選擇「使用網站預設（Gemini 3.5 Flash-Lite）」。
+> **搶先測試**：可以先將新版部署到測試 Worker，再讓本機 `index.html` 的 `aiConfig.workerUrl` 指向它。
 
 ### 對話記憶更新
-AI 助理每次會附上最近 15 輪完整對話。套用此版本時，請依步驟 2 同步重新部署 `ai-proxy/worker.js`，將代理的訊息上限更新為 38；舊版代理的 20 則上限無法容納完整歷史。GitHub Pages 更新不會自動部署 Cloudflare Worker。對話仍只保留於目前頁面，重新整理或清空對話後會重置。
+AI 助理每次會附上最近 15 輪完整對話。套用此版本時，請依步驟 2 同步重新部署 `ai-proxy/worker.js`，將代理的訊息上限更新為 38；舊版代理的 20 則上限無法容納完整歷史。GitHub Pages 更新不會自動部署 Cloudflare Worker。對話、未送出的提示文字和 AI 排課草稿只保留在目前頁面；重新整理、程式更新或清空對話後會重置。
