@@ -1849,10 +1849,7 @@ function makeForm(group,item,draft=null){
   }
   const editIsCamp=groupClass&&!!item&&isCampClass(item);
   if(groupClass&&item){
-   body+='<div class="field"><span>班別類型</span><div class="modePicker" role="group" aria-label="選擇團體課班別類型">'+
-    '<button type="button" class="modeChoice'+(!editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="regular" aria-pressed="'+(!editIsCamp)+'">常態班</button>'+
-    '<button type="button" class="modeChoice group'+(editIsCamp?' active':'')+'" data-act="selectEditGroupType" data-group-type="camp" aria-pressed="'+editIsCamp+'">育樂營</button>'+
-   '</div><input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'"></div>';
+   body+='<input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'">';
   }
   const date=s.date||(isCampCreate?defaultCampMonday():today());
   const durVal=lessonDuration(s);
