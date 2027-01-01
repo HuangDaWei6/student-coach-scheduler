@@ -1845,7 +1845,8 @@ function makeForm(group,item,draft=null){
   }else{
    body+='<input type="hidden" name="mode" value="'+(groupClass?'group':'personal')+'">';
   }
-  if(groupClass)body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
+  if(!item)body+='<label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0 0 12px;cursor:pointer"><input type="checkbox" name="allowBackfill" data-backfill-toggle'+(allowBackfill?' checked':'')+' style="width:auto;margin:0;flex:none"><span style="white-space:nowrap">補建立課程（允許選擇過去的日期與時間）</span></label>';
+   if(groupClass)body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
   body+='<fieldset class="participants"><legend>參加學生</legend><input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" aria-label="搜尋學生" placeholder="點選選單或輸入姓名搜尋">'+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
@@ -1866,7 +1867,7 @@ function makeForm(group,item,draft=null){
   if(groupClass&&item){
    body+='<input type="hidden" name="groupType" value="'+(editIsCamp?'camp':'regular')+'">';
   }
-  if(!item)body+='<label class="field" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="allowBackfill" data-backfill-toggle'+(allowBackfill?' checked':'')+' style="width:auto"><span>補建立課程（允許選擇過去的日期與時間）</span></label>';
+  
    const date=s.date||(isCampCreate?defaultCampMonday():today());
   const durVal=lessonDuration(s);
   const durLabel=legacyDuration(durVal)?'保留原時數（'+durationLabel(durVal)+'）':durationLabel(durVal);
