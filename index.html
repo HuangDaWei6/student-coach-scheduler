@@ -2550,9 +2550,10 @@ function renderUpcoming(){
  });
  soonEntries.sort((a,b)=>Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
  futureEntries.sort((a,b)=>a.s.date.localeCompare(b.s.date)||Number(!!a.win.untimed)-Number(!!b.win.untimed)||a.win.startMs-b.win.startMs);
- const ongoingCount=currentEntries.filter(item=>item.win.state==='ongoing').length;
+ const ongoingCount=currentEntries.filter(item=>item.s.date===todayStr&&item.win.state==='ongoing').length;
+ const endedCount=currentEntries.filter(item=>item.win.state==='past').length;
  const summary=(ongoingCount?'<span class="upcomingPill live"><i class="liveDot"></i>進行中 '+ongoingCount+' 堂</span>':'')+
-  '<span class="analyticsScope">目前 '+currentEntries.length+' 堂</span>'+
+  '<span class="analyticsScope">已結束 '+endedCount+' 堂</span>'+
   '<span class="'+(soonEntries.length?'upcomingPill today':'analyticsScope')+'">即將到來 '+soonEntries.length+' 堂</span>'+
   '<span class="analyticsScope">明後天 '+futureEntries.length+' 堂</span>';
  const jumpBtn='<button type="button" class="btn sm liveJumpBtn" data-act="jumpTodayTimeline" title="在時間軸看今日" aria-label="在時間軸看今日">'+icon('calendar')+'<span class="liveJumpFull">在時間軸看今日</span><span class="liveJumpShort">今日</span></button>';
