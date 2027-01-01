@@ -5339,16 +5339,17 @@ function auditRowHtml(row){
  return '<article class="auditCard"><div class="auditCardHead"><div><span class="auditActor">'+e(row.email||row.uid||'')+'</span><strong>'+e(row.summary||'資料異動')+'</strong></div><div class="auditTime">'+e(when)+(row.parts>1?'<span>第 '+e(row.part)+' / '+e(row.parts)+' 段</span>':'')+'</div></div>'+items+'</article>';
 }
 async function loadAuditRows(reset){
- if(!auditState||auditState.loading)return;
+ if(!auditState)return;
+ if(auditState.loading){if(reset)auditState.reload=true;return}
  const state=auditState,user=cloudUser;
- const list=$('auditList'),more=$('auditMore'),status=$('auditStatus'),search=$('auditSearch');
+ const list=$('auditList'),more=$('auditMore'),status=$('auditStatus');
  if(!list)return;
  if(reset){
   const from=$('auditFrom').value,to=$('auditTo').value;
   if(from&&to&&from>to){status.textContent='開始日期不可晚於結束日期。';return}
-  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
+  Object.assign(state,{cursor:null,done:false,rows:[],loadedRows:[],scanned:0,reload:false,filters:{from,to,account:$('auditAccount').value.trim().toLowerCase(),action:$('auditAction').value,type:$('auditType').value}});
  }
- state.loading=true;more.disabled=true;search.disabled=true;status.textContent='載入中…';
+ state.loading=true;more.disabled=true;status.textContent='載入中…';
  try{
   const {from,to,account,action,type}=state.filters;
   const page=await cloud.listAuditLogs({from,to,cursor:state.cursor});
@@ -5368,7 +5369,8 @@ async function loadAuditRows(reset){
  }catch(err){
   if(state===auditState){status.textContent=err?.code==='permission-denied'?'沒有查看操作紀錄的權限。':'無法載入操作紀錄，請重新查詢。';more.hidden=true}
  }finally{
-  state.loading=false;more.disabled=false;search.disabled=false;
+  state.loading=false;more.disabled=false;
+  if(state===auditState&&state.reload&&$('auditList')){state.reload=false;loadAuditRows(true)}
  }
 }
 function syncAuditDates(){
@@ -5378,8 +5380,8 @@ function syncAuditDates(){
 }
 function openAuditLog(){
  if(!cloudAdmin||!cloud)return;
- auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,accounts:new Map()};
- openModal('操作紀錄','<div class="auditHero"><span class="auditPrivate">私人管理紀錄 · 僅限您的帳號</span><h3>每一次異動，都有跡可循</h3><p>查看誰在什麼時候更動資料，展開紀錄即可對照修改前後內容。</p></div><div class="auditFilters"><label>開始日期<input type="date" id="auditFrom"></label><label>結束日期<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div><div class="auditToolbar"><div class="row"><button class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button></div><div class="row"><button class="btn sm" id="auditReset" type="button">清除條件</button><button class="btn primary sm" id="auditSearch" type="button">查詢紀錄</button></div></div><div id="auditList" aria-live="polite"></div><div class="auditFoot"><span id="auditStatus" role="status"></span><button class="btn sm" type="button" id="auditMore" hidden>載入更多紀錄</button></div><p class="auditItemNote">每次讀取最多 50 筆；帳號、動作與對象會篩選已讀取的紀錄。帳號選單列出已讀取紀錄中的操作者，可載入更多擴充選項。僅記錄功能上線後的操作。</p>',null,true);
+ auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,reload:false,accounts:new Map()};
+ openModal('操作紀錄','<div class="auditHero"><span class="auditPrivate">私人管理紀錄 · 僅限您的帳號</span><h3>每一次異動，都有跡可循</h3><p>查看誰在什麼時候更動資料，展開紀錄即可對照修改前後內容。</p></div><div class="auditFilters"><label>開始日期<input type="date" id="auditFrom"></label><label>結束日期<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div><div class="auditToolbar"><div class="row"><button class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button></div><div class="row"><button class="btn sm" id="auditReset" type="button">清除條件</button></div></div><div id="auditList" aria-live="polite"></div><div class="auditFoot"><span id="auditStatus" role="status"></span><button class="btn sm" type="button" id="auditMore" hidden>載入更多紀錄</button></div><p class="auditItemNote">每次讀取最多 50 筆；帳號、動作與對象會篩選已讀取的紀錄。帳號選單列出已讀取紀錄中的操作者，可載入更多擴充選項。僅記錄功能上線後的操作。</p>',null,true);
  $('dialogBody').querySelectorAll('[data-audit-days]').forEach(btn=>btn.addEventListener('click',()=>{
   const end=new Date(),start=new Date();start.setDate(start.getDate()-Number(btn.dataset.auditDays)+1);
   const date=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -5396,8 +5398,9 @@ function openAuditLog(){
  for(const id of ['auditFrom','auditTo'])$(id).addEventListener('change',()=>{
   syncAuditDates();
   $('dialogBody').querySelectorAll('[data-audit-days]').forEach(b=>b.setAttribute('aria-pressed','false'));
+  loadAuditRows(true);
  });
- $('auditSearch').addEventListener('click',()=>loadAuditRows(true));
+ for(const id of ['auditAccount','auditAction','auditType'])$(id).addEventListener('change',()=>loadAuditRows(true));
  $('auditMore').addEventListener('click',()=>loadAuditRows(false));
  loadAuditRows(true);
 }
