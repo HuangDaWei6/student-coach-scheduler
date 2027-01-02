@@ -46,6 +46,9 @@
 .permPanel{padding:16px 21px 21px;display:grid;gap:14px}
 .permList{display:grid;gap:10px}
 .permCard{border:1px solid #e2e5ed;border-radius:12px;padding:13px 14px;background:#fbfcfe;display:grid;gap:10px}
+.permCard.pendingRequest{border-color:#f0c47a;background:#fffbf2}
+.permRequestBar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 11px;border-radius:10px;background:#fff4de;border:1px solid #f2d39b;font-size:13px;color:#744a06}
+.permRequestBar small{display:block;font-size:12px;color:#9b5b0a;margin-top:2px}
 .permCardHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .permTitleWrap{min-width:0;display:grid;gap:2px}
 .permTitleWrap strong{font-size:15px;color:#1e233a;overflow-wrap:anywhere}
@@ -58,6 +61,7 @@
 .permBadge.admin{background:#eeecff;color:#4f43c4}
 .permBadge.edit{background:#e6f7ef;color:#147a57}
 .permBadge.self{background:#fff4de;color:#8e5c0a}
+.permBadge.pending{background:#ffe8bf;color:#8a4f00}
 .permMetaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:560px){.permMetaGrid{grid-template-columns:1fr}}
 .permLegend{display:grid;gap:8px;padding:12px 13px;border:1px solid #e4e7f2;border-radius:12px;background:#f7f8fd}
@@ -1024,10 +1028,11 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
   </form>
   <form id="cloudJoin" class="form" hidden>
    <h2>加入共用排課</h2>
-   <p class="hint">第一次登入請確認電子郵件。加入後會先成為訪客，什麼都看不到。管理員會再從教練名單指定名稱。</p>
-   <label class="field"><span>名稱</span><select name="label" required><option value="">請選擇名稱</option><option value="訪客" selected>訪客</option></select></label>
+   <p class="hint">第一次登入請從剩餘教練名單選擇你的名稱並確認電子郵件。送出後會先成為訪客（看不到任何排課資料），等待管理員確認後才會開通。</p>
+   <label class="field"><span>教練名稱</span><select name="requestedLabel" required><option value="">載入可選名稱中…</option></select></label>
+   <p id="cloudJoinHint" class="hint" hidden></p>
    <label class="field"><span>電子郵件</span><input name="email" type="email" autocomplete="email" maxlength="200" required></label>
-   <button class="btn primary" type="submit">加入共用排課</button>
+   <button class="btn primary" type="submit">送出申請</button>
   </form>
  </div>
 </section>
@@ -1259,7 +1264,7 @@ let database=null,useDatabase=false,saving=false,localAvailable=true,revision=0;
 let recordKey=KEY;
 const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
-let cloudCanEdit=false,cloudAdmin=false,cloudViewAll=false,cloudGuest=false;
+let cloudCanEdit=false,cloudAdmin=false,cloudViewAll=false,cloudGuest=false,cloudRequestedLabel='',lastSyncedCoachKey='';
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','exportCoachHoursPick','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
@@ -1338,7 +1343,7 @@ function setCloudWorkspace(visible){
  $('workspace').hidden=!visible;
  document.querySelector('header [data-act="import"]').hidden=!visible||!cloudCanEdit;
  document.querySelector('header [data-act="export"]').hidden=!visible||!cloudCanEdit;
- document.querySelector('.pill').textContent=visible?(cloudGuest?'雲端共用 · 訪客':cloudAdmin?'雲端共用 · 管理員':cloudCanEdit?'雲端共用 · 可編輯':cloudViewAll?'雲端共用 · 唯讀':'雲端共用 · 只看自己'):'雲端排課';
+ document.querySelector('.pill').textContent=visible?(cloudGuest?(cloudRequestedLabel?'雲端共用 · 待確認':'雲端共用 · 訪客'):cloudAdmin?'雲端共用 · 管理員':cloudCanEdit?'雲端共用 · 可編輯':cloudViewAll?'雲端共用 · 唯讀':'雲端共用 · 只看自己'):'雲端排課';
 }
 function clearCloudWorkspace(){
  $('cloudUpgrade').hidden=true;
@@ -1349,6 +1354,8 @@ function clearCloudWorkspace(){
  cloudAdmin=false;
  cloudViewAll=false;
  cloudGuest=false;
+ cloudRequestedLabel='';
+ lastSyncedCoachKey='';
  $('cloudFeedback').hidden=true;
  $('cloudAdmin').hidden=true;
  cloudOutdated=false;
@@ -1644,15 +1651,17 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(!cloudResult.ok)throw cloudResult.err;
   showCloudJoin(false);
   if(cloudUser)$('cloudAccount').hidden=true;
-  const {data,editable,admin=false,viewAll=false,guest=false,legacy=false}=cloudResult.value;
+  const {data,editable,admin=false,viewAll=false,guest=false,requestedLabel='',legacy=false}=cloudResult.value;
   const seeAll=!guest&&(editable||admin||viewAll===true);
   if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
   $('cloudFeedback').hidden=!cloudUser||guest===true;
   $('cloudAdmin').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
-  const roleChanged=editable!==cloudCanEdit||seeAll!==cloudViewAll||(guest===true)!==cloudGuest;
+  const nextRequested=guest?String(requestedLabel||'').trim():'';
+  const roleChanged=editable!==cloudCanEdit||seeAll!==cloudViewAll||(guest===true)!==cloudGuest||nextRequested!==cloudRequestedLabel;
   cloudGuest=guest===true;
+  cloudRequestedLabel=nextRequested;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
   if(cloudRevision===null||data.revision>cloudRevision||manual||roleChanged){
    db=validate(data.records);
@@ -1660,6 +1669,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    cloudCanEdit=editable;
    cloudViewAll=seeAll;
    cloudGuest=guest===true;
+   cloudRequestedLabel=nextRequested;
    cloudOutdated=false;
    if(notify){tab='overview';groupMode=false;view='calendar'}
    if(!editable){
@@ -1671,11 +1681,12 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
    setCloudWorkspace(true);
    if(tourActive)scheduleTourPosition();
   }
+  if(admin)maybeSyncCloudJoinOptions();
   const draftsRestored=restoreUpdateDrafts();
   cloudLastSyncedAt=Date.now();
   if(draftsRestored)toast('已自動還原更新前的草稿');
   if(!cloudOutdated){
-   cloudMessage(cloudGuest?'訪客帳號目前看不到排課資料。':roleChanged&&!editable?'編輯權限已收回，目前只能查看資料。':'');
+   cloudMessage(cloudGuest?(cloudRequestedLabel?'已送出申請（'+cloudRequestedLabel+'），等待管理員確認開通前看不到排課資料。':'訪客帳號目前看不到排課資料。'):roleChanged&&!editable?'編輯權限已收回，目前只能查看資料。':'');
    if(appJustUpdated){
     appJustUpdated=false;
     toast(draftsRestored?'已更新至最新版本，草稿已自動還原':'已更新至最新版本');
@@ -1728,6 +1739,7 @@ async function commitCloud(next,restoring=false,previousDb=db,freeze=true){
   db=typeof data==='number'?next:validate(data.records);
   $('cloudUpgrade').hidden=true;
   cloudMessage('');
+  if(cloudAdmin)maybeSyncCloudJoinOptions();
   return true;
  }catch(err){
   if(user!==cloudUser)return false;
@@ -1767,17 +1779,59 @@ function showCloudPassword(show){
  $('cloudJoin').hidden=true;
  if(!show)$('cloudSetPassword').reset();
 }
+let cloudJoinOptionsSeq=0;
+function renderCloudJoinOptions(names=[],unavailable=false,preserve=''){
+ const select=$('cloudJoin')?.elements.namedItem('requestedLabel');
+ const hint=$('cloudJoinHint');
+ if(!select)return;
+ const clean=[...new Set((names||[]).map(name=>String(name||'').trim()).filter(name=>name&&name!==GUEST_NAME))];
+ if(clean.length){
+  select.innerHTML='<option value="">請選擇教練名稱</option>'+clean.map(name=>`<option value="${e(name)}">${e(name)}</option>`).join('');
+  if(preserve&&clean.includes(preserve))select.value=preserve;
+  if(hint){hint.textContent='';hint.hidden=true}
+ }else{
+  select.innerHTML=`<option value="${GUEST_NAME}" selected>訪客（暫無可選教練名稱）</option>`;
+  if(hint){
+   hint.textContent=unavailable
+    ?'目前無法讀取可選教練名單，可先以訪客身分送出，再請管理員協助指定名稱。'
+    :'目前沒有剩餘的教練名稱可選，可先以訪客身分送出，再請管理員協助指定名稱。';
+   hint.hidden=false;
+  }
+ }
+}
+async function loadCloudJoinOptions(preserve=''){
+ const seq=++cloudJoinOptionsSeq;
+ const select=$('cloudJoin')?.elements.namedItem('requestedLabel');
+ const hint=$('cloudJoinHint');
+ if(select)select.innerHTML='<option value="">載入可選名稱中…</option>';
+ if(hint){hint.textContent='';hint.hidden=true}
+ if(!cloud?.readJoinOptions){renderCloudJoinOptions([],false,preserve);return}
+ try{
+  const names=await cloud.readJoinOptions();
+  if(seq!==cloudJoinOptionsSeq||$('cloudJoin').hidden)return;
+  renderCloudJoinOptions(names,false,preserve);
+ }catch{
+  if(seq!==cloudJoinOptionsSeq||$('cloudJoin').hidden)return;
+  renderCloudJoinOptions([],true,preserve);
+ }
+}
 function showCloudJoin(show){
  if(show){
+  const wasHidden=$('cloudJoin').hidden;
+  const select=$('cloudJoin').elements.namedItem('requestedLabel');
+  const current=String(select?.value||'').trim();
   $('cloudAccount').hidden=false;
   $('cloudLogin').hidden=true;
   $('cloudSetPassword').hidden=true;
   $('cloudJoin').hidden=false;
   const field=$('cloudJoin').elements.namedItem('email');
   if(field&&!field.value)field.value=cloud?.email?.()||'';
+  if(wasHidden||!select?.options.length)loadCloudJoinOptions(current);
  }else{
+  cloudJoinOptionsSeq++;
   $('cloudJoin').hidden=true;
   $('cloudJoin').reset();
+  if($('cloudJoinHint')){$('cloudJoinHint').textContent='';$('cloudJoinHint').hidden=true}
  }
 }
 $('cloudJoin').addEventListener('submit',async ev=>{
@@ -1785,12 +1839,13 @@ $('cloudJoin').addEventListener('submit',async ev=>{
  const form=ev.currentTarget;
  const data=new FormData(form);
  const email=String(data.get('email')||'').trim();
- const label=String(data.get('label')||'').trim();
+ const chosen=String(data.get('requestedLabel')||'').trim();
+ if(!chosen){cloudMessage('請選擇你的教練名稱。');return}
  if(!cloudUser||!cloud?.joinAsMember){cloudMessage('請先登入後再加入共用排課。');return}
  form.inert=true;
  try{
-  cloudMessage('正在加入共用排課…');
-  await cloud.joinAsMember({email,label});
+  cloudMessage('正在送出申請…');
+  await cloud.joinAsMember({email,label:GUEST_NAME,requestedLabel:chosen===GUEST_NAME?'':chosen});
   showCloudJoin(false);
   $('cloudAccount').hidden=true;
   cloudMessage('');
@@ -1813,7 +1868,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=20');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=21');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1833,9 +1888,11 @@ async function initializeCloud(config){
   listFeatureSuggestions:()=>store.listFeatureSuggestions({uid:cloudUser,seePrivate:cloudAdmin}),
   deleteFeatureSuggestions:ids=>store.deleteFeatureSuggestions(ids),
   listMembers:()=>store.listMembers(),
+  readJoinOptions:()=>store.readJoinOptions(),
+  syncJoinOptions:(coachNames,members)=>store.syncJoinOptions(coachNames,members),
   saveMemberPermission:member=>store.saveMemberPermission(member),
   deleteMemberPermission:uid=>store.deleteMemberPermission(uid),
-  joinAsMember:({email,label}={})=>store.joinAsMember({uid:cloudUser,email,label,loginEmail:auth.currentUser?.email||''}),
+  joinAsMember:({email,label,requestedLabel}={})=>store.joinAsMember({uid:cloudUser,email,label,requestedLabel,loginEmail:auth.currentUser?.email||''}),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -6750,6 +6807,23 @@ function memberPermissionChecksHtml(row={},self=false){
 function coachRosterNames(){
  return [...new Set((db.coaches||[]).map(coach=>String(coach.name||'').trim()).filter(Boolean))];
 }
+function isPendingRequest(row={}){
+ return isGuestMember(row)&&!!String(row.requestedLabel||'').trim();
+}
+async function syncCloudJoinOptions(members=null){
+ if(!cloudAdmin||!cloud?.syncJoinOptions)return;
+ const names=coachRosterNames();
+ try{
+  await cloud.syncJoinOptions(names,members);
+  lastSyncedCoachKey=JSON.stringify(names);
+ }catch{}
+}
+function maybeSyncCloudJoinOptions(){
+ if(!cloudAdmin||!cloud?.syncJoinOptions)return;
+ const key=JSON.stringify(coachRosterNames());
+ if(key===lastSyncedCoachKey)return;
+ syncCloudJoinOptions();
+}
 function takenMemberNames(rows,exceptUid=''){
  const taken=new Set();
  for(const row of rows||[]){
@@ -6810,7 +6884,11 @@ function memberPermissionCardHtml(row,rows=[]){
  const isSelf=row.uid===cloudUser;
  const title=row.label||'未填名稱';
  const allowGuest=!(isSelf&&row.admin);
- return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-mode="${memberMode(row)}" data-can-edit="${row.canEdit||row.admin?'1':'0'}" data-admin="${row.admin?'1':'0'}" data-view-all="${row.viewAll||row.canEdit||row.admin?'1':'0'}">
+ const pending=isPendingRequest(row);
+ const requested=String(row.requestedLabel||'').trim();
+ const taken=takenMemberNames(rows,row.uid);
+ const requestAvailable=pending&&coachRosterNames().includes(requested)&&!taken.has(requested);
+ return `<form class="permCard${pending?' pendingRequest':''}" data-member-perm data-uid="${e(row.uid)}" data-requested-label="${e(requested)}" data-mode="${memberMode(row)}" data-can-edit="${row.canEdit||row.admin?'1':'0'}" data-admin="${row.admin?'1':'0'}" data-view-all="${row.viewAll||row.canEdit||row.admin?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
     <strong>${e(title)}</strong>
@@ -6818,12 +6896,17 @@ function memberPermissionCardHtml(row,rows=[]){
    </div>
    <div class="permBadges">
     ${isSelf?'<span class="permBadge self">目前帳號</span>':''}
+    ${pending?'<span class="permBadge pending">待確認開通</span>':''}
     <span class="permBadge${memberMode(row)==='admin'?' admin':memberMode(row)==='edit'?' edit':''}">${memberModeLabel(row)}</span>
    </div>
   </div>
+  ${pending?`<div class="permRequestBar">
+   <div><span>申請教練名稱：<strong>${e(requested)}</strong></span>${requestAvailable?'<small>確認後會指定此名稱並依下方權限開通（預設唯讀 · 只看自己）。</small>':'<small>此名稱已被使用或不在目前教練名單中，請手動改選名稱。</small>'}</div>
+   ${requestAvailable?`<button class="btn sm primary" type="button" data-act="approveMemberRequest" data-uid="${e(row.uid)}" data-requested="${e(requested)}">確認開通（${e(requested)}）</button>`:''}
+  </div>`:''}
   <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
-   <label class="field"><span>名稱</span>${memberNameSelectHtml(row.label,takenMemberNames(rows,row.uid),allowGuest)}</label>
+   <label class="field"><span>名稱</span>${memberNameSelectHtml(row.label,taken,allowGuest)}</label>
    <label class="field"><span class="permEmailLabel"><span>電子郵件</span><span class="permUid">UID: ${e(row.uid)}</span></span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
   </div>
   ${memberPermissionChecksHtml(row,isSelf)}
@@ -6883,8 +6966,15 @@ async function loadPermissions(){
  try{
   const rows=await fillMemberIdentities(await cloud.listMembers());
   if(!$('permissionList'))return;
-  status.textContent='共 '+rows.length+' 位共用成員。變更會在各裝置 20 秒內或點「更新」後生效。';
-  list.innerHTML=rows.length?rows.map(row=>memberPermissionCardHtml(row,rows)).join(''):'<p class="hint">目前沒有成員資料。</p>';
+  syncCloudJoinOptions(rows);
+  const pendingCount=rows.filter(isPendingRequest).length;
+  const ordered=[...rows].sort((a,b)=>{
+   const ap=isPendingRequest(a),bp=isPendingRequest(b);
+   if(ap!==bp)return ap?-1:1;
+   return 0;
+  });
+  status.textContent='共 '+rows.length+' 位共用成員'+(pendingCount?'（'+pendingCount+' 位待確認開通）':'')+'。變更會在各裝置 20 秒內或點「更新」後生效。';
+  list.innerHTML=ordered.length?ordered.map(row=>memberPermissionCardHtml(row,rows)).join(''):'<p class="hint">目前沒有成員資料。</p>';
   const addForm=$('dialogBody')?.querySelector('form[data-add-member]');
   if(addForm?.elements.label){
    const current=String(addForm.elements.label.value||'').trim();
@@ -6912,7 +7002,7 @@ function openPermissionsPanel(){
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">新帳號第一次登入並確認電子郵件後，會先以訪客加入，什麼都看不到。請再從這裡指定尚未被使用的教練名稱，或保留訪客。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。</p>
+   <p class="permLead">新帳號第一次登入時，會從剩餘的教練名單選擇名稱並確認電子郵件；送出後先以訪客身分等待確認（看不到任何排課資料），管理員確認開通後對方才看得到資料。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。</p>
    <div class="permMetaGrid">
     <label class="field"><span>名稱</span>${memberNameSelectHtml('',new Set(),true)}</label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
@@ -6941,6 +7031,7 @@ async function saveMemberPermissionForm(form){
    uid,
    label,
    email:data.get('email')||'',
+   requestedLabel:label===GUEST_NAME?(form.dataset.requestedLabel||''):'',
    canEdit,
    admin,
    viewAll
@@ -6951,6 +7042,33 @@ async function saveMemberPermissionForm(form){
  }catch(err){
   toast(err?.code==='permission-denied'?'無法儲存權限，請確認已發布最新 firestore.rules。':(err?.message||'無法儲存權限，請稍後再試。'));
  }finally{form.inert=false}
+}
+async function approveMemberRequest(btn){
+ if(!cloudAdmin||!cloud?.saveMemberPermission){toast('只有管理員可以確認開通。');return}
+ const form=btn?.closest('form[data-member-perm]');
+ const uid=btn?.dataset.uid||form?.dataset.uid||'';
+ const requested=String(btn?.dataset.requested||form?.dataset.requestedLabel||'').trim();
+ if(!uid||!requested)return;
+ const data=form?new FormData(form):new FormData();
+ const mode=String(data.get('mode')||'own');
+ const {canEdit,admin,viewAll}=permissionFromMode(mode);
+ if(!window.confirm('確定確認並開通「'+requested+'」嗎？開通後對方即可依設定權限查看排課資料。'))return;
+ if(!confirmMemberPermissionChange({canEdit,admin}))return;
+ if(form)form.inert=true;
+ try{
+  await cloud.saveMemberPermission({
+   uid,
+   label:requested,
+   email:data.get('email')||'',
+   canEdit,
+   admin,
+   viewAll
+  });
+  toast('已確認並開通「'+requested+'」。');
+  await loadPermissions();
+ }catch(err){
+  toast(err?.code==='permission-denied'?'無法開通權限，請確認已發布最新 firestore.rules。':(err?.message||'無法開通權限，請稍後再試。'));
+ }finally{if(form)form.inert=false}
 }
 async function addMemberPermissionForm(form){
  if(!cloudAdmin||!cloud?.saveMemberPermission){toast('只有管理員可以新增成員。');return}
@@ -8593,6 +8711,7 @@ document.addEventListener('click',ev=>{
  if(act==='openAdminFeedback'){openAdminFeedback();return}
  if(act==='refreshAdminPermissions'){loadPermissions();return}
  if(act==='deleteMemberPermission'){removeMemberPermission(btn.dataset.uid||'');return}
+ if(act==='approveMemberRequest'){approveMemberRequest(btn);return}
  if(act==='openFeatureAdmin'){openFeatureAdmin();return}
  if(act==='summarizeFeatureSuggestions'){summarizeFeatureSuggestions();return}
  if(act==='deleteSelectedFeatureSuggestions'){deleteSelectedFeatureSuggestions();return}

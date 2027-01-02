@@ -263,14 +263,41 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   let rejected=false;
   try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test',label:'訪客'})}catch(err){rejected=err.message.includes('登入帳號')}
   assert(rejected&&!env.docs.has('schedulerMembers/newbie'),'mismatched email should not join');
-  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test',label:' 訪客 '});
+  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test',label:' 訪客 ',requestedLabel:' 李教練 '});
   const saved=env.docs.get('schedulerMembers/newbie');
-  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='訪客','self join did not create a guest member');
-  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'訪客'});
-  assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false,'repeat join changed membership');
+  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='訪客'&&saved.requestedLabel==='李教練','self join did not create a pending guest member');
+  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'訪客',requestedLabel:'王教練'});
+  assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false&&env.docs.get('schedulerMembers/newbie').requestedLabel==='李教練','repeat join changed membership');
   const reader=await client.read('newbie');
-  assert(reader.editable===false&&reader.admin===false&&reader.viewAll===false&&reader.guest===true,'joined member should stay a guest');
+  assert(reader.editable===false&&reader.admin===false&&reader.viewAll===false&&reader.guest===true&&reader.requestedLabel==='李教練','joined member should stay a pending guest');
   assert(reader.data.records.schedules.length===0&&reader.data.records.coaches.length===0&&reader.data.records.students.length===0,'guest should see no schedule data');
+ });
+ await test('Join options list only remaining coaches and clear requestedLabel upon admin approval',async()=>{
+  const records={
+   students:[{id:'s1',name:'Student A',contact:'',notes:''}],
+   coaches:[{id:'c1',name:'王教練',specialty:'',notes:''},{id:'c2',name:'李教練',specialty:'',notes:''},{id:'c3',name:'陳教練',specialty:'',notes:''}],
+   schedules:[{id:'l1',mode:'personal',participants:[{id:'s1',name:'Student A'}],coachId:'c2',coachName:'李教練',durationMinutes:60,date:'2027-01-31',time:'10:00',notes:''}]
+  };
+  const env=backend({
+   'scheduler/shared':{revision:2,records},
+   'schedulerMembers/owner':{canEdit:true,admin:true,label:'王教練',email:'owner@example.test'}
+  }),client=store(env);
+  const initialOptions=await client.syncJoinOptions(records.coaches.map(c=>c.name));
+  assert(JSON.stringify(initialOptions)===JSON.stringify(['李教練','陳教練']),'syncJoinOptions did not exclude taken coach names');
+  const fetchedOptions=await client.readJoinOptions();
+  assert(JSON.stringify(fetchedOptions)===JSON.stringify(['李教練','陳教練']),'readJoinOptions returned unexpected names');
+  await client.joinAsMember({uid:'applicant',email:'li@example.test',loginEmail:'li@example.test',label:'訪客',requestedLabel:'李教練'});
+  const pendingList=await client.listMembers();
+  const pendingRow=pendingList.find(m=>m.uid==='applicant');
+  assert(pendingRow?.label==='訪客'&&pendingRow?.requestedLabel==='李教練','pending applicant missing requestedLabel');
+  assert((await client.read('applicant')).data.records.schedules.length===0,'unconfirmed applicant saw lessons');
+  await client.saveMemberPermission({uid:'applicant',label:'李教練',email:'li@example.test',canEdit:false,admin:false,viewAll:false});
+  const approvedDoc=env.docs.get('schedulerMembers/applicant');
+  assert(approvedDoc?.label==='李教練'&&!('requestedLabel' in approvedDoc),'approval did not activate coach label or clear requestedLabel');
+  const afterApproval=await client.read('applicant');
+  assert(afterApproval.guest===false&&afterApproval.data.records.schedules.length===1&&afterApproval.data.records.schedules[0].coachName==='李教練','approved coach could not see own lessons');
+  const remaining=await client.syncJoinOptions(records.coaches.map(c=>c.name));
+  assert(JSON.stringify(remaining)===JSON.stringify(['陳教練']),'syncJoinOptions did not remove newly approved coach');
  });
  await test('Read-only members see only their own lessons unless viewAll is granted',async()=>{
   const records={

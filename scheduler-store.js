@@ -1,6 +1,7 @@
 // Firestore adapter. UI, JSON backups and offline HTML retain the existing record format.
 export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigration=()=>{}, confirmMerge=()=>true}) {
  const root=sdk.doc(firestore,'scheduler','shared');
+ const joinOptionsRef=sdk.doc(firestore,'scheduler','joinOptions');
  const empty=()=>({students:[],coaches:[],schedules:[]});
  const copy=value=>JSON.parse(JSON.stringify(value));
  const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
@@ -128,12 +129,14 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   return snap.docs.map(d=>{
    const v=d.data()||{};
    const label=String(v.label||'').trim(),guest=label==='訪客';
+   const requestedLabel=guest?String(v.requestedLabel||'').trim().slice(0,80):'';
    return {
     uid:d.id,
     canEdit:guest?false:v.admin===true||v.canEdit===true,
     admin:guest?false:v.admin===true,
     viewAll:guest?false:v.admin===true||v.canEdit===true||v.viewAll===true,
     label,
+    requestedLabel:requestedLabel==='訪客'?'':requestedLabel,
     email:String(v.email||'')
    };
   }).sort((a,b)=>{
@@ -142,7 +145,19 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    return (a.label||a.email||a.uid).localeCompare(b.label||b.email||b.uid,'zh-Hant');
   });
  }
- async function saveMemberPermission({uid,canEdit=false,admin=false,viewAll=false,label='',email=''}={}){
+ async function readJoinOptions(){
+  const snap=await sdk.getDocFromServer(joinOptionsRef);
+  const raw=Array.isArray(snap.data()?.names)?snap.data().names:[];
+  return [...new Set(raw.map(name=>String(name||'').trim().slice(0,80)).filter(name=>name&&name!=='訪客'))];
+ }
+ async function syncJoinOptions(coachNames,members=null){
+  const list=members||await listMembers();
+  const taken=new Set(list.map(row=>String(row.label||'').trim()).filter(name=>name&&name!=='訪客'));
+  const names=[...new Set((coachNames||[]).map(name=>String(name||'').trim().slice(0,80)).filter(name=>name&&name!=='訪客'&&!taken.has(name)))];
+  await sdk.setDoc(joinOptionsRef,{names});
+  return names;
+ }
+ async function saveMemberPermission({uid,canEdit=false,admin=false,viewAll=false,label='',email='',requestedLabel=''}={}){
   const cleanUid=cleanMemberUid(uid);
   const name=String(label||'').trim().slice(0,80);
   if(!name)throw Error('請選擇名稱。');
@@ -152,13 +167,15 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    if(members.some(row=>row.uid!==cleanUid&&String(row.label||'').trim()===name))throw Error('這個名稱已經有人使用。');
   }
   const isAdmin=!guest&&admin===true;
+  const cleanRequested=guest?String(requestedLabel||'').trim().slice(0,80):'';
   const payload={
    member:true,
    canEdit:isAdmin||(!guest&&canEdit===true),
    admin:isAdmin,
    viewAll:isAdmin||(!guest&&(canEdit===true||viewAll===true)),
    label:name,
-   email:String(email||'').trim().slice(0,200)
+   email:String(email||'').trim().slice(0,200),
+   ...(cleanRequested&&cleanRequested!=='訪客'?{requestedLabel:cleanRequested}:{})
   };
   await sdk.setDoc(sdk.doc(firestore,'schedulerMembers',cleanUid),payload);
   return {uid:cleanUid,...payload};
@@ -167,18 +184,26 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const cleanUid=cleanMemberUid(uid);
   await sdk.deleteDoc(sdk.doc(firestore,'schedulerMembers',cleanUid));
  }
- async function joinAsMember({uid,email,loginEmail,label}={}){
+ async function joinAsMember({uid,email,loginEmail,label='訪客',requestedLabel=''}={}){
   const cleanUid=cleanMemberUid(uid);
   const typed=String(email||'').trim();
   const signed=String(loginEmail||'').trim();
   const name=String(label||'').trim().slice(0,80);
+  const requested=String(requestedLabel||'').trim().slice(0,80);
   if(name!=='訪客')throw Error('請選擇名稱。');
   if(!typed||typed.length>200||!typed.includes('@'))throw Error('請填寫有效的電子郵件。');
   if(!signed||typed.toLowerCase()!==signed.toLowerCase())throw Error('請填寫這個登入帳號的電子郵件。');
   const ref=sdk.doc(firestore,'schedulerMembers',cleanUid);
   const existing=await sdk.getDocFromServer(ref);
   if(existing.exists())return {uid:cleanUid,...(existing.data()||{})};
-  const payload={member:true,canEdit:false,admin:false,label:name,email:signed};
+  const payload={
+   member:true,
+   canEdit:false,
+   admin:false,
+   label:name,
+   email:signed,
+   ...(requested&&requested!=='訪客'?{requestedLabel:requested}:{})
+  };
   try{
    await sdk.setDoc(ref,payload);
   }catch(err){
@@ -206,9 +231,12 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  function memberAccess(member){
   const data=member.data()||{};
   const label=String(data.label||'').trim();
-  if(label==='訪客')return {editable:false,admin:false,label,viewAll:false,guest:true};
+  if(label==='訪客'){
+   const requested=String(data.requestedLabel||'').trim().slice(0,80);
+   return {editable:false,admin:false,label,viewAll:false,guest:true,requestedLabel:requested==='訪客'?'':requested};
+  }
   const admin=data.admin===true,editable=admin||data.canEdit===true;
-  return {editable,admin,label,viewAll:editable||data.viewAll===true,guest:false};
+  return {editable,admin,label,viewAll:editable||data.viewAll===true,guest:false,requestedLabel:''};
  }
  function scopeRecords(records,access){
   if(access.guest)return empty();
@@ -226,7 +254,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   return {students:records.students.filter(row=>studentIds.has(row.id)),coaches:records.coaches.filter(row=>coachIds.has(row.id)),schedules};
  }
  function readResult(revision,records,access,legacy){
-  return {data:{revision,records:validate(scopeRecords(records,access))},editable:access.editable,admin:access.admin,viewAll:access.viewAll,label:access.label,guest:access.guest===true,legacy};
+  return {data:{revision,records:validate(scopeRecords(records,access))},editable:access.editable,admin:access.admin,viewAll:access.viewAll,label:access.label,guest:access.guest===true,requestedLabel:access.requestedLabel||'',legacy};
  }
  async function read(uid){
   const member=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
@@ -361,5 +389,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,listMembers,saveMemberPermission,deleteMemberPermission,joinAsMember,reset(){cache=null}};
+ return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,listMembers,readJoinOptions,syncJoinOptions,saveMemberPermission,deleteMemberPermission,joinAsMember,reset(){cache=null}};
 }

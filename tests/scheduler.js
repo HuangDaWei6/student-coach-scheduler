@@ -1632,40 +1632,82 @@
   assert(!membersMap.has('ta-01'),'應可透過權限頁移除其他成員');
   closeModal();
  });
- await test('首次登入需確認電子郵件後才能以訪客身分加入',async()=>{
+ await test('首次登入需從剩餘名單選教練名稱並確認電子郵件，待管理員確認前看不到資料',async()=>{
   let joined=null,reads=0;
   cloudUser='newbie';
   cloud={
    email:()=>'coach@example.test',
-   joinAsMember:async ({email,label}={})=>{
+   readJoinOptions:async()=>['王教練','李教練'],
+   joinAsMember:async ({email,label,requestedLabel}={})=>{
     if(String(label||'').trim()!=='訪客')throw Error('請選擇名稱。');
     if(String(email).trim().toLowerCase()!=='coach@example.test')throw Error('請填寫這個登入帳號的電子郵件。');
-    joined={uid:'newbie',label:'訪客',email:'coach@example.test',canEdit:false,admin:false,member:true};
+    joined={uid:'newbie',label:'訪客',requestedLabel:String(requestedLabel||'').trim(),email:'coach@example.test',canEdit:false,admin:false,member:true};
     return joined;
    },
    read:async()=>{
     reads++;
     if(!joined)throw Object.assign(Error('尚未加入共用排課。'),{code:'not-member'});
-    return {data:{revision:0,records:{students:[],coaches:[],schedules:[]}},editable:false,admin:false,viewAll:false,guest:true};
+    return {data:{revision:0,records:{students:[],coaches:[],schedules:[]}},editable:false,admin:false,viewAll:false,guest:true,requestedLabel:joined.requestedLabel||''};
    }
   };
   await refreshCloud(true);
+  await settle();
   assert(!$('cloudJoin').hidden&&!$('cloudAccount').hidden&&$('workspace').hidden,'首次登入應先顯示加入表單');
-  assert($('cloudJoin').elements.label?.value==='訪客'&&$('cloudJoin').elements.email.value==='coach@example.test','加入表單應預設訪客，並帶入登入電子郵件');
-  $('cloudJoin').elements.label.value='';
+  const select=$('cloudJoin').elements.requestedLabel;
+  const opts=[...select.options].map(o=>o.value).filter(Boolean);
+  assert(JSON.stringify(opts)===JSON.stringify(['王教練','李教練'])&&select.value===''&&$('cloudJoin').elements.email.value==='coach@example.test','加入表單應載入剩餘教練名稱，並帶入登入電子郵件');
   $('cloudJoin').elements.email.value='coach@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();
-  assert(!joined,'未選名稱時不應加入');
-  $('cloudJoin').elements.label.value='訪客';
+  assert(!joined,'未選教練名稱時不應送出');
+  select.value='李教練';
   $('cloudJoin').elements.email.value='other@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();
-  assert(!joined&&$('cloudStatus').textContent.includes('登入帳號'),'電子郵件不符時不應加入');
+  assert(!joined&&$('cloudStatus').textContent.includes('登入帳號'),'電子郵件不符時不應送出');
   $('cloudJoin').elements.email.value='coach@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();await settle();
-  assert(joined?.label==='訪客'&&joined.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2&&document.querySelector('.pill').textContent.includes('訪客')&&$('cloudStatus').textContent.includes('看不到'),'確認電子郵件後應以訪客加入，且看不到排課資料');
+  assert(joined?.label==='訪客'&&joined.requestedLabel==='李教練'&&joined.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2&&document.querySelector('.pill').textContent.includes('待確認')&&$('cloudStatus').textContent.includes('李教練')&&$('cloudStatus').textContent.includes('看不到'),'送出後應以訪客等待管理員確認，且看不到排課資料');
+ });
+ await test('管理員權限頁置頂顯示待確認申請，點確認開通後指定教練名稱並同步剩餘名單',async()=>{
+  let syncedNames=null;
+  const membersMap=new Map([
+   ['admin-01',{uid:'admin-01',label:'王教練',email:'admin@example.test',admin:true,canEdit:true,viewAll:true}],
+   ['newbie-01',{uid:'newbie-01',label:'訪客',requestedLabel:'李教練',email:'li@example.test',admin:false,canEdit:false,viewAll:false}]
+  ]);
+  db={students:[],coaches:[{id:'c1',name:'王教練'},{id:'c2',name:'李教練'},{id:'c3',name:'陳教練'}],schedules:[]};
+  cloudUser='admin-01';cloudAdmin=true;cloudCanEdit=true;cloudViewAll=true;cloudGuest=false;
+  cloud={
+   email:()=>'admin@example.test',
+   listMembers:async()=>[...membersMap.values()],
+   syncJoinOptions:async(coachNames,rows)=>{
+    const taken=new Set((rows||[...membersMap.values()]).map(r=>r.label).filter(n=>n&&n!=='訪客'));
+    syncedNames=coachNames.filter(n=>!taken.has(n));
+    return syncedNames;
+   },
+   saveMemberPermission:async(m)=>{
+    const guest=m.label==='訪客';
+    membersMap.set(m.uid,{uid:m.uid,label:m.label,email:m.email||'',admin:!!m.admin,canEdit:!!m.canEdit,viewAll:!!m.viewAll,requestedLabel:guest?(m.requestedLabel||''):''});
+   }
+  };
+  openPermissionsPanel();
+  await settle();await settle();
+  const cards=[...$('permissionList').querySelectorAll('form[data-member-perm]')];
+  assert(cards[0]?.dataset.uid==='newbie-01'&&cards[0].classList.contains('pendingRequest'),'待確認申請應置頂並高亮顯示');
+  assert(JSON.stringify(syncedNames)===JSON.stringify(['李教練','陳教練']),'開啟權限頁時應同步剩餘教練名單');
+  const approveBtn=cards[0].querySelector('[data-act="approveMemberRequest"]');
+  assert(approveBtn&&approveBtn.textContent.includes('李教練'),'應顯示一鍵確認開通按鈕');
+  const origConfirm=window.confirm;
+  window.confirm=()=>true;
+  try{
+   approveBtn.click();
+   await settle();await settle();
+  }finally{window.confirm=origConfirm}
+  const updated=membersMap.get('newbie-01');
+  assert(updated?.label==='李教練'&&!updated.requestedLabel&&updated.canEdit===false&&updated.admin===false&&updated.viewAll===false,'確認開通後應指定申請的教練名稱並清除待確認狀態');
+  assert(JSON.stringify(syncedNames)===JSON.stringify(['陳教練']),'確認開通後應從剩餘名單移除已開通教練');
+  closeModal();
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
