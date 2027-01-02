@@ -16,6 +16,7 @@
 - **收回編輯**。將 `canEdit` 設為 `false` 或移除該欄位。帳號仍可查看共用資料。
 - **移除共用成員**。刪除該 UID 的成員文件。此操作會撤銷透過成員身分取得的讀取權限。
 - **查看操作紀錄**。在自己的成員文件新增布林欄位 `admin: true`。只有管理員會看到「操作紀錄」按鈕；`admin` 不會自動授予編輯權，編輯仍取決於 `canEdit`。一般成員不要設定 `admin`。
+- **功能建議**。已登入的共用成員可送出建議；只有 `admin: true` 的管理員可查看原文，並用 Gemini 3.5 Flash-Lite 產生摘要。上線前請發布最新 [firestore.rules](firestore.rules)。
 
 升級既有網站時，先在既有成員文件上為自己及你已授權的人設定 `canEdit: true`，再發布新版 Firestore 規則及網站。只含 `member: true` 的既有成員文件會自動套用唯讀權限。新增一般帳號時，請同時在 Authentication 建立帳號，並在 `schedulerMembers` 建立該 UID 的文件。只有成員及專用備份帳號可讀取共用資料。
 

@@ -1258,6 +1258,41 @@
   }
   assert(files.length===2,'應輸出兩種工作簿');
  });
+ await test('成員可送出功能建議，管理員可用 Gemini 3.5 Flash-Lite 產生摘要',async()=>{
+  const submitted=[],fetchBefore=window.fetch;
+  cloudUser='member';
+  cloud={
+   submitFeatureSuggestion:async text=>{submitted.push(text)},
+   listFeatureSuggestions:async()=>[{id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'coach@example.test',at:new Date('2027-01-02T12:00:00')}],
+   getIdToken:async()=>'mock-token'
+  };
+  openFeatureFeedback();
+  assert($('dialogTitle').textContent==='功能建議'&&$('dialogBody').querySelector('form[data-feature-feedback]'),'沒有開啟功能建議');
+  assert(!$('dialogBody').querySelector('[data-act="openFeatureAdmin"]'),'一般成員不應看到查看建議');
+  const form=$('dialogBody').querySelector('form');
+  form.elements.text.value='週視圖如果可以依教練篩選，就能更快找到我要看的課。';
+  form.requestSubmit();
+  await settle();
+  assert(submitted[0]==='週視圖如果可以依教練篩選，就能更快找到我要看的課。','建議沒有送出');
+  closeModal();
+  cloudAdmin=true;
+  let requestedModel='';
+  window.fetch=async(url,params)=>{
+   const body=JSON.parse(params.body);
+   requestedModel=body.model;
+   return {ok:true,json:async()=>({model:body.model,candidates:[{content:{parts:[{text:'週視圖依教練篩選 · 1 則'}]}}]})};
+  };
+  try{
+   openFeatureFeedback();
+   $('dialogBody').querySelector('[data-act="openFeatureAdmin"]').click();
+   await settle();
+   assert($('featureSuggestionList').textContent.includes('只顯示一位教練'),'管理員沒有看到原始建議');
+   $('dialogBody').querySelector('[data-act="summarizeFeatureSuggestions"]').click();
+   await settle();await settle();
+   assert(requestedModel==='gemini-3.5-flash-lite','摘要沒有使用 Gemini 3.5 Flash-Lite：'+requestedModel);
+   assert($('featureSummary').textContent.includes('週視圖依教練篩選'),'沒有顯示 AI 摘要');
+  }finally{window.fetch=fetchBefore}
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');

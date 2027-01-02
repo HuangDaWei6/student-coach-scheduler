@@ -29,6 +29,11 @@
 #cloudPanel{padding-top:10px}.cloudBar{flex-wrap:wrap;gap:8px}.cloudLeft{gap:6px}.cloudActions{margin-left:auto}#cloudAccount{max-width:460px;margin:28px auto;padding-top:6px}#cloudStatus{margin:12px auto}#cloudAccount h2{margin:0;font-size:19px}
 #cloudHelp .ico{color:#5548c8}
 #cloudHelp:hover:enabled{filter:none;background:#f4f3ff;border-color:#cbc5f6;color:#473cc0}
+.featureSuggestion{border:1px solid #e2e5ed;border-radius:10px;padding:10px 12px;margin-top:8px}
+.featureSuggestion strong{display:block;font-size:13px}
+.featureSuggestion small{color:#6d758a}
+.featureSuggestion p{margin:6px 0 0;white-space:pre-wrap}
+#featureSummary{white-space:pre-wrap}
 .helpModal{padding:16px 20px 20px;display:grid;gap:14px}
 .helpHero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;border-radius:12px;background:linear-gradient(135deg,#f2f0ff 0%,#f8f9fe 100%);border:1px solid #dbd7f8}
 .helpHeroMain{display:grid;gap:4px;min-width:0;flex:1 1 220px}
@@ -925,6 +930,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
   <div class="row cloudLeft">
    <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
    <button class="btn sm" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>使用說明</span></button>
+   <button class="btn sm" type="button" id="cloudFeedback" title="提出功能建議" hidden>功能建議</button>
    <button class="btn sm" type="button" id="cloudAudit" title="查看誰在何時新增、修改或刪除了資料" hidden>操作紀錄</button>
    <button class="btn sm" type="button" id="cloudUpgrade" hidden>升級課程儲存</button>
   </div>
@@ -1222,6 +1228,7 @@ function clearCloudWorkspace(){
  cloudRevision=null;
  cloudCanEdit=false;
  cloudAdmin=false;
+ $('cloudFeedback').hidden=true;
  $('cloudAudit').hidden=true;
  cloudOutdated=false;
  cloudLastSyncedAt=0;
@@ -1505,6 +1512,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   const {data,editable,admin=false,legacy=false}=cloudResult.value;
   if(cloudAdmin&&!admin&&$('auditList')){auditState=null;closeModal()}
   cloudAdmin=admin;
+  $('cloudFeedback').hidden=!cloudUser;
   $('cloudAudit').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
   const roleChanged=editable!==cloudCanEdit;
@@ -1628,7 +1636,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=7');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=8');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1644,6 +1652,8 @@ async function initializeCloud(config){
   reset:()=>store.reset(),
   email:()=>auth.currentUser?.email||'',
   listAuditLogs:options=>store.listAuditLogs(options),
+  submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||''}),
+  listFeatureSuggestions:()=>store.listFeatureSuggestions(),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -1658,7 +1668,7 @@ async function initializeCloud(config){
   $('startupHelp').hidden=true;
   $('cloudLogin').reset();
   $('cloudLogin').hidden=!!account;
-  $('cloudRefresh').hidden=$('cloudHelp').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
+  $('cloudRefresh').hidden=$('cloudHelp').hidden=$('cloudFeedback').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
   syncAppUpdateButton();
   showCloudPassword(false);
   $('cloudAccount').hidden=!!account;
@@ -1714,6 +1724,7 @@ async function initializeCloud(config){
    await authSdk.signOut(auth);
   }catch{cloudMessage('無法登出，請稍後再試。')}
  });
+ $('cloudFeedback').addEventListener('click',()=>openFeatureFeedback());
  $('cloudAudit').addEventListener('click',()=>openAuditLog());
  $('cloudRefresh').addEventListener('click',()=>{
   refreshCloud(true,true,true);
@@ -6327,6 +6338,66 @@ function syncAuditDates(){
  to.min=from.value;
  if(from.value&&to.value&&to.value<from.value)to.value=from.value;
 }
+function featureSuggestionTime(value){
+ const date=value instanceof Date?value:null;
+ if(!date||Number.isNaN(date.getTime()))return '';
+ return date.getFullYear()+'/'+(date.getMonth()+1)+'/'+date.getDate()+' '+pad(date.getHours())+':'+pad(date.getMinutes());
+}
+function openFeatureFeedback(){
+ if(!cloud||!cloudUser||!cloud.submitFeatureSuggestion){toast('請先登入共用排課帳號後再提出建議。');return}
+ openModal('功能建議','<form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':''),null,true);
+}
+async function submitFeatureFeedback(form){
+ const field=form.elements.namedItem('text'),text=String(field?.value||'').trim();
+ if(!text){field?.focus();toast('請輸入建議內容。');return}
+ if(!cloud?.submitFeatureSuggestion||!cloudUser){toast('請先登入共用排課帳號後再提出建議。');return}
+ form.inert=true;
+ try{
+  await cloud.submitFeatureSuggestion(text);
+  form.reset();
+  if($('featureFeedbackStatus'))$('featureFeedbackStatus').textContent='已收到你的建議。';
+  toast('已收到你的建議。');
+ }catch(err){
+  toast(err?.code==='permission-denied'?'目前無法送出建議，請確認已發布資料規則後再試。':(err?.message||'無法送出建議，請稍後再試。'));
+ }finally{form.inert=false}
+}
+async function openFeatureAdmin(){
+ if(!cloudAdmin||!cloud?.listFeatureSuggestions){toast('只有管理員可以查看建議。');return}
+ const panel=$('featureAdminPanel'),list=$('featureSuggestionList');
+ if(!panel||!list)return;
+ panel.hidden=false;
+ list.textContent='載入中…';
+ try{
+  const rows=await cloud.listFeatureSuggestions();
+  list.innerHTML=rows.length?rows.map(row=>'<article class="featureSuggestion"><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
+ }catch(err){
+  list.textContent=err?.code==='permission-denied'?'沒有查看建議的權限。':'無法載入建議，請稍後再試。';
+ }
+}
+async function summarizeFeatureSuggestions(){
+ if(!cloudAdmin||!cloud?.listFeatureSuggestions){toast('只有管理員可以產生摘要。');return}
+ const button=document.querySelector('[data-act="summarizeFeatureSuggestions"]'),box=$('featureSummary');
+ if(!box)return;
+ let rows=[];
+ try{rows=await cloud.listFeatureSuggestions()}
+ catch{toast('無法載入建議，請稍後再試。');return}
+ if(!rows.length){toast('目前沒有建議可整理。');return}
+ if(button)button.disabled=true;
+ box.hidden=false;
+ box.textContent='正在用 Gemini 3.5 Flash-Lite 產生摘要…';
+ try{
+  const numbered=rows.map((row,i)=>(i+1)+'. '+row.text).join('\n');
+  const data=await callAiProxy({
+   systemInstruction:{parts:[{text:'你是「課序」的功能建議整理助手。只用繁體中文。把相似建議合併，標出則數，保留重點。不要捏造沒出現的建議。輸出簡短條列。'}]},
+   contents:[{role:'user',parts:[{text:'請整理以下功能建議留言：\n'+numbered}]}],
+   generationConfig:{temperature:0.2,maxOutputTokens:512}
+  },undefined,{...getAiConfig(),model:'gemini-3.5-flash-lite'});
+  const text=(data?.candidates?.[0]?.content?.parts||[]).map(part=>part.text||'').join('\n').trim();
+  box.textContent=text||'模型沒有回傳摘要。';
+ }catch(err){
+  box.textContent=err?.message||'摘要失敗，請稍後再試。';
+ }finally{if(button)button.disabled=false}
+}
 function openAuditLog(){
  if(!cloudAdmin||!cloud)return;
  auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,reload:false,accounts:new Map(),view:'week'};
@@ -7354,6 +7425,11 @@ document.addEventListener('keydown',ev=>{
 });
 document.addEventListener('submit',async ev=>{
  const form=ev.target;
+ if(form.matches('form[data-feature-feedback]')){
+  ev.preventDefault();
+  await submitFeatureFeedback(form);
+  return;
+ }
  if(form.matches('form[data-ai-form]')){
   ev.preventDefault();
   const input=form.elements.namedItem('prompt');
@@ -7695,6 +7771,8 @@ document.addEventListener('click',ev=>{
  if(ev.target===$('overlay')){requestCloseModal();return}
  const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
  if(act==='openHelp'){openHelpModal();return}
+ if(act==='openFeatureAdmin'){openFeatureAdmin();return}
+ if(act==='summarizeFeatureSuggestions'){summarizeFeatureSuggestions();return}
  if(act==='startTour'){startTour({restoreEl:$('cloudHelp')});return}
  if(!canEdit()&&editorActions.has(act))return;
  if(act==='openCalendarDatePicker'){

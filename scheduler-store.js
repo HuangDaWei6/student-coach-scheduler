@@ -95,6 +95,18 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,...v,at:v.at?.toDate?.()||null}});
   return {rows,cursor:snap.docs[snap.docs.length-1]||cursor,done:snap.docs.length<pageSize};
  }
+ async function submitFeatureSuggestion({text,uid,email}){
+  const clean=String(text||'').trim();
+  if(!clean||clean.length>500)throw Error('請輸入 500 字以內的建議。');
+  if(!uid)throw Error('請先登入共用排課帳號後再提出建議。');
+  await sdk.setDoc(sdk.doc(firestore,'featureSuggestions',makeId()),{
+   text:clean,uid,email:email||'',at:sdk.serverTimestamp()
+  });
+ }
+ async function listFeatureSuggestions(){
+  const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'featureSuggestions'),sdk.orderBy('at','desc'),sdk.limit(100)));
+  return snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
+ }
  function metadata(snapshot){
   const value=snapshot.data();
   if(!value)return {revision:0,records:empty()};
@@ -230,5 +242,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,listAuditLogs,reset(){cache=null}};
+ return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,reset(){cache=null}};
 }

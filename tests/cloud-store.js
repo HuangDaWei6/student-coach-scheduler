@@ -199,6 +199,16 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const end=await client.listAuditLogs({...options,cursor:later.cursor});
   assert(earliest.rows[0]?.id==='z-earlier'&&later.rows[0]?.id==='a-later'&&latest.rows[0]?.id==='a-later'&&end.done&&!end.rows.length,'audit ordering, today bounds or cursor are incorrect');
  });
+ await test('Feature suggestions are stored trimmed and listed newest first',async()=>{
+  const env=backend({}),client=store(env);
+  await client.submitFeatureSuggestion({text:'  希望週視圖可篩選教練  ',uid:'editor',email:'coach@example.test'});
+  const saved=[...env.docs.entries()].filter(([path])=>path.startsWith('featureSuggestions/'));
+  assert(saved.length===1&&saved[0][1].text==='希望週視圖可篩選教練'&&saved[0][1].uid==='editor','suggestion was not stored');
+  env.docs.set('featureSuggestions/older',{text:'舊建議',uid:'editor',email:'coach@example.test',at:new Date('2027-01-01T08:00:00')});
+  env.docs.set(saved[0][0],{...saved[0][1],at:new Date('2027-01-02T08:00:00')});
+  const rows=await client.listFeatureSuggestions();
+  assert(rows.length===2&&rows[0].text==='希望週視圖可篩選教練'&&rows[1].text==='舊建議','suggestions were not listed newest first');
+ });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);
   const migrated=(await client.read('editor')).data.records;

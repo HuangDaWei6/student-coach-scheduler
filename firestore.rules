@@ -60,6 +60,19 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
 
+    match /featureSuggestions/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['text', 'uid', 'email', 'at'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && request.resource.data.at == request.time;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     match /scheduler/shared {
       allow get: if isMember() || isBackupReader();
       allow create: if isEditor() && request.resource.data.revision == 1
