@@ -223,6 +223,15 @@ body.calFullscreenLock{overflow:hidden}
 .slotEntry{display:flex;align-items:center;gap:4px;min-width:0}
 .slotEntryStudent{font-size:10.5px;font-weight:700;line-height:1.25;color:#1e233a;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slotCoachPill{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:1.25;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.slotCoachPill{border:0;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}
+.slotCoachPill.isSelected,.weekLessonPick.isSelected{outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 0 2px #5045c8}
+.weekLessonPick{display:flex;align-items:center;gap:4px;width:100%;min-width:0;padding:1px 4px;border:0;border-radius:4px;background:#ffffffd9;color:#1e233a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;text-align:left;cursor:pointer}
+.weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weekBlock.isSelected,.dayLessonBlock.isSelected{outline:2px solid #5045c8;outline-offset:1px;z-index:8}
+.weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected{cursor:grab}
+.weekBlock.slotGroup.isExpanded{height:auto!important;overflow:visible;z-index:9}
+body.lessonMoving{user-select:none;cursor:grabbing}
+body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving .slotCoachPill,body.lessonMoving .weekLessonPick{cursor:grabbing}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slotCoachPill.pending{background:#d4202f}
@@ -534,7 +543,7 @@ body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{backg
 @keyframes liveEventBlink{50%{outline-color:#1e9e6f}}
 @keyframes soonEventBlink{50%{outline-color:#d97706}}
 @media (prefers-reduced-motion:reduce){.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive{animation:none;outline-color:#1e9e6f}.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:none;outline-color:#d97706}}
-.weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
+.weekBlock:hover,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
 .weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;font-size:10px;line-height:1.15;flex-wrap:nowrap}
 .weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .slotGroupTime .liveDot{margin-right:3px}
@@ -5397,7 +5406,8 @@ function renderDailyBoard(rows,dateStr,showType,colors){
    const hueStyle=col.pending?'':'--coach-hue:'+col.hue+';';
    const posStyle='top:'+top+'px;height:'+height+'px;left:calc('+leftPct+'% + 4px);width:calc('+widthPct+'% - 8px);';
    const tooltip=[col.name,titleText,lessonTimeLabel(s),hostedCourtsLabel(s),studentNames(s)].filter(Boolean).join(' · ');
-   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   const selected=selectedCalendarLessonId===s.id;
+   return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+(selected?' isSelected':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'" aria-pressed="'+selected+'">'+
     '<div class="dayLessonTop"><span class="dayLessonTime">'+e(lessonTimeLabel(s))+'</span>'+(showType||groupMode||kind==='hosted'?'<span class="dayLessonType'+(kind==='personal'?'':' '+kind)+'"'+(kind==='hosted'?' title="教練開團"':'')+'>'+lessonKindChar(kind)+'</span>':'')+'</div>'+
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
@@ -5510,21 +5520,30 @@ function renderWeekBoard(rows,{first,last},showType,colors){
     const isMixed=kinds.length>1;
     const headTypeBadge=kinds.map(k=>lessonTypeBadgeHtml(k,true)).join('');
     const maxPills=height>=76?3:2;
-    const shown=cl.items.slice(0,maxPills),extra=cl.items.length-shown.length;
+    const ids=cl.items.map(s=>s.id).join(',');
+    const clusterKey=key+'|'+ids;
+    const selectedInCluster=cl.items.some(s=>s.id===selectedCalendarLessonId);
+    const expanded=expandedWeekCluster===clusterKey||(selectedInCluster&&cl.items.findIndex(s=>s.id===selectedCalendarLessonId)>=maxPills);
+    const shown=expanded?cl.items:cl.items.slice(0,maxPills),extra=cl.items.length-shown.length;
     const pills=shown.map(s=>{
      const cName=s.coachId?coachName(s):'待確認';
      const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
      const k=calendarKind(s);
+     const selected=selectedCalendarLessonId===s.id;
+     const title=lessonTitle(s);
+     if(expanded){
+      return '<button type="button" class="weekLessonPick'+(selected?' isSelected':'')+'" data-act="selectCalendarLesson" data-id="'+e(s.id)+'" aria-pressed="'+selected+'" title="'+e(cName+' · '+title)+'"><span>'+e(cName)+' · '+e(title)+'</span></button>';
+     }
      const pillTypeBadge=isMixed?'<span class="slotCoachType slotCoachTypeKeep '+k+'">'+lessonKindChar(k)+'</span>':'';
-     return '<span class="slotCoachPill'+(s.coachId?'':' pending')+(isMixed?' hasType':'')+'"'+hueAttr+'><span class="slotCoachName">'+e(cName)+'</span>'+pillTypeBadge+'</span>';
-    }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
+     const label=selected?cName+' · '+title:cName;
+     return '<button type="button" class="slotCoachPill'+(s.coachId?'':' pending')+(isMixed?' hasType':'')+(selected?' isSelected':'')+'"'+hueAttr+' data-act="selectCalendarLesson" data-id="'+e(s.id)+'" aria-pressed="'+selected+'" title="'+e(cName+' · '+title)+'"><span class="slotCoachName">'+e(label)+'</span>'+pillTypeBadge+'</button>';
+    }).join('')+(extra>0?'<button type="button" class="slotCoachMore" data-act="expandWeekCluster" data-cluster="'+e(clusterKey)+'" title="展開同時段其餘課程">+'+extra+'</button>':'');
     const startLbl=pad(Math.floor(cl.start/60)%24)+':'+pad(cl.start%60);
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
-    const ids=cl.items.map(s=>s.id).join(',');
     const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>[s.coachId?coachName(s):'待確認',lessonKindShort(calendarKind(s)),lessonTimeLabel(s),'（'+lessonTitle(s)+'）',hostedCourtsLabel(s)].filter(Boolean).join(' ')).join('、');
-    return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(cl.items.some(s=>!s.coachId)?' hasPending':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
+    return '<div class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(cl.items.some(s=>!s.coachId)?' hasPending':'')+(expanded?' isExpanded':'')+(selectedInCluster?' isSelected':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" data-cluster="'+e(clusterKey)+'" title="'+e(tooltip)+'" tabindex="0" role="button">'+
      '<div class="slotGroupHead'+(isMixed?' isMixed':'')+'"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+headTypeBadge+'</span></div>'+
-     '<div class="slotGroupCoaches">'+pills+'</div></button>';
+     '<div class="slotGroupCoaches'+(expanded?' slotGroupEntries':'')+'">'+pills+'</div></div>';
    }
    const s=cl.items[0];
    const groupClass=isGroupClass(s);
@@ -5539,7 +5558,8 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    const compact=height<46;
    const hueStyle=s.coachId?'--coach-hue:'+colors.get(s.coachId)+';':'';
    const tooltip=[cName,lessonKindShort(kind),subName,timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
-   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
+   const selected=selectedCalendarLessonId===s.id;
+   return '<button type="button" class="weekBlock '+(s.coachId?'assigned':'pending')+overlapCls+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+(selected?' isSelected':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'" aria-pressed="'+selected+'">'+
     '<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>'+
     '<b class="eventCoachBadge">'+e(cName)+'</b><span class="eventSubName">'+e(subName)+'</span></button>';
   }).join('');
@@ -6561,7 +6581,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視可先點選一堂課，再按住該堂拖到新時段；同時段有多堂時，先點教練名稱選定其中一堂。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6602,7 +6622,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視先點選課程，再按住拖移即可改時間。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -6882,7 +6902,7 @@ function isCalendarTypingTarget(el){
 }
 function calendarHotkeyBlocked(ev){
  if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.isComposing)return true;
- if(calendarDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return true;
+ if(calendarDrag||lessonMoveDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return true;
  if(isCalendarTypingTarget(ev.target)||isCalendarTypingTarget(document.activeElement))return true;
  return false;
 }
@@ -6952,6 +6972,7 @@ document.addEventListener('touchend',ev=>{
 },{passive:true});
 document.addEventListener('touchcancel',()=>{calSwipe=null},{passive:true});
 let calendarDrag=null,calendarDragSuppressClickUntil=0;
+let selectedCalendarLessonId='',expandedWeekCluster='',lessonMoveDrag=null,lessonMoveSuppressClickUntil=0;
 function formatDragMin(m){
  return (m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60);
 }
@@ -7055,10 +7076,157 @@ document.addEventListener('mouseup',ev=>{
  openCreateFromCalendar(drag.date,startTime,dur,false,drag.coachId);
 });
 window.addEventListener('blur',clearCalendarDrag);
+function calendarLessonSelectEnabled(){
+ return canEdit()&&(calendarView==='week'||calendarView==='day')&&(tab==='overview'||(tab==='schedules'&&view==='calendar'));
+}
+function selectedLessonMoveTarget(node){
+ if(!selectedCalendarLessonId||!calendarLessonSelectEnabled())return null;
+ const pick=node.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id],.weekBlock[data-id],.dayLessonBlock[data-id]');
+ if(!pick||pick.dataset.id!==selectedCalendarLessonId)return null;
+ if(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup'))return null;
+ return pick;
+}
+function clearLessonMoveDrag(){
+ if(!lessonMoveDrag)return;
+ lessonMoveDrag.ghost?.remove();
+ lessonMoveDrag=null;
+ document.body.classList.remove('lessonMoving');
+}
+function lessonMoveLaneAt(drag,clientX){
+ if(drag.isDay)return drag.originLane;
+ return [...$('content').querySelectorAll('.weekDayLane')].find(lane=>{
+  const rect=lane.getBoundingClientRect();
+  return clientX>=rect.left&&clientX<rect.right;
+ })||drag.lane;
+}
+function lessonMoveStartMin(drag,clientY){
+ const rect=drag.lane.getBoundingClientRect();
+ const raw=drag.startHour*60+((clientY-rect.top-drag.grabOffsetY)/drag.hourH)*60;
+ return Math.max(7*60,Math.min(23*60+30,Math.round(raw/30)*30));
+}
+function updateLessonMoveGhost(drag){
+ if(!drag.ghost){
+  drag.ghost=document.createElement('div');
+  drag.ghost.className='calendarDragGhost';
+ }
+ if(drag.ghost.parentElement!==drag.lane)drag.lane.append(drag.ghost);
+ const top=Math.max(0,((drag.startMin-drag.startHour*60)/60)*drag.hourH+1);
+ const height=Math.max(22,(drag.duration/60)*drag.hourH-2);
+ drag.ghost.style.top=top+'px';
+ drag.ghost.style.height=height+'px';
+ drag.ghost.innerHTML='<strong>'+formatDragMin(drag.startMin)+'–'+formatDragMin(drag.startMin+drag.duration)+'</strong><span>'+e(drag.label)+'</span>';
+}
+function beginLessonMove(clientX,clientY,target){
+ const lesson=db.schedules.find(s=>s.id===selectedCalendarLessonId);
+ if(!lesson?.time)return false;
+ const isDay=calendarView==='day';
+ const originLane=target.closest(isDay?'.dayCoachLane':'.weekDayLane');
+ const grid=originLane?.closest(isDay?'.dayBoardInner':'.weekBoardGrid');
+ if(!originLane||!grid)return false;
+ const startHour=Number(grid.dataset.startHour),endHour=Number(grid.dataset.endHour);
+ if(!Number.isFinite(startHour)||!Number.isFinite(endHour))return false;
+ const hourH=parseFloat(getComputedStyle(grid).getPropertyValue('--hour-h'))||(isDay?76:50);
+ const block=target.closest('.weekBlock,.dayLessonBlock')||target;
+ lessonMoveDrag={
+  id:lesson.id,isDay,originLane,lane:originLane,startHour,endHour,hourH,
+  duration:lessonDuration(lesson),
+  grabOffsetY:clientY-block.getBoundingClientRect().top,
+  anchorX:clientX,anchorY:clientY,moved:false,cancelled:false,ghost:null,
+  startMin:lessonMinutesRange(lesson).start,
+  date:lesson.date,
+  label:(lesson.coachId?coachName(lesson):'待確認')+' · '+lessonTitle(lesson)
+ };
+ return true;
+}
+function previewLessonMove(clientX,clientY){
+ const drag=lessonMoveDrag;
+ if(!drag||drag.cancelled)return;
+ if(!drag.moved){
+  if(Math.abs(clientX-drag.anchorX)<6&&Math.abs(clientY-drag.anchorY)<6)return;
+  drag.moved=true;
+  document.body.classList.add('lessonMoving');
+ }
+ const lane=lessonMoveLaneAt(drag,clientX);
+ if(lane){
+  drag.lane=lane;
+  drag.date=drag.isDay?drag.date:(lane.dataset.date||drag.date);
+ }
+ drag.startMin=lessonMoveStartMin(drag,clientY);
+ updateLessonMoveGhost(drag);
+}
+async function finishLessonMove(clientX,clientY){
+ const drag=lessonMoveDrag;
+ if(!drag)return;
+ const moved=drag.moved,cancelled=drag.cancelled,id=drag.id;
+ if(moved&&!cancelled){
+  const lane=lessonMoveLaneAt(drag,clientX);
+  if(lane){
+   drag.lane=lane;
+   drag.date=drag.isDay?drag.date:(lane.dataset.date||drag.date);
+  }
+  drag.startMin=lessonMoveStartMin(drag,clientY);
+ }
+ const date=drag.date,time=pad(Math.floor(drag.startMin/60))+':'+pad(drag.startMin%60);
+ clearLessonMoveDrag();
+ if(!moved||cancelled)return;
+ lessonMoveSuppressClickUntil=Date.now()+250;
+ await commitLessonMove(id,date,time);
+}
+async function commitLessonMove(id,date,time){
+ const old=db.schedules.find(s=>s.id===id);
+ if(!old||!canEdit())return;
+ if(old.date===date&&old.time===time)return;
+ if(!validDate(date)||!validLessonTime(time)||!selectableLessonTime(date,time)){
+  toast('若要改期，請選擇目前往前 1 小時以內或未來時段。');
+  return;
+ }
+ const next={...db,schedules:db.schedules.map(s=>s.id===id?{...s,date,time}:s)};
+ if(!await commit(next))return;
+ selectedCalendarLessonId=id;
+ render();
+ reportChange('已更新上課時間');
+}
+document.addEventListener('mousedown',ev=>{
+ if(ev.button!==0||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||calendarDrag)return;
+ const target=selectedLessonMoveTarget(ev.target);
+ if(!target)return;
+ if(beginLessonMove(ev.clientX,ev.clientY,target))ev.preventDefault();
+});
+document.addEventListener('mousemove',ev=>{
+ if(!lessonMoveDrag)return;
+ if(!(ev.buttons&1)){finishLessonMove(ev.clientX,ev.clientY);return}
+ ev.preventDefault();
+ previewLessonMove(ev.clientX,ev.clientY);
+});
+document.addEventListener('mouseup',ev=>{
+ if(!lessonMoveDrag||ev.button!==0)return;
+ finishLessonMove(ev.clientX,ev.clientY);
+});
+document.addEventListener('touchstart',ev=>{
+ if(ev.touches.length!==1||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ const target=selectedLessonMoveTarget(ev.target);
+ if(!target)return;
+ const t=ev.touches[0];
+ if(beginLessonMove(t.clientX,t.clientY,target))calSwipe=null;
+},{passive:true});
+document.addEventListener('touchmove',ev=>{
+ if(!lessonMoveDrag||ev.touches.length!==1)return;
+ ev.preventDefault();
+ const t=ev.touches[0];
+ previewLessonMove(t.clientX,t.clientY);
+},{passive:false});
+document.addEventListener('touchend',ev=>{
+ if(!lessonMoveDrag)return;
+ const t=ev.changedTouches[0];
+ finishLessonMove(t?.clientX??lessonMoveDrag.anchorX,t?.clientY??lessonMoveDrag.anchorY);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}},{passive:true});
+window.addEventListener('blur',clearLessonMoveDrag);
 document.addEventListener('click',ev=>{
  const now=Date.now();
- if((now<calSwipeSuppressedUntil||now<calendarDragSuppressClickUntil)&&ev.target.closest('#content .scroll')){
+ if((now<calSwipeSuppressedUntil||now<calendarDragSuppressClickUntil||now<lessonMoveSuppressClickUntil)&&ev.target.closest('#content .scroll')){
   if(now<calendarDragSuppressClickUntil)calendarDragSuppressClickUntil=0;
+  if(now<lessonMoveSuppressClickUntil)lessonMoveSuppressClickUntil=0;
   ev.preventDefault();ev.stopImmediatePropagation();return;
  }
 },true);
@@ -7068,6 +7236,17 @@ document.addEventListener('keydown',ev=>{
   calendarDrag.cancelled=true;
   calendarDrag.ghost?.remove();
   document.body.classList.remove('calendarDragging');
+  return;
+ }
+ if(lessonMoveDrag&&ev.key==='Escape'){
+  ev.preventDefault();
+  lessonMoveDrag.cancelled=true;
+  clearLessonMoveDrag();
+  return;
+ }
+ if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('.weekBlock.slotGroup[data-act="inspectCluster"]')){
+  ev.preventDefault();
+  ev.target.click();
   return;
  }
  if(tourActive){
@@ -7623,7 +7802,38 @@ document.addEventListener('click',ev=>{
   }).finally(()=>{btn.disabled=false});
   return;
  }
+ if(act==='selectCalendarLesson'){
+  const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
+  if(!lesson)return;
+  const cluster=btn.closest('.weekBlock.slotGroup');
+  const ids=(cluster?.dataset.ids||'').split(',').filter(Boolean);
+  const sameCoach=ids.map(id=>db.schedules.find(s=>s.id===id)).filter(s=>s&&(s.coachId||'')===(lesson.coachId||''));
+  if(calendarLessonSelectEnabled()&&sameCoach.length>1&&selectedCalendarLessonId!==lesson.id&&expandedWeekCluster!==cluster?.dataset.cluster){
+   expandedWeekCluster=cluster.dataset.cluster;
+   renderContent();
+   return;
+  }
+  if(!calendarLessonSelectEnabled()||selectedCalendarLessonId===lesson.id){
+   openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
+   return;
+  }
+  selectedCalendarLessonId=lesson.id;
+  renderContent();
+  return;
+ }
+ if(act==='expandWeekCluster'){
+  expandedWeekCluster=btn.dataset.cluster||'';
+  renderContent();
+  return;
+ }
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
+  const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
+  const selectable=calendarLessonSelectEnabled()&&lesson?.time&&(act==='inspectDayLesson'||btn.classList.contains('weekBlock'));
+  if(selectable&&selectedCalendarLessonId!==lesson.id){
+   selectedCalendarLessonId=lesson.id;
+   renderContent();
+   return;
+  }
   openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
  }
