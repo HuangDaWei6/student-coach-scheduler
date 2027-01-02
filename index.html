@@ -5664,7 +5664,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
       return '<button type="button" class="weekLessonPick'+(selected?' isSelected':'')+'" data-act="selectCalendarLesson" data-id="'+e(s.id)+'" aria-pressed="'+selected+'" title="'+e(cName+' · '+title)+'"><span>'+e(cName)+' · '+e(title)+'</span></button>';
      }
      const pillTypeBadge=isMixed?'<span class="slotCoachType slotCoachTypeKeep '+k+'">'+lessonKindChar(k)+'</span>':'';
-     const label=selected?cName+' · '+title:cName;
+     const label=cName+' · '+title;
      return '<button type="button" class="slotCoachPill'+(s.coachId?'':' pending')+(isMixed?' hasType':'')+(selected?' isSelected':'')+'"'+hueAttr+' data-act="selectCalendarLesson" data-id="'+e(s.id)+'" aria-pressed="'+selected+'" title="'+e(cName+' · '+title)+'"><span class="slotCoachName">'+e(label)+'</span>'+pillTypeBadge+'</button>';
     }).join('')+(extra>0?'<button type="button" class="slotCoachMore" data-act="expandWeekCluster" data-cluster="'+e(clusterKey)+'" title="展開同時段其餘課程">+'+extra+'</button>':'');
     const startLbl=pad(Math.floor(cl.start/60)%24)+':'+pad(cl.start%60);
@@ -6807,7 +6807,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟編輯畫面；按住拖移才會改時間時段。同時段有多堂時，點教練名稱可編輯該堂，按住該名稱拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟編輯畫面；按住拖移才會改時間時段。同時段有多堂時，點該堂或教練名稱可編輯，按住拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -7317,20 +7317,36 @@ function openCalendarLessonEditor(id){
  const form=$('dialogBody').querySelector('form');
  if(form)form.dataset.baseRecord=JSON.stringify(item);
 }
-function lessonMovePick(node){
+function weekClusterLessonId(cluster,node,clientY,keyboard=false){
+ if(!cluster)return '';
+ const ids=(cluster.dataset.ids||'').split(',').filter(Boolean);
+ const direct=node?.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id]');
+ if(direct&&cluster.contains(direct)&&direct.dataset.id)return direct.dataset.id;
+ const picks=[...cluster.querySelectorAll('.slotCoachPill[data-id],.weekLessonPick[data-id]')];
+ if(keyboard){
+  if(selectedCalendarLessonId&&ids.includes(selectedCalendarLessonId))return selectedCalendarLessonId;
+  return picks[0]?.dataset.id||ids[0]||'';
+ }
+ if(!picks.length)return ids[0]||'';
+ let best=picks[0],bestDist=Infinity;
+ for(const pick of picks){
+  const rect=pick.getBoundingClientRect();
+  if(clientY>=rect.top&&clientY<=rect.bottom)return pick.dataset.id;
+  const dist=Math.abs(clientY-(rect.top+rect.bottom)/2);
+  if(dist<bestDist){bestDist=dist;best=pick}
+ }
+ return best.dataset.id||ids[0]||'';
+}
+function lessonMovePick(node,clientY){
  if(!calendarLessonSelectEnabled())return null;
  const pick=node.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id],.weekBlock[data-id],.dayLessonBlock[data-id]');
- if(!pick)return null;
- if(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup'))return null;
- return pick;
-}
-function calendarLessonNeedsExpand(pick){
- const lesson=db.schedules.find(s=>s.id===pick.dataset.id);
- const cluster=pick.closest('.weekBlock.slotGroup');
- if(!lesson||!cluster)return false;
- const ids=(cluster.dataset.ids||'').split(',').filter(Boolean);
- const sameCoach=ids.map(id=>db.schedules.find(s=>s.id===id)).filter(s=>s&&(s.coachId||'')===(lesson.coachId||''));
- return sameCoach.length>1&&selectedCalendarLessonId!==lesson.id&&expandedWeekCluster!==cluster.dataset.cluster;
+ if(pick&&!(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup')))return pick;
+ const cluster=node.closest?.('.weekBlock.slotGroup');
+ if(!cluster)return null;
+ const id=weekClusterLessonId(cluster,node,clientY);
+ if(!id)return null;
+ const safe=window.CSS?.escape?CSS.escape(id):id.replace(/"/g,'');
+ return cluster.querySelector('.slotCoachPill[data-id="'+safe+'"],.weekLessonPick[data-id="'+safe+'"]');
 }
 function paintCalendarLessonSelection(){
  const root=$('content');
@@ -7349,8 +7365,8 @@ function paintCalendarLessonSelection(){
  });
 }
 function armLessonMove(clientX,clientY,node){
- const pick=lessonMovePick(node);
- if(!pick||calendarLessonNeedsExpand(pick))return null;
+ const pick=lessonMovePick(node,clientY);
+ if(!pick)return null;
  lessonPressId=pick.dataset.id;
  lessonPressWasSelected=selectedCalendarLessonId===pick.dataset.id;
  selectedCalendarLessonId=pick.dataset.id;
@@ -8130,14 +8146,6 @@ document.addEventListener('click',ev=>{
  if(act==='selectCalendarLesson'){
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
   if(!lesson)return;
-  const cluster=btn.closest('.weekBlock.slotGroup');
-  const ids=(cluster?.dataset.ids||'').split(',').filter(Boolean);
-  const sameCoach=ids.map(id=>db.schedules.find(s=>s.id===id)).filter(s=>s&&(s.coachId||'')===(lesson.coachId||''));
-  if(calendarLessonSelectEnabled()&&sameCoach.length>1&&selectedCalendarLessonId!==lesson.id&&expandedWeekCluster!==cluster?.dataset.cluster){
-   expandedWeekCluster=cluster.dataset.cluster;
-   renderContent();
-   return;
-  }
   selectedCalendarLessonId=lesson.id;
   openCalendarLessonEditor(lesson.id);
   return;
@@ -8149,7 +8157,7 @@ document.addEventListener('click',ev=>{
  }
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
-  if(calendarLessonSelectEnabled()&&lesson?.time&&(act==='inspectDayLesson'||btn.classList.contains('weekBlock')||btn.classList.contains('dayLessonBlock'))){
+  if(calendarLessonSelectEnabled()&&lesson&&act!=='viewLesson'){
    selectedCalendarLessonId=lesson.id;
    openCalendarLessonEditor(lesson.id);
    return;
@@ -8162,6 +8170,14 @@ document.addEventListener('click',ev=>{
   return;
  }
  if(act==='inspectCluster'){
+  if(calendarLessonSelectEnabled()&&calendarView==='week'){
+   const id=weekClusterLessonId(btn,ev.target,ev.clientY,ev.detail===0);
+   if(id){
+    selectedCalendarLessonId=id;
+    openCalendarLessonEditor(id);
+    return;
+   }
+  }
   openScheduleDetailModal({kind:'cluster',date:btn.dataset.date,ids:btn.dataset.ids||''});
   return;
  }

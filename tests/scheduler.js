@@ -1060,6 +1060,11 @@
   soloClick.click();
   assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'週檢視點擊課程應開啟編輯畫面');
   closeModal();
+  const cluster=$('content').querySelector('.weekBlock.slotGroup');
+  assert(cluster,'同時段多堂應合併顯示');
+  cluster.click();
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&!$('dialogTitle').textContent.includes('課程明細'),'點擊同時段卡片應開啟編輯畫面');
+  closeModal();
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   assert(linPill,'同時段應顯示可點選的教練');
   const pillRect=linPill.getBoundingClientRect();
@@ -1069,7 +1074,7 @@
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
   const lockedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   lockedPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'點擊教練名稱應開啟該堂編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&$('dialogBody').textContent.includes('測試學生甲'),'點擊教練名稱應開啟該堂編輯畫面');
   closeModal();
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   const dest=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]').getBoundingClientRect();
@@ -1098,6 +1103,16 @@
   assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應立刻復原上一步');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應復原上一步');
+  db.schedules=[
+   lesson('am',{date,time:'18:30',coachId:'c1',coachName:'測試教練甲',participants:[{id:'s1',name:'測試學生甲'}]}),
+   lesson('pm',{date,time:'18:30',coachId:'c1',coachName:'測試教練甲',participants:[{id:'s2',name:'測試學生乙'}]})
+  ];
+  calendarView='week';calendarDate=date;render();
+  const sameCoachPill=$('content').querySelector('.slotCoachPill[data-id="pm"]');
+  assert(sameCoachPill,'同一教練同時段應列出各堂');
+  sameCoachPill.click();
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').textContent.includes('測試學生乙'),'同一教練同時段點擊應直接開啟該堂編輯畫面');
+  closeModal();
  });
  await test('Arrow keys move the calendar to the previous or next period',()=>{
   const press=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
