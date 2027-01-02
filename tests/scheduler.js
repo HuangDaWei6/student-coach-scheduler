@@ -7,7 +7,7 @@
  const lesson=(id,patch={})=>({id,mode:'personal',participants:[{id:'s1',name:'測試學生甲'}],coachId:'c1',coachName:'測試教練甲',date:addDaysIso(today(),1),time:'10:00',durationMinutes:60,notes:'',...patch});
  let prompts=[];
  function reset(){
-  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;cloudViewAll=false;auditState=null;
+  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;cloudViewAll=false;cloudGuest=false;auditState=null;
   if($('cloudJoin')){$('cloudJoin').hidden=true;$('cloudJoin').reset();$('cloudAccount').hidden=true;$('cloudStatus').hidden=true;$('cloudStatus').textContent=''}
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
@@ -1556,6 +1556,7 @@
   assert(!$('cloudAudit'),'舊的獨立操作紀錄按鈕應已移入後台');
   cloud.read=async()=>({data:{revision:2,records:empty()},editable:true,admin:true});
   await refreshCloud(true);
+  db={...db,coaches:[{id:'c1',name:'王教練',specialty:'',notes:''},{id:'c2',name:'新助教',specialty:'',notes:''},{id:'c3',name:'可編輯助教',specialty:'',notes:''}]};
   assert(!$('cloudAdmin').hidden,'管理員應看到後台按鈕');
   openAdminPanel();
   assert($('overlay').querySelector('.dialog').classList.contains('wide')&&$('adminHub')&&$('dialogBody').querySelector('[data-act="openAdminAudit"]')&&$('dialogBody').querySelector('[data-act="openAdminPermissions"]')&&$('dialogBody').querySelector('[data-act="openAdminFeedback"]'),'後台彈窗應包含操作紀錄、權限與功能建議');
@@ -1576,24 +1577,28 @@
   assert(ownerAdmin.disabled&&ownerAdmin.checked&&ownerForm.querySelectorAll('input[name="mode"]').length===4&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可改掉自己的管理員模式或刪除自己');
   assert(ownerForm.querySelector('.permTitleWrap strong').textContent==='站長'&&ownerForm.elements.email.value==='owner@example.test'&&ownerForm.querySelector('.permEmailLabel .permUid').textContent.includes('owner')&&ownerForm.querySelector('.permEmailLabel').textContent.includes('電子郵件')&&ownerForm.querySelector('.permUid').compareDocumentPosition(ownerForm.elements.email)&Node.DOCUMENT_POSITION_FOLLOWING&&!ownerForm.querySelector('.permCardFoot .permUid')&&!ownerForm.querySelector('.permTitleWrap .permUid'),'權限卡應在電子郵件同一列顯示 UID');
   const coachForm=$('permissionList').querySelector('form[data-uid="coach1"]');
-  assert(coachForm.querySelector('.permTitleWrap strong').textContent==='未填名稱'&&coachForm.elements.email.value==='coach@example.test'&&$('permCoachNames')&&$('dialogBody').textContent.includes('名稱')&&!$('dialogBody').textContent.includes('教練名稱'),'未填名稱時應提示名稱，並帶入電子郵件');
+  const nameOptions=select=>[...select.options].map(option=>option.value);
+  assert(coachForm.querySelector('.permTitleWrap strong').textContent==='未填名稱'&&coachForm.elements.email.value==='coach@example.test'&&coachForm.elements.label.tagName==='SELECT'&&nameOptions(coachForm.elements.label).includes('王教練')&&nameOptions(coachForm.elements.label).includes('訪客')&&!$('permCoachNames')&&coachForm.querySelector('.field span').textContent==='名稱','未填名稱時應只能從名單選擇，並帶入電子郵件');
+  assert(ownerForm.elements.label.value==='站長'&&!nameOptions(ownerForm.elements.label).includes('訪客')&&!nameOptions(coachForm.elements.label).includes('站長'),'既有名稱應留在自己的選單，目前管理員不可改成訪客');
   assert(coachForm.querySelector('input[name="mode"][value="own"]').checked&&coachForm.querySelector('.permBadge:not(.self)').textContent==='唯讀 · 只看自己','唯讀成員預設應只能看自己的課');
   window.confirm=()=>true;
   coachForm.querySelector('input[name="mode"][value="viewAll"]').checked=true;
   coachForm.elements.label.value='王教練';
+  coachForm.elements.label.dispatchEvent(new Event('change',{bubbles:true}));
   coachForm.requestSubmit();
   await settle();
   assert(membersMap.get('coach1').viewAll===true&&membersMap.get('coach1').canEdit===false&&membersMap.get('coach1').admin===false&&membersMap.get('coach1').label==='王教練','應可授權唯讀成員查看全部排課');
   const coachFormAfter=$('permissionList').querySelector('form[data-uid="coach1"]');
+  const addForm=$('dialogBody').querySelector('form[data-add-member]');
+  assert(!nameOptions(addForm.elements.label).includes('王教練')&&nameOptions(addForm.elements.label).includes('訪客')&&nameOptions(coachFormAfter.elements.label).includes('王教練'),'已選的教練名稱應從其他人的選單消失');
   coachFormAfter.querySelector('input[name="mode"][value="edit"]').checked=true;
-  coachFormAfter.elements.label.value='王教練（已授權）';
   coachFormAfter.requestSubmit();
   await settle();
-  assert(membersMap.get('coach1').canEdit===true&&membersMap.get('coach1').admin===false&&membersMap.get('coach1').label==='王教練（已授權）','應可透過權限頁更新成員權限');
+  assert(membersMap.get('coach1').canEdit===true&&membersMap.get('coach1').admin===false&&membersMap.get('coach1').label==='王教練','應可透過權限頁更新成員權限');
   assert(!$('dialogBody').querySelector('[name="privateSuggestions"]')&&!$('dialogBody').querySelector('[name="canEdit"]')&&!$('dialogBody').textContent.includes('私密功能建議'),'權限頁不應再出現舊的獨立權限勾選');
-  const addForm=$('dialogBody').querySelector('form[data-add-member]');
   assert(addForm.querySelector('input[name="mode"][value="own"]').checked&&!addForm.querySelector('input[name="mode"][value="admin"]').checked&&!addForm.elements.privateSuggestions,'新成員預設應為唯讀且只看自己');
   addForm.elements.uid.value='coach1';
+  addForm.elements.label.value='新助教';
   addForm.requestSubmit();
   await settle();
   assert(membersMap.size===2,'重複 UID 不應再新增成員');
@@ -1608,37 +1613,51 @@
   addForm.requestSubmit();
   await settle();
   assert(membersMap.has('ta-02')&&membersMap.get('ta-02').canEdit===true&&membersMap.get('ta-02').admin===false,'應可透過權限頁新增可編輯成員');
+  addForm.elements.uid.value='guest-01';
+  addForm.elements.label.value='訪客';
+  addForm.elements.label.dispatchEvent(new Event('change',{bubbles:true}));
+  assert(addForm.querySelector('input[name="mode"][value="own"]').checked&&addForm.querySelector('input[name="mode"][value="edit"]').disabled,'選擇訪客後應鎖在最低權限');
+  addForm.querySelector('input[name="mode"][value="edit"]').disabled=false;
+  addForm.querySelector('input[name="mode"][value="edit"]').checked=true;
+  addForm.requestSubmit();
+  await settle();
+  assert(membersMap.get('guest-01')?.label==='訪客'&&membersMap.get('guest-01').canEdit===false&&membersMap.get('guest-01').admin===false&&membersMap.get('guest-01').viewAll===false,'訪客應以最低權限加入');
+  addForm.elements.uid.value='guest-02';
+  addForm.elements.label.value='訪客';
+  addForm.requestSubmit();
+  await settle();
+  assert(membersMap.get('guest-02')?.label==='訪客'&&nameOptions($('dialogBody').querySelector('form[data-add-member]').elements.label).includes('訪客'),'訪客應可重複選擇');
   $('permissionList').querySelector('[data-act="deleteMemberPermission"][data-uid="ta-01"]').click();
   await settle();
   assert(!membersMap.has('ta-01'),'應可透過權限頁移除其他成員');
   closeModal();
  });
- await test('首次登入需填寫名稱與電子郵件後才能以唯讀身分加入',async()=>{
+ await test('首次登入需確認電子郵件後才能以訪客身分加入',async()=>{
   let joined=null,reads=0;
   cloudUser='newbie';
   cloud={
    email:()=>'coach@example.test',
    joinAsMember:async ({email,label}={})=>{
-    if(!String(label||'').trim())throw Error('請填寫名稱。');
+    if(String(label||'').trim()!=='訪客')throw Error('請選擇名稱。');
     if(String(email).trim().toLowerCase()!=='coach@example.test')throw Error('請填寫這個登入帳號的電子郵件。');
-    joined={uid:'newbie',label:String(label).trim(),email:'coach@example.test',canEdit:false,admin:false,member:true};
+    joined={uid:'newbie',label:'訪客',email:'coach@example.test',canEdit:false,admin:false,member:true};
     return joined;
    },
    read:async()=>{
     reads++;
     if(!joined)throw Object.assign(Error('尚未加入共用排課。'),{code:'not-member'});
-    return {data:{revision:1,records:fixture()},editable:false,admin:false,viewAll:false};
+    return {data:{revision:0,records:{students:[],coaches:[],schedules:[]}},editable:false,admin:false,viewAll:false,guest:true};
    }
   };
   await refreshCloud(true);
   assert(!$('cloudJoin').hidden&&!$('cloudAccount').hidden&&$('workspace').hidden,'首次登入應先顯示加入表單');
-  assert($('cloudJoin').elements.label&&$('cloudJoin').elements.email.value==='coach@example.test','加入表單應要求名稱，並帶入登入電子郵件');
+  assert($('cloudJoin').elements.label?.value==='訪客'&&$('cloudJoin').elements.email.value==='coach@example.test','加入表單應預設訪客，並帶入登入電子郵件');
   $('cloudJoin').elements.label.value='';
   $('cloudJoin').elements.email.value='coach@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();
-  assert(!joined,'未填名稱時不應加入');
-  $('cloudJoin').elements.label.value='王教練';
+  assert(!joined,'未選名稱時不應加入');
+  $('cloudJoin').elements.label.value='訪客';
   $('cloudJoin').elements.email.value='other@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();
@@ -1646,7 +1665,7 @@
   $('cloudJoin').elements.email.value='coach@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();await settle();
-  assert(joined?.label==='王教練'&&joined.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2&&document.querySelector('.pill').textContent.includes('只看自己'),'填寫名稱與正確電子郵件後應以唯讀身分加入，且預設只看自己');
+  assert(joined?.label==='訪客'&&joined.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2&&document.querySelector('.pill').textContent.includes('訪客')&&$('cloudStatus').textContent.includes('看不到'),'確認電子郵件後應以訪客加入，且看不到排課資料');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];

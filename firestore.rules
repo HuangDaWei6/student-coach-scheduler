@@ -6,8 +6,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid));
     }
 
+    function isGuest() {
+      return isMember()
+        && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('label', '') == '訪客';
+    }
+
     function isEditor() {
-      return isMember() && (
+      return isMember() && !isGuest() && (
         get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('canEdit', false) == true
         || get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('admin', false) == true
       );
@@ -30,7 +35,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isMember()
+      return isMember() && !isGuest()
         && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('admin', false) == true;
     }
 
@@ -39,7 +44,7 @@ service cloud.firestore {
     }
 
     function canSeeAllSchedules() {
-      return isMember() && (
+      return isMember() && !isGuest() && (
         memberData().get('canEdit', false) == true
         || memberData().get('admin', false) == true
         || memberData().get('viewAll', false) == true
@@ -48,7 +53,7 @@ service cloud.firestore {
 
     function ownLesson() {
       let label = memberData().get('label', '');
-      return isMember()
+      return isMember() && !isGuest()
         && label is string
         && label.size() > 0
         && resource.data.record.coachName == label;
@@ -88,6 +93,7 @@ service cloud.firestore {
         && (!('viewAll' in d) || d.viewAll is bool)
         && (!('label' in d) || (d.label is string && d.label.size() <= 80))
         && (!('email' in d) || (d.email is string && d.email.size() <= 200))
+        && (d.get('label', '') != '訪客' || (d.get('canEdit', false) == false && d.get('admin', false) == false && d.get('viewAll', false) == false))
         && (uid != request.auth.uid || d.get('admin', false) == true);
     }
 
@@ -102,9 +108,7 @@ service cloud.firestore {
         && d.canEdit == false
         && d.admin == false
         && d.member == true
-        && d.label is string
-        && d.label.size() > 0
-        && d.label.size() <= 80
+        && d.label == '訪客'
         && d.email is string
         && d.email.size() > 0
         && d.email.size() <= 200
@@ -120,7 +124,7 @@ service cloud.firestore {
     }
 
     match /featureSuggestions/{id} {
-      allow create: if isMember()
+      allow create: if isMember() && !isGuest()
         && request.resource.data.keys().hasOnly(['text', 'uid', 'email', 'at', 'private'])
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
@@ -131,13 +135,13 @@ service cloud.firestore {
         && request.resource.data.private is bool
         && request.resource.data.private == isAdmin();
       allow read: if isAdmin()
-        || (isMember() && (resource.data.private == false || resource.data.uid == request.auth.uid));
+        || (isMember() && !isGuest() && (resource.data.private == false || resource.data.uid == request.auth.uid));
       allow update: if false;
       allow delete: if isAdmin();
     }
 
     match /scheduler/shared {
-      allow get: if isMember() || isBackupReader();
+      allow get: if (isMember() && !isGuest()) || isBackupReader();
       allow create: if isEditor() && request.resource.data.revision == 1
         && (validWorkspace() || (validV2() && readyGeneration()));
       allow update: if isEditor()
@@ -181,7 +185,7 @@ service cloud.firestore {
     }
 
     match /scheduler/shared/generations/{generation} {
-      allow read: if isMember() || isBackupReader();
+      allow read: if (isMember() && !isGuest()) || isBackupReader();
       allow create: if isEditor() && request.resource.data.keys().hasOnly(['ready', 'baseRevision'])
         && request.resource.data.ready == false
         && request.resource.data.baseRevision == (exists(/databases/$(database)/documents/scheduler/shared) ? shared().revision : 0);

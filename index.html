@@ -1026,8 +1026,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
   </form>
   <form id="cloudJoin" class="form" hidden>
    <h2>加入共用排課</h2>
-   <p class="hint">第一次登入請填寫名稱與電子郵件，方便管理員之後辨識。加入後可查看資料並用 AI 查詢，不能改排課。</p>
-   <label class="field"><span>名稱</span><input name="label" maxlength="80" autocomplete="name" required placeholder="請填寫名稱"></label>
+   <p class="hint">第一次登入請確認電子郵件。加入後會先成為訪客，什麼都看不到。管理員會再從教練名單指定名稱。</p>
+   <label class="field"><span>名稱</span><select name="label" required><option value="">請選擇名稱</option><option value="訪客" selected>訪客</option></select></label>
    <label class="field"><span>電子郵件</span><input name="email" type="email" autocomplete="email" maxlength="200" required></label>
    <button class="btn primary" type="submit">加入共用排課</button>
   </form>
@@ -1261,7 +1261,7 @@ let database=null,useDatabase=false,saving=false,localAvailable=true,revision=0;
 let recordKey=KEY;
 const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
-let cloudCanEdit=false,cloudAdmin=false,cloudViewAll=false;
+let cloudCanEdit=false,cloudAdmin=false,cloudViewAll=false,cloudGuest=false;
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','exportCoachHoursPick','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
@@ -1340,7 +1340,7 @@ function setCloudWorkspace(visible){
  $('workspace').hidden=!visible;
  document.querySelector('header [data-act="import"]').hidden=!visible||!cloudCanEdit;
  document.querySelector('header [data-act="export"]').hidden=!visible||!cloudCanEdit;
- document.querySelector('.pill').textContent=visible?(cloudAdmin?'雲端共用 · 管理員':cloudCanEdit?'雲端共用 · 可編輯':cloudViewAll?'雲端共用 · 唯讀':'雲端共用 · 只看自己'):'雲端排課';
+ document.querySelector('.pill').textContent=visible?(cloudGuest?'雲端共用 · 訪客':cloudAdmin?'雲端共用 · 管理員':cloudCanEdit?'雲端共用 · 可編輯':cloudViewAll?'雲端共用 · 唯讀':'雲端共用 · 只看自己'):'雲端排課';
 }
 function clearCloudWorkspace(){
  $('cloudUpgrade').hidden=true;
@@ -1350,6 +1350,7 @@ function clearCloudWorkspace(){
  cloudCanEdit=false;
  cloudAdmin=false;
  cloudViewAll=false;
+ cloudGuest=false;
  $('cloudFeedback').hidden=true;
  $('cloudAdmin').hidden=true;
  cloudOutdated=false;
@@ -1645,20 +1646,22 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(!cloudResult.ok)throw cloudResult.err;
   showCloudJoin(false);
   if(cloudUser)$('cloudAccount').hidden=true;
-  const {data,editable,admin=false,viewAll=false,legacy=false}=cloudResult.value;
-  const seeAll=editable||admin||viewAll===true;
+  const {data,editable,admin=false,viewAll=false,guest=false,legacy=false}=cloudResult.value;
+  const seeAll=!guest&&(editable||admin||viewAll===true);
   if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
-  $('cloudFeedback').hidden=!cloudUser;
+  $('cloudFeedback').hidden=!cloudUser||guest===true;
   $('cloudAdmin').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
-  const roleChanged=editable!==cloudCanEdit||seeAll!==cloudViewAll;
+  const roleChanged=editable!==cloudCanEdit||seeAll!==cloudViewAll||(guest===true)!==cloudGuest;
+  cloudGuest=guest===true;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
   if(cloudRevision===null||data.revision>cloudRevision||manual||roleChanged){
    db=validate(data.records);
    cloudRevision=data.revision;
    cloudCanEdit=editable;
    cloudViewAll=seeAll;
+   cloudGuest=guest===true;
    cloudOutdated=false;
    if(notify){tab='overview';groupMode=false;view='calendar'}
    if(!editable){
@@ -1674,7 +1677,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   cloudLastSyncedAt=Date.now();
   if(draftsRestored)toast('已自動還原更新前的草稿');
   if(!cloudOutdated){
-   cloudMessage(roleChanged&&!editable?'編輯權限已收回，目前只能查看資料。':'');
+   cloudMessage(cloudGuest?'訪客帳號目前看不到排課資料。':roleChanged&&!editable?'編輯權限已收回，目前只能查看資料。':'');
    if(appJustUpdated){
     appJustUpdated=false;
     toast(draftsRestored?'已更新至最新版本，草稿已自動還原':'已更新至最新版本');
@@ -1812,7 +1815,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=19');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=20');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -6699,7 +6702,10 @@ function openAdminPanel(){
   </div>
  </div>`,null,true);
 }
+const GUEST_NAME='訪客';
+function isGuestMember(row={}){return String(row.label||'').trim()===GUEST_NAME}
 function memberMode(row={}){
+ if(isGuestMember(row))return 'guest';
  if(row.admin)return 'admin';
  if(row.canEdit)return 'edit';
  if(row.viewAll)return 'viewAll';
@@ -6717,10 +6723,12 @@ function permLegendHtml(){
   <div><strong>可編輯</strong><small>可新增、修改、刪除排課與名單，並可看全部課程。不能進入後台。</small></div>
   <div><strong>唯讀 · 看全部</strong><small>不能改資料，但可查看全部課程，並可用 AI 查詢。</small></div>
   <div><strong>唯讀 · 只看自己</strong><small>不能改資料，只能查看名稱相符的課程。名稱須與教練名單上的名稱相同。新成員預設為此模式。</small></div>
+  <div><strong>訪客</strong><small>最低權限。名稱選訪客後看不到任何排課資料，而且只有訪客可以重複選擇。</small></div>
  </div>`;
 }
 function memberRoleText(row){
  const mode=memberMode(row);
+ if(mode==='guest')return '最低權限 · 看不到排課資料';
  if(mode==='admin')return '最高權限 · 可改排課 · 可進後台 · 建議僅管理員可見';
  if(mode==='edit')return '可新增、修改、刪除排課 · 可看全部課程 · 可看公開建議';
  if(mode==='viewAll')return '只能看全部課程，可用 AI 查詢 · 可看公開建議';
@@ -6728,11 +6736,12 @@ function memberRoleText(row){
 }
 function memberModeLabel(row){
  const mode=memberMode(row);
- return mode==='admin'?'管理員':mode==='edit'?'可編輯':mode==='viewAll'?'唯讀 · 看全部':'唯讀 · 只看自己';
+ return mode==='guest'?'訪客':mode==='admin'?'管理員':mode==='edit'?'可編輯':mode==='viewAll'?'唯讀 · 看全部':'唯讀 · 只看自己';
 }
 function memberPermissionChecksHtml(row={},self=false){
- const mode=memberMode(row);
- const option=(value,title,detail)=>`<label title="${self&&value!=='admin'?'無法移除自己的管理員權限':''}"><input type="radio" name="mode" value="${value}"${mode===value?' checked':''}${self?' disabled':''}><span>${title}<small>${detail}</small></span></label>`;
+ const guest=isGuestMember(row);
+ const mode=guest?'own':memberMode(row);
+ const option=(value,title,detail)=>`<label title="${self&&value!=='admin'?'無法移除自己的管理員權限':guest&&value!=='own'?'訪客只能使用最低權限':''}"><input type="radio" name="mode" value="${value}"${mode===value?' checked':''}${self||(guest&&value!=='own')?' disabled':''}><span>${title}<small>${detail}</small></span></label>`;
  return `<div class="permChecks">
   ${option('admin','管理員','最高權限，可改排課並管理後台')}
   ${option('edit','可編輯','可新增、修改、刪除排課與名單')}
@@ -6740,14 +6749,69 @@ function memberPermissionChecksHtml(row={},self=false){
   ${option('own','唯讀 · 只看自己','不能改資料，只看自己名稱的課程')}
  </div>`;
 }
-function coachNameChoicesHtml(selected=''){
- const names=[...new Set((db.coaches||[]).map(coach=>String(coach.name||'').trim()).filter(Boolean))];
- if(selected&&!names.includes(selected))names.unshift(selected);
- return names.map(name=>`<option value="${e(name)}"></option>`).join('');
+function coachRosterNames(){
+ return [...new Set((db.coaches||[]).map(coach=>String(coach.name||'').trim()).filter(Boolean))];
 }
-function memberPermissionCardHtml(row){
+function takenMemberNames(rows,exceptUid=''){
+ const taken=new Set();
+ for(const row of rows||[]){
+  if(row.uid===exceptUid)continue;
+  const name=String(row.label||'').trim();
+  if(name&&name!==GUEST_NAME)taken.add(name);
+ }
+ return taken;
+}
+function memberNameOptionsHtml(selected='',taken=new Set(),allowGuest=true){
+ const current=String(selected||'').trim();
+ const names=coachRosterNames().filter(name=>name===current||!taken.has(name));
+ if(current&&current!==GUEST_NAME&&!names.includes(current))names.unshift(current);
+ const options=['<option value="">請選擇名稱</option>'];
+ for(const name of names)options.push(`<option value="${e(name)}"${name===current?' selected':''}>${e(name)}</option>`);
+ if(allowGuest)options.push(`<option value="${GUEST_NAME}"${current===GUEST_NAME?' selected':''}>${GUEST_NAME}</option>`);
+ return options.join('');
+}
+function memberNameSelectHtml(selected='',taken=new Set(),allowGuest=true){
+ return `<select name="label" required>${memberNameOptionsHtml(selected,taken,allowGuest)}</select>`;
+}
+function permissionForms(){
+ return [...document.querySelectorAll('#dialogBody form[data-member-perm], #dialogBody form[data-add-member]')];
+}
+function refreshMemberNameSelects(){
+ const forms=permissionForms();
+ for(const form of forms){
+  const select=form.elements.label;
+  if(!select)continue;
+  const current=String(select.value||'').trim();
+  const taken=new Set();
+  for(const other of forms){
+   if(other===form)continue;
+   const name=String(other.elements.label?.value||'').trim();
+   if(name&&name!==GUEST_NAME)taken.add(name);
+  }
+  const allowGuest=!(form.dataset.uid&&form.dataset.uid===cloudUser&&form.dataset.admin==='1');
+  select.innerHTML=memberNameOptionsHtml(current,taken,allowGuest);
+  select.value=current;
+  syncGuestPermissionMode(form);
+ }
+}
+function syncGuestPermissionMode(form){
+ const guest=String(form.elements.label?.value||'').trim()===GUEST_NAME;
+ const self=form.dataset.uid===cloudUser;
+ if(self)return;
+ const own=form.querySelector('input[name="mode"][value="own"]');
+ if(guest&&own)own.checked=true;
+ form.querySelectorAll('input[name="mode"]').forEach(input=>{input.disabled=guest&&input.value!=='own'});
+}
+function chosenMemberLabel(form){
+ const label=String(form.elements.label?.value||'').trim();
+ const allowed=[...(form.elements.label?.options||[])].map(option=>option.value).filter(Boolean);
+ if(!label||!allowed.includes(label))throw Error('請從名單選擇名稱。');
+ return label;
+}
+function memberPermissionCardHtml(row,rows=[]){
  const isSelf=row.uid===cloudUser;
  const title=row.label||'未填名稱';
+ const allowGuest=!(isSelf&&row.admin);
  return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-mode="${memberMode(row)}" data-can-edit="${row.canEdit||row.admin?'1':'0'}" data-admin="${row.admin?'1':'0'}" data-view-all="${row.viewAll||row.canEdit||row.admin?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
@@ -6761,7 +6825,7 @@ function memberPermissionCardHtml(row){
   </div>
   <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
-   <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" value="${e(row.label)}" placeholder="請選擇或填寫名稱"></label>
+   <label class="field"><span>名稱</span>${memberNameSelectHtml(row.label,takenMemberNames(rows,row.uid),allowGuest)}</label>
    <label class="field"><span class="permEmailLabel"><span>電子郵件</span><span class="permUid">UID: ${e(row.uid)}</span></span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
   </div>
   ${memberPermissionChecksHtml(row,isSelf)}
@@ -6822,7 +6886,13 @@ async function loadPermissions(){
   const rows=await fillMemberIdentities(await cloud.listMembers());
   if(!$('permissionList'))return;
   status.textContent='共 '+rows.length+' 位共用成員。變更會在各裝置 20 秒內或點「更新」後生效。';
-  list.innerHTML=(rows.length?rows.map(memberPermissionCardHtml).join(''):'<p class="hint">目前沒有成員資料。</p>')+'<datalist id="permCoachNames">'+coachNameChoicesHtml()+'</datalist>';
+  list.innerHTML=rows.length?rows.map(row=>memberPermissionCardHtml(row,rows)).join(''):'<p class="hint">目前沒有成員資料。</p>';
+  const addForm=$('dialogBody')?.querySelector('form[data-add-member]');
+  if(addForm?.elements.label){
+   const current=String(addForm.elements.label.value||'').trim();
+   addForm.elements.label.innerHTML=memberNameOptionsHtml(current,takenMemberNames(rows),true);
+   addForm.elements.label.value=current;
+  }
  }catch(err){
   if(!$('permissionStatus'))return;
   status.textContent=err?.code==='permission-denied'
@@ -6838,15 +6908,15 @@ function openPermissionsPanel(){
    <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
    <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
   </div>
-  <p class="permLead">登入的人通常是教練。請填寫名稱，系統會盡量帶入電子郵件。每位成員只能選一種模式。新成員預設為唯讀 · 只看自己。</p>
+  <p class="permLead">名稱只能從教練名單選擇。已被選過的教練名稱會消失，只有訪客可以重複選擇。訪客是最低權限，什麼都看不到。系統會盡量帶入電子郵件。每位成員只能選一種模式。新成員預設為唯讀 · 只看自己。</p>
   ${permLegendHtml()}
   <p id="permissionStatus" class="hint" role="status"></p>
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">新帳號第一次登入並填寫名稱與電子郵件後，會自動加入，並預設為唯讀 · 只看自己。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。</p>
+   <p class="permLead">新帳號第一次登入並確認電子郵件後，會先以訪客加入，什麼都看不到。請再從這裡指定尚未被使用的教練名稱，或保留訪客。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。</p>
    <div class="permMetaGrid">
-    <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫名稱"></label>
+    <label class="field"><span>名稱</span>${memberNameSelectHtml('',new Set(),true)}</label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
    </div>
    <label class="field permUidField"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>
@@ -6861,14 +6931,17 @@ async function saveMemberPermissionForm(form){
  const uid=form.dataset.uid||'';
  const isSelf=uid===cloudUser;
  const data=new FormData(form);
- const mode=isSelf?'admin':(data.get('mode')||'own');
+ let label='';
+ try{label=chosenMemberLabel(form)}catch(err){toast(err.message);return}
+ if(isSelf&&label===GUEST_NAME){toast('無法將目前的管理員改成訪客。');return}
+ const mode=isSelf?'admin':label===GUEST_NAME?'own':(data.get('mode')||'own');
  const {canEdit,admin,viewAll}=permissionFromMode(mode);
  if(!confirmMemberPermissionChange({canEdit,admin,wasCanEdit:form.dataset.canEdit==='1',wasAdmin:form.dataset.admin==='1'}))return;
  form.inert=true;
  try{
   await cloud.saveMemberPermission({
    uid,
-   label:data.get('label')||'',
+   label,
    email:data.get('email')||'',
    canEdit,
    admin,
@@ -6886,7 +6959,9 @@ async function addMemberPermissionForm(form){
  const data=new FormData(form);
  const uid=String(data.get('uid')||'').trim();
  if(!uid||uid.includes('/')){toast('請輸入有效的成員 UID。');return}
- const {canEdit,admin,viewAll}=permissionFromMode(data.get('mode')||'own');
+ let label='';
+ try{label=chosenMemberLabel(form)}catch(err){toast(err.message);return}
+ const {canEdit,admin,viewAll}=permissionFromMode(label===GUEST_NAME?'own':(data.get('mode')||'own'));
  if(!confirmMemberPermissionChange({canEdit,admin}))return;
  form.inert=true;
  try{
@@ -6894,7 +6969,7 @@ async function addMemberPermissionForm(form){
   if(existing.some(row=>row.uid===uid)){toast('這個 UID 已經是共用成員。');return}
   await cloud.saveMemberPermission({
    uid,
-   label:data.get('label')||'',
+   label,
    email:data.get('email')||'',
    canEdit,
    admin,
@@ -7216,12 +7291,12 @@ function endTour({markSeen=true,restoreFocus=true}={}){
  if(restoreFocus&&!keepInert&&prev?.isConnected)prev.focus({preventScroll:true});
 }
 function maybeStartFirstLoginTour(){
- if(!cloud||!cloudUser||tourActive||$('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ if(!cloud||!cloudUser||cloudGuest||tourActive||$('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
  const key=onboardingAccountKey();
  if(!key||onboardingAutoTriggered.has(key)||hasSeenOnboarding())return;
  onboardingAutoTriggered.add(key);
  setTimeout(()=>{
-  if(!cloudUser||tourActive||$('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+  if(!cloudUser||cloudGuest||tourActive||$('workspace').hidden||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
   startTour({restoreEl:$('cloudHelp')});
  },0);
 }
@@ -8144,6 +8219,12 @@ document.addEventListener('keydown',ev=>{
   if(ev.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){ev.preventDefault();last.focus()}
   else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}
  }
+});
+document.addEventListener('change',ev=>{
+ const select=ev.target;
+ if(!(select instanceof HTMLSelectElement)||select.name!=='label')return;
+ if(!select.closest('form[data-member-perm], form[data-add-member]'))return;
+ refreshMemberNameSelects();
 });
 document.addEventListener('submit',async ev=>{
  const form=ev.target;

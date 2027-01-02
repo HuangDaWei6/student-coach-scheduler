@@ -257,17 +257,20 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   let unnamed=false;
   try{await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'  '})}catch(err){unnamed=err.message.includes('名稱')}
   assert(unnamed&&!env.docs.has('schedulerMembers/newbie'),'missing name should not join');
+  let coachName=false;
+  try{await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'王教練'})}catch(err){coachName=err.message.includes('名稱')}
+  assert(coachName&&!env.docs.has('schedulerMembers/newbie'),'first login should not claim a coach name');
   let rejected=false;
-  try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test',label:'王教練'})}catch(err){rejected=err.message.includes('登入帳號')}
+  try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test',label:'訪客'})}catch(err){rejected=err.message.includes('登入帳號')}
   assert(rejected&&!env.docs.has('schedulerMembers/newbie'),'mismatched email should not join');
-  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test',label:' 王教練 '});
+  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test',label:' 訪客 '});
   const saved=env.docs.get('schedulerMembers/newbie');
-  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='王教練','self join did not create a read-only member');
-  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'王教練'});
+  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='訪客','self join did not create a guest member');
+  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'訪客'});
   assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false,'repeat join changed membership');
   const reader=await client.read('newbie');
-  assert(reader.editable===false&&reader.admin===false&&reader.viewAll===false,'joined member should stay read-only');
-  assert(reader.data.records.schedules.length===0&&reader.data.records.coaches.length===0,'joined member should only see lessons matching the saved name');
+  assert(reader.editable===false&&reader.admin===false&&reader.viewAll===false&&reader.guest===true,'joined member should stay a guest');
+  assert(reader.data.records.schedules.length===0&&reader.data.records.coaches.length===0&&reader.data.records.students.length===0,'guest should see no schedule data');
  });
  await test('Read-only members see only their own lessons unless viewAll is granted',async()=>{
   const records={
@@ -297,6 +300,30 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   await editor.save('editor',base.revision,next,base.records);
   const afterDelete=await coach.read('coach1');
   assert(afterDelete.data.records.schedules.length===0,'own-view kept a deleted lesson');
+ });
+ await test('Guest members see nothing and coach names cannot be reused',async()=>{
+  const records={
+   students:[{id:'s1',name:'Student A',contact:'a',notes:''}],
+   coaches:[{id:'c1',name:'王教練',specialty:'',notes:''}],
+   schedules:[{id:'own',mode:'personal',participants:[{id:'s1',name:'Student A'}],coachId:'c1',coachName:'王教練',durationMinutes:60,date:'2027-01-31',time:'10:00',notes:''}]
+  };
+  const env=backend({
+   'scheduler/shared':{revision:3,records},
+   'schedulerMembers/owner':{canEdit:true,admin:true,label:'站長'},
+   'schedulerMembers/coach1':{canEdit:false,label:'王教練'},
+   'schedulerMembers/guest1':{canEdit:true,admin:true,viewAll:true,label:'訪客'}
+  }),owner=store(env),guest=store(env);
+  const seen=await guest.read('guest1');
+  assert(seen.guest===true&&seen.editable===false&&seen.admin===false&&seen.viewAll===false&&seen.data.records.schedules.length===0&&seen.data.records.students.length===0&&seen.data.records.coaches.length===0,'guest saw schedule data');
+  let blocked=false;
+  try{await guest.save('guest1',3,records,records)}catch(err){blocked=err.code==='permission-denied'}
+  assert(blocked,'guest saved schedule data');
+  let taken=false;
+  try{await owner.saveMemberPermission({uid:'guest1',label:'王教練',canEdit:false})}catch(err){taken=err.message.includes('已經有人使用')}
+  assert(taken&&env.docs.get('schedulerMembers/guest1').label==='訪客','duplicate coach name was saved');
+  await owner.saveMemberPermission({uid:'guest2',label:'訪客',canEdit:true,admin:true,viewAll:true,email:'guest2@example.test'});
+  const saved=env.docs.get('schedulerMembers/guest2');
+  assert(saved.label==='訪客'&&saved.canEdit===false&&saved.admin===false&&saved.viewAll===false,'guest kept a higher permission');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);
