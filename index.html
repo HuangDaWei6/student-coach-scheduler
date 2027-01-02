@@ -346,6 +346,14 @@ body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving
 .detailCardRight{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .detailTime{font-size:12px;font-weight:700;color:#4a5168;font-variant-numeric:tabular-nums;white-space:nowrap}
 .detailCourse{font-size:14.5px;font-weight:800;color:#1e233a;overflow-wrap:anywhere}
+.detailAmount{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.detailAmountLbl{font-size:12px;font-weight:700;color:#626a80}
+.detailAmountBox{display:flex;align-items:center;gap:6px;min-width:0;border:1px solid #e3d6c2;border-radius:8px;background:#fff9ef;padding:2px 8px 2px 10px}
+.detailAmountPrefix{font-size:12px;font-weight:800;color:#8a4a14;flex:none}
+.detailAmountBox input{width:124px;min-width:0;border:0;background:transparent;padding:6px 0;font-weight:700;color:#1e233a}
+.detailAmountBox input:focus{outline:none}
+.detailAmountBox:focus-within{border-color:#c9894a;box-shadow:0 0 0 3px #f3d18a66}
+.detailAmountValue{font-size:13px;font-weight:800;color:#6b3f08}
 .detailStudents{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .detailStudentsLbl{font-size:12px;font-weight:700;color:#626a80}
 .detailStudentChip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#f0f2f8;color:#252b42}
@@ -2272,7 +2280,7 @@ function buildForm(group,item,draft=null){
     '<input type="number" name="courtCount" min="1" step="1" value="'+e(s.courtCount??1)+'" required'+(hosted?'':' disabled')+'></label>'+
     '<label class="field"><span>'+(item?'本堂金額':'金額')+'（NT$，選填）</span>'+
     '<input type="number" name="hostedAmount" min="0" max="99999999" step="0.01" inputmode="decimal" value="'+e(s.hostedAmount)+'" placeholder="可稍後補填"'+(hosted?'':' disabled')+'>'+
-    '<small class="muted">'+(item?'金額只會更新這一堂。':'連排多堂時，各堂都會套用這個金額，之後仍可逐堂修改。')+'</small></label></div></div>';
+    (item?'':'<small class="muted">連排多堂時，各堂都會套用這個金額，之後仍可逐堂修改。</small>')+'</label></div></div>';
   }
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
@@ -4592,6 +4600,46 @@ function emptyCoachHoursEntry(id,name,hourlyRate){
  return {id,name,hourlyRate,minutes:0,count:0,personalMinutes:0,groupMinutes:0,campMinutes:0,hostedMinutes:0,personalCount:0,groupCount:0,campCount:0,hostedCount:0,hostedCents:0,hostedMissing:0,hostedLessons:[]};
 }
 const hostedLessonAmount=s=>validNtAmount(s.hostedAmount)?s.hostedAmount:null;
+function hostedAmountFieldHtml(s){
+ if(!isHostedLesson(s))return '';
+ const filled=hostedLessonAmount(s);
+ const value=filled===null?'':String(filled);
+ if(!canEdit())return '<div class="detailAmount"><span class="detailAmountLbl">金額</span><span class="detailAmountValue">'+(filled===null?'未填':currency.format(filled))+'</span></div>';
+ return '<label class="detailAmount"><span class="detailAmountLbl">金額</span><span class="detailAmountBox"><span class="detailAmountPrefix">NT$</span><input type="number" min="0" max="99999999" step="0.01" inputmode="decimal" data-hosted-amount="'+e(s.id)+'" value="'+e(value)+'" placeholder="可稍後補填" aria-label="本堂金額"></span></label>';
+}
+async function saveHostedAmountInput(input){
+ if(input.dataset.hostedSaving)return;
+ const id=input.dataset.hostedAmount;
+ const old=db.schedules.find(s=>s.id===id);
+ if(!old||!canEdit()||!isHostedLesson(old))return;
+ const raw=input.value.trim();
+ const current=old.hostedAmount;
+ let nextValue;
+ if(raw===''){
+  if(current===undefined)return;
+  nextValue=undefined;
+ }else{
+  const value=Number(raw);
+  if(!validNtAmount(value)){toast('請輸入有效的新臺幣金額（最多兩位小數）。');input.focus();return}
+  if(current===value)return;
+  nextValue=value;
+ }
+ const next={...db,schedules:db.schedules.map(s=>{
+  if(s.id!==id)return s;
+  if(nextValue===undefined){const copy={...s};delete copy.hostedAmount;return copy}
+  return {...s,hostedAmount:nextValue};
+ })};
+ input.dataset.hostedSaving='1';
+ const ok=await commit(next);
+ delete input.dataset.hostedSaving;
+ if(!ok){
+  input.value=current===undefined?'':String(current);
+  return;
+ }
+ if($('overlay').hidden)reportChange('已更新本堂金額');
+ else toast('已更新本堂金額');
+ renderContent();
+}
 const xlsxMissingHostedRed='FFB91C1C';
 const toCents=amount=>Math.round(amount*100);
 function coachHoursPay(rate,hourlyMinutes,hostedMinutes,hostedCents){
@@ -5730,6 +5778,7 @@ function detailLessonCard(s,colors,now,todayStr,isPrimary=false){
   '<div class="detailCardHead"><div class="detailCardLeft"><span class="dayCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+'</span><span class="eventType'+(kind==='personal'?'':' '+kind)+'" style="margin:0">'+lessonKindLabel(kind)+'</span>'+(live?'<span class="upcomingPill live"><i class="liveDot"></i>上課中</span>':'')+'</div>'+
   '<div class="detailCardRight"><span class="detailTime">'+e(lessonTimeLabel(s))+'（'+e(durationLabel(lessonDuration(s)))+'）</span></div></div>'+
   '<div class="detailCourse">'+e(courseTitle)+(kind==='hosted'?' · '+e(hostedCourtsLabel(s)):'')+'</div>'+
+  hostedAmountFieldHtml(s)+
   '<div class="detailStudents"><span class="detailStudentsLbl">學生（'+people.length+'）：</span>'+(people.length?'':'<span class="tag pending">待確認</span>')+people.map(p=>'<span class="detailStudentChip">'+e(db.students.find(st=>st.id===p.id)?.name||p.name)+'</span>').join('')+'</div>'+
   (s.notes?'<div class="detailNote">備註：'+e(s.notes)+'</div>':'')+
   cardActions+
@@ -6842,7 +6891,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary',true):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
  form.hidden=true;
- $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage,amountChanged&&!removed.has(item.id)?'金額只會更新這一堂。':''].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
+ $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
  $('seriesEdit').querySelector('button').focus();
  modalAction=async(scope)=>{
   const targets=new Set(series.filter(s=>s.id===item.id||scope==='all'||(scope==='later'&&isLaterLesson(s,item))).map(s=>s.id));
@@ -7231,6 +7280,11 @@ document.addEventListener('click',ev=>{
  }
 },true);
 document.addEventListener('keydown',ev=>{
+ if(ev.key==='Enter'&&ev.target.matches?.('[data-hosted-amount]')){
+  ev.preventDefault();
+  ev.target.blur();
+  return;
+ }
  if(calendarDrag&&ev.key==='Escape'){
   ev.preventDefault();
   calendarDrag.cancelled=true;
@@ -8172,6 +8226,10 @@ document.addEventListener('change',ev=>{
   return;
  }
  const input=ev.target;
+ if(input.matches('[data-hosted-amount]')){
+  saveHostedAmountInput(input);
+  return;
+ }
  if(input.name==='coachHosted'&&input.form?.dataset.group==='schedules'){
   syncHostedFields(input.form);
   return;

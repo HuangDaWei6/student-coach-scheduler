@@ -77,9 +77,10 @@
   type(form.elements.hostedAmount,'0');form.requestSubmit();await settle();
   assert(!$('seriesEdit')&&db.schedules[1].hostedAmount===0&&db.schedules[0].hostedAmount===850,'只補本堂金額應直接儲存，0 元不能當成空白');
   form=edit(db.schedules[0]);
+  assert(!form.textContent.includes('金額只會更新這一堂'),'編輯表單不應出現金額範圍說明');
   type(form.elements.hostedAmount,'1250.5');type(form.elements.notes,'批次備註');type(form.elements.repeatWeeks,'3');
   form.requestSubmit();await settle();
-  assert($('seriesEdit')?.textContent.includes('金額只會更新這一堂'),'批次確認應說明金額範圍');
+  assert($('seriesEdit')&&!$('seriesEdit').textContent.includes('金額只會更新這一堂'),'批次確認不應再提示金額只更新這一堂');
   await modalAction('all');
   assert(db.schedules.length===3&&db.schedules.every(s=>s.notes==='批次備註'),'批次更新或延長失敗');
   assert(db.schedules[0].hostedAmount===1250.5&&db.schedules[1].hostedAmount===0&&db.schedules[2].hostedAmount===1250.5,'金額不應覆蓋其他堂，但延長的新堂應套用表單金額');
@@ -121,7 +122,21 @@
    }
   }finally{root.remove()}
   root.innerHTML=detailLessonCard(a,colors,new Date(),today(),true);
+  const amount=root.querySelector('[data-hosted-amount]');
   assert(root.textContent.includes('教練開團')&&root.textContent.includes('2 面場地'),'課程明細缺少完整名稱或場地數');
+  assert(amount&&amount.value==='500','課程明細應顯示可填的開團金額');
+  openScheduleDetailModal({kind:'lesson',id:b.id,onlySelected:true});
+  const live=$('dialogBody').querySelector('[data-hosted-amount]');
+  assert(live&&live.value==='500','開啟明細後應可看到金額');
+  type(live,'880');
+  live.dispatchEvent(new Event('change',{bubbles:true}));
+  await settle();
+  assert(db.schedules.find(s=>s.id===b.id).hostedAmount===880&&db.schedules.find(s=>s.id===a.id).hostedAmount===500,'明細填金額只能改這一堂');
+  type(live,'');
+  live.dispatchEvent(new Event('change',{bubbles:true}));
+  await settle();
+  assert(db.schedules.find(s=>s.id===b.id).hostedAmount===undefined,'明細應可清空金額');
+  closeModal();
  });
  await test('AI 模型只在目前頁面生效，切換後沿用對話',async()=>{
   const saved=localStorage.getItem(AI_PREFERENCES_KEY),fetchBefore=window.fetch;
