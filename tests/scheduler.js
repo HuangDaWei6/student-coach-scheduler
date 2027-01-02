@@ -1056,13 +1056,21 @@
   assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應立刻復原上一步拖曳');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應復原上一步拖曳');
+  const realClick=(el,dx=12,dy=10)=>{
+   const r=el.getBoundingClientRect();
+   const x=r.left+Math.min(dx,r.width/2),y=r.top+Math.min(dy,r.height/2);
+   el.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:x,clientY:y}));
+   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:x,clientY:y}));
+   assert(el.isConnected,'放開滑鼠未拖曳時不應重建 DOM，否則瀏覽器不會觸發 click');
+   el.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:x,clientY:y}));
+  };
   const soloClick=$('content').querySelector('.weekBlock[data-id="solo"]');
-  soloClick.click();
+  realClick(soloClick);
   assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'週檢視點擊課程應開啟編輯畫面');
   closeModal();
   const cluster=$('content').querySelector('.weekBlock.slotGroup');
   assert(cluster,'同時段多堂應合併顯示');
-  cluster.click();
+  realClick(cluster);
   assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&!$('dialogTitle').textContent.includes('課程明細'),'點擊同時段卡片應開啟編輯畫面');
   closeModal();
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
@@ -1072,8 +1080,8 @@
   assert(selectedCalendarLessonId==='lin'&&linPill.classList.contains('isSelected'),'按下教練名稱應立即鎖定該堂');
   assert(!$('content').querySelector('.slotCoachPill[data-id="chen"]').classList.contains('isSelected'),'其他同時段課程不應一起被選取');
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
-  const lockedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
-  lockedPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
+  assert(linPill.isConnected,'點選教練名稱放開後原按鈕應保留在 DOM 中');
+  linPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
   assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&$('dialogBody').textContent.includes('測試學生甲'),'點擊教練名稱應開啟該堂編輯畫面');
   closeModal();
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
@@ -1085,6 +1093,9 @@
   calendarView='day';calendarDate=date;render();
   const dayBlock=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
   assert(dayBlock,'日檢視應顯示課程');
+  realClick(dayBlock);
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&$('dialogBody').textContent.includes('測試學生乙'),'日檢視點擊課程應直接開啟編輯畫面');
+  closeModal();
   const dayHourH=parseFloat(getComputedStyle($('content').querySelector('.dayBoardInner')).getPropertyValue('--hour-h'))||76;
   const dayRect=dayBlock.getBoundingClientRect();
   dayBlock.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:dayRect.left+12,clientY:dayRect.top+10}));

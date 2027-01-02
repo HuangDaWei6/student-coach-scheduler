@@ -7339,6 +7339,7 @@ function weekClusterLessonId(cluster,node,clientY,keyboard=false){
 }
 function lessonMovePick(node,clientY){
  if(!calendarLessonSelectEnabled())return null;
+ if(node.closest?.('.slotCoachMore'))return null;
  const pick=node.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id],.weekBlock[data-id],.dayLessonBlock[data-id]');
  if(pick&&!(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup')))return pick;
  const cluster=node.closest?.('.weekBlock.slotGroup');
@@ -7462,7 +7463,6 @@ async function finishLessonMove(clientX,clientY){
  const date=drag.date,time=pad(Math.floor(drag.startMin/60))+':'+pad(drag.startMin%60);
  clearLessonMoveDrag();
  if(!moved||cancelled){
-  if(!cancelled)renderContent();
   return;
  }
  lessonMoveSuppressClickUntil=Date.now()+250;
