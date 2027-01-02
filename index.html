@@ -985,8 +985,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 'use strict';
 const $=id=>document.getElementById(id);
 const APP_UPDATE_GUARD_KEY='scheduler_reloaded_app_hash';
-const APP_VERSION_CHECK_INTERVAL=45*1000;
-const APP_VERSION_VISIBILITY_THROTTLE=15*1000;
+const APP_VERSION_CHECK_INTERVAL=10*1000;
+const APP_VERSION_VISIBILITY_THROTTLE=10*1000;
 function hashString(str){
  let h1=0x811c9dc5,h2=0x01000193;
  for(let i=0;i<str.length;i++){
