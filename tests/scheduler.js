@@ -1046,6 +1046,64 @@
    closeModal();
   }
  });
+ await test('兩種 Excel 逐堂使用開團金額，只有未填金額的 0 標紅',async()=>{
+  const month=today().slice(0,7),day=month+'-10';
+  coachHoursMonth=month;
+  const hosted=(id,time,patch={})=>lesson(id,{date:day,time,mode:'group',groupType:'regular',courseName:id,courtCount:2,...patch});
+  db.coaches[0].name='大維';
+  delete db.coaches[1].hourlyRate;
+  db.schedules=[
+   lesson('ordinary',{date:day,time:'08:00'}),
+   hosted('開團已填','10:00',{hostedAmount:1234.5}),
+   hosted('開團未填','12:00',{groupType:'camp'}),
+   hosted('開團填零','14:00',{hostedAmount:0}),
+   hosted('無時薪教練開團','16:00',{coachId:'c2',coachName:'測試教練乙',hostedAmount:700}),
+   lesson('noRate',{date:day,time:'18:00',coachId:'c2',coachName:'測試教練乙'})
+  ];
+  const report=coachHoursReport(),detail=coachHoursDetail('c1');
+  assert(report.amount===2434.5&&report.hostedAmount===1934.5&&report.hostedMinutes===240,'總表應加上輸入金額，不以時薪計算開團');
+  assert(report.campMinutes===0&&detail.kinds.hosted.count===3&&detail.kinds.camp.count===0,'育樂營模式的開團也應獨立分類');
+  assert(detail.amount===1734.5&&coachHoursDetail('c2').amount===700,'沒有時薪的教練仍應計入開團金額');
+  const files=[],saved=downloadFile;
+  downloadFile=blob=>files.push(blob);
+  try{exportCoachHours();exportCoachHoursDetail('c1')}finally{downloadFile=saved}
+  async function unpack(blob){
+   const bytes=new Uint8Array(await blob.arrayBuffer()),view=new DataView(bytes.buffer),decoder=new TextDecoder();
+   const files=new Map();
+   for(let p=0;view.getUint32(p,true)===0x04034b50;){
+    const size=view.getUint32(p+18,true),len=view.getUint16(p+26,true),extra=view.getUint16(p+28,true);
+    const start=p+30+len+extra;
+    const path=decoder.decode(bytes.subarray(p+30,p+30+len));
+    const doc=new DOMParser().parseFromString(decoder.decode(bytes.subarray(start,start+size)),'application/xml');
+    assert(!doc.querySelector('parsererror'),path+' XML 格式錯誤');
+    files.set(path,doc);p=start+size;
+   }
+   const sheet=files.get('xl/worksheets/sheet1.xml'),styles=files.get('xl/styles.xml');
+   const find=text=>[...sheet.querySelectorAll('c')].find(cell=>cell.textContent===text);
+   const rowCell=(text,col)=>find(text)?.parentElement.querySelector('c[r="'+col+find(text).getAttribute('r').slice(1)+'"]');
+   const value=cell=>cell?.querySelector('v')?.textContent;
+   const color=cell=>{
+    const fontId=styles.querySelector('cellXfs').children[Number(cell.getAttribute('s'))].getAttribute('fontId');
+    return styles.querySelector('fonts').children[Number(fontId)].querySelector('color').getAttribute('rgb');
+   };
+   return {find,rowCell,value,color};
+  }
+  for(const [idx,file] of files.entries()){
+   const {find,rowCell,value,color}=await unpack(file),moneyCol=idx===0?'H':'G';
+   const missing=rowCell('開團未填（1 人）',moneyCol),zero=rowCell('開團填零（1 人）',moneyCol);
+   assert(missing&&value(missing)==='0'&&color(missing)==='FFB91C1C','未填金額必須是紅字的數值 0');
+   assert(zero&&value(zero)==='0'&&color(zero)!=='FFB91C1C','主動填寫 0 不應標紅');
+   assert(value(rowCell('開團已填（1 人）',moneyCol))==='1234.5','應原樣輸出輸入金額，不可乘時薪');
+   if(idx===0){
+    assert(find('開團時數')&&find('開團金額'),'總表缺少開團欄');
+    assert(value(rowCell('大維','I'))==='3'&&value(rowCell('大維','J'))==='1234.5','教練開團時數或金額錯誤');
+    assert(value(rowCell('測試教練乙','H'))==='700','未填時薪不可使已填開團金額消失');
+   }else{
+    assert(find('教練開團')&&value(rowCell('合計','G'))==='1734.5','指定教練總金額錯誤');
+   }
+  }
+  assert(files.length===2,'應輸出兩種工作簿');
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');

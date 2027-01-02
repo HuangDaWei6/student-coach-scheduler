@@ -4580,7 +4580,17 @@ function coachColors(){
 }
 const coachSwatch=hue=>'<i aria-hidden="true" class="coachSwatch" style="--coach-hue:'+hue+'"></i>';
 function emptyCoachHoursEntry(id,name,hourlyRate){
- return {id,name,hourlyRate,minutes:0,count:0,personalMinutes:0,groupMinutes:0,campMinutes:0,personalCount:0,groupCount:0,campCount:0};
+ return {id,name,hourlyRate,minutes:0,count:0,personalMinutes:0,groupMinutes:0,campMinutes:0,hostedMinutes:0,personalCount:0,groupCount:0,campCount:0,hostedCount:0,hostedCents:0,hostedMissing:0,hostedLessons:[]};
+}
+const hostedLessonAmount=s=>validNtAmount(s.hostedAmount)?s.hostedAmount:null;
+const xlsxMissingHostedRed='FFB91C1C';
+const toCents=amount=>Math.round(amount*100);
+function coachHoursPay(rate,hourlyMinutes,hostedMinutes,hostedCents){
+ const hourlyAmount=payFromMinutes(rate,hourlyMinutes);
+ return {
+  amount:hourlyAmount===null&&!hostedMinutes?null:(toCents(hourlyAmount??0)+hostedCents)/100,
+  missingRate:hourlyAmount===null&&hourlyMinutes>0
+ };
 }
 function coachHoursForMonth(){
  const totals=new Map(db.coaches.map(coach=>[coach.id,emptyCoachHoursEntry(coach.id,coach.name,coach.hourlyRate)]));
@@ -4588,28 +4598,36 @@ function coachHoursForMonth(){
   if(!s.coachId||!s.date.startsWith(coachHoursMonth+'-'))continue;
   const entry=totals.get(s.coachId)||emptyCoachHoursEntry(s.coachId,s.coachName,undefined);
   const mins=lessonDuration(s);
-  const kind=lessonKind(s);
+  const kind=calendarKind(s);
   entry.minutes+=mins;
   entry.count++;
   entry[kind+'Minutes']+=mins;
   entry[kind+'Count']++;
+  if(kind==='hosted'){
+   const amount=hostedLessonAmount(s);
+   if(amount===null)entry.hostedMissing++;
+   else entry.hostedCents+=toCents(amount);
+   entry.hostedLessons.push(s);
+  }
   totals.set(s.coachId,entry);
  }
- return [...totals.values()].map(entry=>({...entry,amount:payFromMinutes(entry.hourlyRate,entry.minutes)}));
+ return [...totals.values()].map(entry=>({...entry,...coachHoursPay(entry.hourlyRate,entry.minutes-entry.hostedMinutes,entry.hostedMinutes,entry.hostedCents)}));
 }
 function coachHoursReport(){
  const entries=coachHoursForMonth();
- let minutes=0,cents=0,count=0,personalMinutes=0,groupMinutes=0,campMinutes=0,missingRates=false;
+ let minutes=0,cents=0,count=0,personalMinutes=0,groupMinutes=0,campMinutes=0,hostedMinutes=0,hostedCents=0,missingRates=false;
  for(const entry of entries){
   minutes+=entry.minutes;
   count+=entry.count;
   personalMinutes+=entry.personalMinutes;
   groupMinutes+=entry.groupMinutes;
   campMinutes+=entry.campMinutes;
-  if(entry.amount===null&&entry.minutes>0)missingRates=true;
-  if(entry.amount!==null)cents+=Math.round(entry.amount*100);
+  hostedMinutes+=entry.hostedMinutes;
+  hostedCents+=entry.hostedCents;
+  missingRates||=entry.missingRate;
+  if(entry.amount!==null)cents+=toCents(entry.amount);
  }
- return {entries,minutes,count,personalMinutes,groupMinutes,campMinutes,amount:cents/100,missingRates};
+ return {entries,minutes,count,personalMinutes,groupMinutes,campMinutes,hostedMinutes,hostedAmount:hostedCents/100,amount:cents/100,missingRates};
 }
 const hoursFormat=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2});
 const hoursLabel=minutes=>hoursFormat.format(minutes/60)+' 小時';
@@ -4619,7 +4637,7 @@ function monthlyCoachHours(){
  const hiddenCount=Math.max(0,report.entries.length-defaultRosterLimit);
  const visible=coachHoursExpanded?report.entries:report.entries.slice(0,defaultRosterLimit);
  const rows=visible.map(entry=>'<tr><td><span class="row">'+coachSwatch(colors.get(entry.id))+e(entry.name)+'</span></td><td>'+hoursLabel(entry.minutes)+'</td><td>'+ (entry.amount===null?'<span class="muted">未設定時薪</span>':currency.format(entry.amount))+'</td></tr>').join('');
- const amountNote=report.missingRates?'<br><small class="muted">已設定時薪者的金額</small>':'';
+ const amountNote=report.missingRates?'<br><small class="muted">不含未設定時薪的一般課程</small>':'';
  const footer='<tfoot><tr><th scope="row">合計</th><td><strong>'+hoursLabel(report.minutes)+'</strong></td><td><strong>'+currency.format(report.amount)+'</strong>'+amountNote+'</td></tr></tfoot>';
  const toggle=hiddenCount?'<div class="rosterToggle">'+button('toggleCoachHours',coachHoursExpanded?'收合教練時數':'顯示其餘 '+hiddenCount+' 位教練','','btn sm','aria-expanded="'+coachHoursExpanded+'"')+'</div>':'';
  return '<section class="coachHours"><div class="head between"><h2>'+icon('calendar')+'每月教練時數</h2><div class="row">'+pickerField('月份','<input class="pickerNative" type="month" data-coach-month value="'+e(coachHoursMonth)+'" required tabindex="-1" aria-hidden="true">',formatPickerMonth(coachHoursMonth),'選擇統計月份')+(canEdit()?button('exportCoachHours','匯出全部','download','btn sm',report.entries.length?'':'disabled')+button('exportCoachHoursPick','匯出指定教練','download','btn sm',report.entries.length?'':'disabled'):'')+'</div></div>'+
@@ -4665,7 +4683,7 @@ function workbookZip(files){
 function exportCoachHours(){
  const report=coachHoursReport();
  if(!report.entries.length)return;
- const totalLabel=report.missingRates?'合計（金額僅計已設定時薪）':'合計';
+ const totalLabel=report.missingRates?'合計（不含未設定時薪的一般課程）':'合計';
  const xmlText=value=>e(String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
  const fonts=['<font><sz val="11"/><color rgb="FF1E293B"/><name val="Microsoft JhengHei"/></font>'];
  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
@@ -4697,6 +4715,7 @@ function exportCoachHours(){
  const activeNumFont=makeFont({size:11,color:'FF0F172A',bold:true});
  const zeroNumFont=makeFont({size:11,color:'FF94A3B8'});
  const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
+ const missingHostedFont=makeFont({color:xlsxMissingHostedRed,bold:true});
  const evenFill=makeFill('FFFFFFFF');
  const oddFill=makeFill('FFF8FAFC');
  const topFill=makeFill('FFC5D8F4');
@@ -4705,13 +4724,14 @@ function exportCoachHours(){
  const kindStyle={
   personal:{fill:makeFill('FFEEEAFD'),font:makeFont({size:11,color:'FF403293',bold:true})},
   group:{fill:makeFill('FFD5EFE5'),font:makeFont({size:11,color:'FF175C48',bold:true})},
-  camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})}
+  camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})},
+  hosted:{fill:makeFill('FFF2EAF4'),font:makeFont({color:'FF755B79',bold:true})}
  };
  const navy={style:'thick',color:'FF0F172A'};
  const innerTop={style:'thin',color:'FF8AA4C8'};
  const boxBorder=(first,last,col)=>{
   const left=col===0?navy:innerTop;
-  const right=col===7?navy:innerTop;
+  const right=col===9?navy:innerTop;
   const top=first?navy:innerTop;
   const bottom=last?navy:innerTop;
   return makeBorder({left,right,top,bottom});
@@ -4742,14 +4762,14 @@ function exportCoachHours(){
  topBucket.sort((a,b)=>a.p-b.p||b.entry.minutes-a.entry.minutes);
  otherEntries.sort((a,b)=>b.minutes-a.minutes||a.name.localeCompare(b.name,'zh-Hant'));
  const topEntries=topBucket.map(item=>item.entry);
- const headers=['教練','堂數','個教時數','團體課時數','育樂營時數','總時數','時薪','總金額'];
+ const headers=['教練','堂數','個教時數','團體課時數','育樂營時數','總時數','時薪','總金額','開團時數','開團金額'];
  const sheetRows=[
   '<row r="1" ht="32" customHeight="1">'+cellStr('A1',titleXf,'全部教練時數總表')+'</row>',
   '<row r="2" ht="24" customHeight="1">'+cellStr('A2',metaLabelXf,'月份')+cellStr('B2',metaValueXf,formatExcelMonth(coachHoursMonth))+cellStr('C2',metaLabelXf,'教練')+cellStr('D2',metaValueXf,report.entries.length+' 位')+cellStr('E2',metaLabelXf,'堂數')+cellStr('F2',metaValueXf,report.count+' 堂')+cellStr('G2',metaLabelXf,'總時數')+cellStr('H2',metaValueXf,hoursLabel(report.minutes))+'</row>',
   '<row r="3" ht="10" customHeight="1"></row>',
   '<row r="4" ht="28" customHeight="1">'+headers.map((label,idx)=>cellStr(String.fromCharCode(65+idx)+'4',headXf,label)).join('')+'</row>'
  ];
- const merges=['A1:H1'];
+ const merges=['A1:J1'];
  let nextRow=5,firstDataRow=0,lastDataRow=4;
  const pushCoachRow=(entry,rowFill,box)=>{
   const rowNum=nextRow++;
@@ -4761,27 +4781,21 @@ function exportCoachHours(){
   const nameXf=makeXf({fontId:nameFace,fillId:nameFill,borderId:b(0),h:'left',indent:1});
   const countXf=makeXf({numFmtId:164,fontId:entry.count?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(1),h:'center'});
   const totalHoursXf=makeXf({numFmtId:hoursFmtId(entry.minutes/60),fontId:entry.minutes?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(5),h:'center'});
-  let rateCell,amountCell;
-  if(entry.hourlyRate===undefined){
-   const missingRateXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:b(6),h:'center'});
-   const missingAmtXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:b(7),h:'center'});
-   rateCell=cellStr('G'+rowNum,missingRateXf,'未設定時薪');
-   amountCell=cellStr('H'+rowNum,missingAmtXf,'未設定時薪');
-  }else{
-   const rateXf=makeXf({numFmtId:moneyFmtId(entry.hourlyRate),fontId:activeNumFont,fillId:rowFill,borderId:b(6),h:'right',indent:1});
-   const amountXf=makeXf({numFmtId:moneyFmtId(entry.amount),fontId:entry.amount?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(7),h:'right',indent:1});
-   rateCell=cellNum('G'+rowNum,rateXf,entry.hourlyRate);
-   amountCell=cellNum('H'+rowNum,amountXf,entry.amount);
-  }
-  sheetRows.push('<row r="'+rowNum+'" ht="'+(box?26:24)+'" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,countXf,entry.count)+hoursCell('C'+rowNum,entry.personalMinutes,kindStyle.personal.fill,kindStyle.personal.font,b(2))+hoursCell('D'+rowNum,entry.groupMinutes,kindStyle.group.fill,kindStyle.group.font,b(3))+hoursCell('E'+rowNum,entry.campMinutes,kindStyle.camp.fill,kindStyle.camp.font,b(4))+cellNum('F'+rowNum,totalHoursXf,entry.minutes/60)+rateCell+amountCell+'</row>');
+  const payCell=(col,ref,value)=>value==null
+   ?cellStr(ref+rowNum,makeXf({fontId:missingFont,fillId:rowFill,borderId:b(col),h:'center'}),'未設定時薪')
+   :cellNum(ref+rowNum,makeXf({numFmtId:moneyFmtId(value),fontId:value?activeNumFont:zeroNumFont,fillId:rowFill,borderId:b(col),h:'right',indent:1}),value);
+  const hostedAmount=entry.hostedCents/100;
+  const hostedZero=entry.hostedMissing>0&&hostedAmount===0;
+  const hostedMoneyXf=makeXf({numFmtId:hostedZero?164:moneyFmtId(hostedAmount),fontId:hostedZero?missingHostedFont:entry.hostedCount?kindStyle.hosted.font:zeroNumFont,fillId:kindStyle.hosted.fill,borderId:b(9),h:'right',indent:1});
+  sheetRows.push('<row r="'+rowNum+'" ht="'+(box?26:24)+'" customHeight="1">'+cellStr('A'+rowNum,nameXf,entry.name)+cellNum('B'+rowNum,countXf,entry.count)+hoursCell('C'+rowNum,entry.personalMinutes,kindStyle.personal.fill,kindStyle.personal.font,b(2))+hoursCell('D'+rowNum,entry.groupMinutes,kindStyle.group.fill,kindStyle.group.font,b(3))+hoursCell('E'+rowNum,entry.campMinutes,kindStyle.camp.fill,kindStyle.camp.font,b(4))+cellNum('F'+rowNum,totalHoursXf,entry.minutes/60)+payCell(6,'G',entry.hourlyRate)+payCell(7,'H',entry.amount)+hoursCell('I'+rowNum,entry.hostedMinutes,kindStyle.hosted.fill,kindStyle.hosted.font,b(8))+cellNum('J'+rowNum,hostedMoneyXf,hostedAmount)+'</row>');
  };
  if(topEntries.length){
   const bannerFont=makeFont({size:11,color:'FFFFFFFF',bold:true});
   const bannerXf=makeXf({fontId:bannerFont,fillId:bannerFill,borderId:boxBorder(true,false,0),h:'left',indent:1});
   const bannerPad=col=>makeXf({fontId:bannerFont,fillId:bannerFill,borderId:boxBorder(true,false,col),h:'center'});
   const bannerRow=nextRow++;
-  merges.push('A'+bannerRow+':H'+bannerRow);
-  sheetRows.push('<row r="'+bannerRow+'" ht="22" customHeight="1">'+cellStr('A'+bannerRow,bannerXf,'主要教練')+[1,2,3,4,5,6,7].map(col=>cellStr(String.fromCharCode(65+col)+bannerRow,bannerPad(col),'')).join('')+'</row>');
+  merges.push('A'+bannerRow+':J'+bannerRow);
+  sheetRows.push('<row r="'+bannerRow+'" ht="22" customHeight="1">'+cellStr('A'+bannerRow,bannerXf,'主要教練')+headers.slice(1).map((_,i)=>cellStr(String.fromCharCode(66+i)+bannerRow,bannerPad(i+1),'')).join('')+'</row>');
   topEntries.forEach((entry,idx)=>pushCoachRow(entry,topFill,{first:false,last:idx===topEntries.length-1}));
  }
  otherEntries.forEach((entry,idx)=>pushCoachRow(entry,idx%2?oddFill:evenFill));
@@ -4794,8 +4808,29 @@ function exportCoachHours(){
  const totalHoursXf=makeXf({numFmtId:hoursFmtId(report.minutes/60),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
  const totalBlankXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
  const totalMoneyXf=makeXf({numFmtId:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
+ const totalHostedHoursXf=makeXf({numFmtId:hoursFmtId(report.hostedMinutes/60),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
+ const totalHostedMoneyXf=makeXf({numFmtId:moneyFmtId(report.hostedAmount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
  const sum=(col,styleId,value)=>firstDataRow?cellNum(col+totalRowNum,styleId,value,'SUM('+col+firstDataRow+':'+col+lastDataRow+')'):cellNum(col+totalRowNum,styleId,0);
- sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+sum('B',totalCountXf,report.count)+sum('C',totalPersonalXf,report.personalMinutes/60)+sum('D',totalGroupXf,report.groupMinutes/60)+sum('E',totalCampXf,report.campMinutes/60)+sum('F',totalHoursXf,report.minutes/60)+cellStr('G'+totalRowNum,totalBlankXf,'')+sum('H',totalMoneyXf,report.amount)+'</row>');
+ sheetRows.push('<row r="'+totalRowNum+'" ht="32" customHeight="1">'+cellStr('A'+totalRowNum,totalLabelXf,totalLabel)+sum('B',totalCountXf,report.count)+sum('C',totalPersonalXf,report.personalMinutes/60)+sum('D',totalGroupXf,report.groupMinutes/60)+sum('E',totalCampXf,report.campMinutes/60)+sum('F',totalHoursXf,report.minutes/60)+cellStr('G'+totalRowNum,totalBlankXf,'')+sum('H',totalMoneyXf,report.amount)+sum('I',totalHostedHoursXf,report.hostedMinutes/60)+sum('J',totalHostedMoneyXf,report.hostedAmount)+'</row>');
+ const hostedDetails=report.entries.flatMap(entry=>entry.hostedLessons.map(s=>({s,name:entry.name})))
+  .sort((a,b)=>(a.s.date+a.s.time).localeCompare(b.s.date+b.s.time)||a.name.localeCompare(b.name,'zh-Hant'));
+ if(hostedDetails.length){
+  const section=nextRow+1,detailHead=section+1;
+  merges.push('A'+section+':J'+section);
+  sheetRows.push('<row r="'+section+'" ht="26" customHeight="1">'+cellStr('A'+section,titleXf,'開團逐堂明細（未填金額以紅色 0 顯示）')+'</row>');
+  merges.push('D'+detailHead+':F'+detailHead);
+  const detailHeaders={A:'教練',B:'日期',C:'時間',D:'課程／學生',G:'時數',H:'本堂金額'};
+  sheetRows.push('<row r="'+detailHead+'" ht="26" customHeight="1">'+Object.entries(detailHeaders).map(([col,label])=>cellStr(col+detailHead,headXf,label)).join('')+'</row>');
+  for(const [idx,{s,name}] of hostedDetails.entries()){
+   const row=detailHead+1+idx,fillId=idx%2?oddFill:evenFill;
+   const base=makeXf({fillId,borderId:dataBorder,h:'center'});
+   const subject=makeXf({fillId,borderId:dataBorder,h:'left',indent:1});
+   const amount=hostedLessonAmount(s);
+   const money=makeXf({fillId,borderId:dataBorder,h:'right',indent:1,numFmtId:amount===null?164:moneyFmtId(amount),fontId:amount===null?missingHostedFont:activeNumFont});
+   merges.push('D'+row+':F'+row);
+   sheetRows.push('<row r="'+row+'" ht="24" customHeight="1">'+cellStr('A'+row,subject,name)+cellStr('B'+row,base,s.date)+cellStr('C'+row,base,lessonTimeLabel(s))+cellStr('D'+row,subject,coachHoursLessonSubject(s))+hoursCell('G'+row,lessonDuration(s),fillId,activeNumFont)+cellNum('H'+row,money,amount??0)+'</row>');
+  }
+ }
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="'+main+'">'+
   '<numFmts count="5">'+
@@ -4815,7 +4850,7 @@ function exportCoachHours(){
  const colAWidth=Math.min(28,Math.max(14,...report.entries.map(entry=>[...entry.name].length*1.7+6)));
  const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="'+main+'">'+
   '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
-  '<cols><col min="1" max="1" width="'+colAWidth+'" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="5" width="14" customWidth="1"/><col min="6" max="6" width="12" customWidth="1"/><col min="7" max="8" width="16" customWidth="1"/></cols>'+
+  '<cols><col min="1" max="1" width="'+colAWidth+'" customWidth="1"/><col min="2" max="2" width="13" customWidth="1"/><col min="3" max="5" width="15" customWidth="1"/><col min="6" max="6" width="12" customWidth="1"/><col min="7" max="10" width="16" customWidth="1"/></cols>'+
   '<sheetData>'+sheetRows.join('')+'</sheetData>'+
   '<mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+
  '</worksheet>';
@@ -4832,7 +4867,7 @@ function firstStudentName(s){
 const payFromMinutes=(rate,minutes)=>rate===undefined?null:Math.round(Math.round(rate*100)*minutes/60)/100;
 function coachHoursLessonSubject(s){
  const names=studentNames(s);
- const kind=lessonKind(s);
+ const kind=calendarKind(s);
  if(kind==='personal')return names||'（未填學生）';
  const n=studentsIn(s).length;
  const title=(s.courseName||'').trim()||names||lessonKindLabel(kind);
@@ -4851,17 +4886,26 @@ function coachHoursDetail(coachId){
  const hourlyRate=fromRoster?.hourlyRate;
  const lessons=db.schedules.filter(s=>s.coachId===coachId&&s.date.startsWith(coachHoursMonth+'-'))
   .slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
- const kinds={personal:{count:0,minutes:0},group:{count:0,minutes:0},camp:{count:0,minutes:0}};
+ const kinds={personal:{count:0,minutes:0},group:{count:0,minutes:0},camp:{count:0,minutes:0},hosted:{count:0,minutes:0}};
+ let hostedCents=0,hostedMissing=0;
  const rows=lessons.map(s=>{
-  const kind=lessonKind(s);
+  const kind=calendarKind(s);
   const minutes=lessonDuration(s);
   kinds[kind].count++;
   kinds[kind].minutes+=minutes;
   const d=new Date(s.date+'T12:00:00');
-  return {date:s.date,weekday:weekdays[d.getDay()],time:lessonTimeLabel(s),minutes,hours:minutes/60,kind,kindLabel:lessonKindLabel(kind),subject:coachHoursLessonSubject(s),amount:payFromMinutes(hourlyRate,minutes)};
+  const amount=kind==='hosted'?hostedLessonAmount(s):payFromMinutes(hourlyRate,minutes);
+  const missingHostedAmount=kind==='hosted'&&amount===null;
+  if(kind==='hosted'){
+   if(missingHostedAmount)hostedMissing++;
+   else hostedCents+=toCents(amount);
+  }
+  return {date:s.date,weekday:weekdays[d.getDay()],time:lessonTimeLabel(s),minutes,hours:minutes/60,kind,kindLabel:lessonKindLabel(kind),subject:coachHoursLessonSubject(s),amount:missingHostedAmount?0:amount,missingHostedAmount};
  });
  const minutes=rows.reduce((sum,row)=>sum+row.minutes,0);
- return {id:coachId,name,hourlyRate,month:coachHoursMonth,monthLabel:formatExcelMonth(coachHoursMonth),rows,kinds,minutes,count:rows.length,amount:payFromMinutes(hourlyRate,minutes),kindAmounts:{personal:payFromMinutes(hourlyRate,kinds.personal.minutes),group:payFromMinutes(hourlyRate,kinds.group.minutes),camp:payFromMinutes(hourlyRate,kinds.camp.minutes)}};
+ const pay=coachHoursPay(hourlyRate,minutes-kinds.hosted.minutes,kinds.hosted.minutes,hostedCents);
+ return {id:coachId,name,hourlyRate,month:coachHoursMonth,monthLabel:formatExcelMonth(coachHoursMonth),rows,kinds,minutes,count:rows.length,...pay,hostedMissing,
+  kindAmounts:{personal:payFromMinutes(hourlyRate,kinds.personal.minutes),group:payFromMinutes(hourlyRate,kinds.group.minutes),camp:payFromMinutes(hourlyRate,kinds.camp.minutes),hosted:hostedCents/100}};
 }
 function packXlsxWorkbook(sheetName,sheetXml,stylesXml){
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -4912,10 +4956,12 @@ function exportCoachHoursDetail(coachId){
  const oddFill=makeFill('FFF8FAFC');
  const centerFont=makeFont({size:11,color:'FF1E293B'});
  const missingFont=makeFont({size:11,color:'FF94A3B8',italic:true});
+ const missingHostedFont=makeFont({color:xlsxMissingHostedRed,bold:true});
  const kindStyle={
   personal:{fill:makeFill('FFEEEAFD'),font:makeFont({size:11,color:'FF403293',bold:true})},
   group:{fill:makeFill('FFD5EFE5'),font:makeFont({size:11,color:'FF175C48',bold:true})},
-  camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})}
+  camp:{fill:makeFill('FFD7F0FB'),font:makeFont({size:11,color:'FF0D5C86',bold:true})},
+  hosted:{fill:makeFill('FFF2EAF4'),font:makeFont({color:'FF755B79',bold:true})}
  };
  const totalFill=makeFill('FF1E293B');
  const totalFont=makeFont({size:13,color:'FFFFFFFF',bold:true});
@@ -4944,7 +4990,7 @@ function exportCoachHoursDetail(coachId){
   const subjectXf=makeXf({fontId:centerFont,fillId:rowFill,borderId:dataBorder,h:'left',indent:1});
   const hoursXf=makeXf({numFmtId:hoursFmtId(row.hours),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
   const kindXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
-  const moneyXf=makeXf({numFmtId:row.amount===null?0:moneyFmtId(row.amount),fontId:row.amount?centerFont:missingFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
+  const moneyXf=makeXf({numFmtId:row.missingHostedAmount?164:row.amount===null?0:moneyFmtId(row.amount),fontId:row.missingHostedAmount?missingHostedFont:row.kind==='hosted'||row.amount?centerFont:missingFont,fillId:rowFill,borderId:dataBorder,h:'right',indent:1});
   const missingXf=makeXf({fontId:missingFont,fillId:rowFill,borderId:dataBorder,h:'center'});
   sheetRows.push('<row r="'+rowNum+'" ht="24" customHeight="1">'+cellStr('A'+rowNum,baseXf,row.date)+cellStr('B'+rowNum,baseXf,row.weekday)+cellStr('C'+rowNum,baseXf,row.time)+cellNum('D'+rowNum,hoursXf,row.hours)+cellStr('E'+rowNum,kindXf,row.kindLabel)+cellStr('F'+rowNum,subjectXf,row.subject)+amountCell('G'+rowNum,moneyXf,missingXf,row.amount)+'</row>');
  });
@@ -4955,7 +5001,7 @@ function exportCoachHoursDetail(coachId){
  const sumHead=nextRow;
  sheetRows.push('<row r="'+sumHead+'" ht="26" customHeight="1">'+cellStr('A'+sumHead,headXf,'類型')+cellStr('B'+sumHead,headXf,'堂數')+cellStr('C'+sumHead,headXf,'')+cellStr('D'+sumHead,headXf,'時數')+cellStr('E'+sumHead,headXf,'')+cellStr('F'+sumHead,headXf,'')+cellStr('G'+sumHead,headXf,'金額')+'</row>');
  nextRow++;
- const kindOrder=[['personal','個教'],['group','團體課'],['camp','育樂營']];
+ const kindOrder=[['personal','個教'],['group','團體課'],['camp','育樂營'],['hosted','教練開團']];
  for(const [kind,label] of kindOrder){
   const ks=kindStyle[kind];
   const info=report.kinds[kind];
@@ -4964,7 +5010,8 @@ function exportCoachHoursDetail(coachId){
   const labelXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'left',indent:1});
   const countXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
   const hoursXf=makeXf({numFmtId:hoursFmtId(hours),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
-  const moneyXf=makeXf({numFmtId:amount===null?0:moneyFmtId(amount),fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'right',indent:1});
+  const hostedZero=kind==='hosted'&&report.hostedMissing>0&&amount===0;
+  const moneyXf=makeXf({numFmtId:hostedZero?164:amount===null?0:moneyFmtId(amount),fontId:hostedZero?missingHostedFont:ks.font,fillId:ks.fill,borderId:dataBorder,h:'right',indent:1});
   const missingXf=makeXf({fontId:missingFont,fillId:ks.fill,borderId:dataBorder,h:'center'});
   const emptyXf=makeXf({fontId:ks.font,fillId:ks.fill,borderId:dataBorder,h:'center'});
   sheetRows.push('<row r="'+nextRow+'" ht="24" customHeight="1">'+cellStr('A'+nextRow,labelXf,label)+cellNum('B'+nextRow,countXf,info.count)+cellStr('C'+nextRow,emptyXf,'')+cellNum('D'+nextRow,hoursXf,hours)+cellStr('E'+nextRow,emptyXf,'')+cellStr('F'+nextRow,emptyXf,'')+amountCell('G'+nextRow,moneyXf,missingXf,amount)+'</row>');
@@ -4977,6 +5024,13 @@ function exportCoachHoursDetail(coachId){
  const totalMoneyXf=makeXf({numFmtId:report.amount===null?0:moneyFmtId(report.amount),fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'right',indent:1});
  const totalMissingXf=makeXf({fontId:totalFont,fillId:totalFill,borderId:totalBorder,h:'center'});
  sheetRows.push('<row r="'+nextRow+'" ht="32" customHeight="1">'+cellStr('A'+nextRow,totalLabelXf,'合計')+cellNum('B'+nextRow,totalCountXf,report.count)+cellStr('C'+nextRow,totalLabelXf,'')+cellNum('D'+nextRow,totalHoursXf,totalHours)+cellStr('E'+nextRow,totalLabelXf,'')+cellStr('F'+nextRow,totalLabelXf,'')+amountCell('G'+nextRow,totalMoneyXf,totalMissingXf,report.amount)+'</row>');
+ const note=[report.hostedMissing?'開團未填金額以紅色 0 顯示。':'',report.missingRate?'合計不含未設定時薪的一般課程。':''].filter(Boolean).join('');
+ const merges=['A1:G1'];
+ if(note){
+  nextRow++;
+  merges.push('A'+nextRow+':G'+nextRow);
+  sheetRows.push('<row r="'+nextRow+'" ht="24" customHeight="1">'+cellStr('A'+nextRow,sectionXf,note)+'</row>');
+ }
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="'+main+'">'+
   '<numFmts count="5">'+
@@ -4998,7 +5052,7 @@ function exportCoachHoursDetail(coachId){
   '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/></sheetView></sheetViews>'+
   '<cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="4" width="12" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="'+colF+'" customWidth="1"/><col min="7" max="7" width="16" customWidth="1"/></cols>'+
   '<sheetData>'+sheetRows.join('')+'</sheetData>'+
-  '<mergeCells count="1"><mergeCell ref="A1:G1"/></mergeCells>'+
+  '<mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells>'+
  '</worksheet>';
  const file=packXlsxWorkbook(report.name+'-'+report.month,sheetXml,stylesXml);
  downloadFile(file,'教練時數-'+safeFilePart(report.name)+'-'+report.month+'.xlsx');
@@ -5016,7 +5070,7 @@ function openExportCoachHoursPicker(){
  const items=sorted.map(entry=>{
   const count=counts.get(entry.id)||0;
   const money=entry.amount===null?(entry.minutes?'未設定時薪':currency.format(0)):currency.format(entry.amount);
-  const sub=count?count+' 堂'+(entry.hourlyRate===undefined&&entry.minutes?' · 金額無法試算':''):(entry.minutes?'':'這個月沒有課程');
+  const sub=count?count+' 堂'+(entry.missingRate?' · 一般課程未設定時薪':''):'這個月沒有課程';
   return '<label class="coachExportChoice"><input type="radio" name="coachId" value="'+e(entry.id)+'"'+(entry.id===defaultId?' checked':'')+'><span>'+e(entry.name)+'</span><span class="meta"><strong>'+hoursLabel(entry.minutes)+' · '+money+'</strong>'+e(sub)+'</span></label>';
  }).join('');
  openModal('匯出指定教練','<form class="form" data-export-coach-hours><p class="muted">月份：'+e(formatPickerMonth(coachHoursMonth))+'。選擇一位教練後匯出該月明細。</p><div class="coachExportList" role="radiogroup" aria-label="選擇教練">'+items+'</div><div class="actions">'+button('close','取消')+'<button type="submit" class="btn primary">'+icon('download')+'匯出 Excel</button></div></form>');
