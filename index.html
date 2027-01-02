@@ -2261,9 +2261,9 @@ function buildForm(group,item,draft=null){
    body+='<div class="hostedOptions"><label class="hostedToggle"><input type="checkbox" name="coachHosted" value="1"'+(hosted?' checked':'')+'>教練開團</label>'+
     '<div data-hosted-courts'+(hosted?'':' hidden')+'><label class="field"><span>每次使用場地數（面） <em>*</em></span>'+
     '<input type="number" name="courtCount" min="1" step="1" value="'+e(s.courtCount??1)+'" required'+(hosted?'':' disabled')+'></label>'+
-    '<label class="field"><span>本堂金額（NT$，選填）</span>'+
+    '<label class="field"><span>'+(item?'本堂金額':'金額')+'（NT$，選填）</span>'+
     '<input type="number" name="hostedAmount" min="0" max="99999999" step="0.01" inputmode="decimal" value="'+e(s.hostedAmount)+'" placeholder="可稍後補填"'+(hosted?'':' disabled')+'>'+
-    '<small class="muted">'+(item?'金額只會更新這一堂。':'連排多堂時，金額只會記在第一堂。')+'</small></label></div></div>';
+    '<small class="muted">'+(item?'金額只會更新這一堂。':'連排多堂時，各堂都會套用這個金額，之後仍可逐堂修改。')+'</small></label></div></div>';
   }
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
@@ -6843,10 +6843,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
    const last=schedules.filter(s=>ids.has(s.id)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))[0];
    const extended=weeklyClasses({...record,date:last.date,seriesId:item.seriesId||item.id},difference+1);
    if(!extended){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');return}
-   for(const lesson of extended.slice(1)){
-    delete lesson.hostedAmount;
-    schedules.push(lesson);
-   }
+   for(const lesson of extended.slice(1))schedules.push(lesson);
   }
   if(await commit({...db,schedules},false,form)){
    closeModal();calendarDate=record.date;render();reportChange(difference?'總週數已更新為 '+weeks+' 堂':'已儲存 '+targets.size+' 堂課程的變更');
@@ -7280,9 +7277,6 @@ document.addEventListener('submit',async ev=>{
     additions=weeklyClasses(record,weeks);
     if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput?.focus();return}
    }
-  }
-  if(!old&&record.hostedAmount!==undefined){
-   for(const lesson of additions.slice(1))delete lesson.hostedAmount;
   }
  }else{
   const nameInput=form.elements.namedItem('name');

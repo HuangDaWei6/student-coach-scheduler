@@ -46,9 +46,10 @@
   saveUpdateDrafts();
   assert(restoreUpdateDrafts(),'草稿還原失敗');form=side();
   assert(!form.querySelector('[data-hosted-courts]').hidden&&form.elements.courtCount.value==='3'&&form.elements.hostedAmount.value==='420','還原草稿遺失場地數或金額');
+  assert(form.querySelector('[data-hosted-courts] small').textContent.includes('各堂都會套用'),'連排說明應改為各堂套用金額');
   form.requestSubmit();await settle();
   assert(db.schedules.length===2&&db.schedules.every(s=>s.groupType==='regular'&&s.courtCount===3&&!s.participants.length),'沒有學生名單的多週開團儲存失敗');
-  assert(db.schedules[0].hostedAmount===420&&db.schedules[1].hostedAmount===undefined,'多週新增的金額只能記在第一堂');
+  assert(db.schedules.every(s=>s.hostedAmount===420),'多週新增的金額應套用到每一堂');
   assert(db.schedules[1].date===addDaysIso(date,7),'場地數不應增加課堂或改變每週日期');
   assert(readBackup(JSON.stringify(db)).schedules.every(s=>s.courtCount===3),'備份還原遺失場地數');
   const legacy=fixture();legacy.schedules=[lesson('legacy')];
@@ -60,7 +61,7 @@
   form.requestSubmit();await settle();await modalAction('all');
   assert(db.schedules.every(s=>!Object.hasOwn(s,'courtCount')),'整批取消開團未移除場地數');
  });
- await test('開團金額可逐堂補填或清空，不會套用到整批或延長課程',async()=>{
+ await test('開團金額可逐堂補填或清空，批次修改不覆蓋其他堂',async()=>{
   const date=addDaysIso(today(),7),range=weeklyClasses(lesson('paid',{
    date,mode:'group',groupType:'regular',courtCount:2,hostedAmount:850
   }),2);
@@ -80,7 +81,7 @@
   assert($('seriesEdit')?.textContent.includes('金額只會更新這一堂'),'批次確認應說明金額範圍');
   await modalAction('all');
   assert(db.schedules.length===3&&db.schedules.every(s=>s.notes==='批次備註'),'批次更新或延長失敗');
-  assert(db.schedules[0].hostedAmount===1250.5&&db.schedules[1].hostedAmount===0&&db.schedules[2].hostedAmount===undefined,'金額不應覆蓋其他堂或套用新增堂');
+  assert(db.schedules[0].hostedAmount===1250.5&&db.schedules[1].hostedAmount===0&&db.schedules[2].hostedAmount===1250.5,'金額不應覆蓋其他堂，但延長的新堂應套用表單金額');
   assert(readBackup(JSON.stringify(db)).schedules[0].hostedAmount===1250.5,'資料備份遺失金額');
   form=edit(db.schedules[0]);form.elements.coachHosted.click();form.requestSubmit();await settle();await modalAction('all');
   assert(db.schedules[0].hostedAmount===1250.5&&db.schedules[1].hostedAmount===0,'改成一般團課不應刪除已記錄金額');
@@ -97,7 +98,7 @@
   form.requestSubmit();await settle();
   const [a,b]=db.schedules;
   assert(db.schedules.length===2&&[a,b].every(s=>isCampClass(s)&&s.courtCount===2),'育樂營場地數未套用到每天');
-  assert(a.hostedAmount===500&&b.hostedAmount===undefined,'批次新增時金額只能記在第一堂');
+  assert(a.hostedAmount===500&&b.hostedAmount===500,'育樂營新增的金額應套用到每一堂');
   assert(lessonKind(a)==='camp'&&calendarKind(a)==='hosted','行事曆類別不能改動原有班別');
   const group=lesson('ordinary',{date,mode:'group',groupType:'regular',coachId:'c2',coachName:'測試教練乙'});
   db.schedules.push(group);
