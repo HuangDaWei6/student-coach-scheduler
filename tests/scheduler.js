@@ -1709,6 +1709,62 @@
   assert(JSON.stringify(syncedNames)===JSON.stringify(['陳教練']),'確認開通後應從剩餘名單移除已開通教練');
   closeModal();
  });
+ await test('無編號草稿與育樂營預覽第 2 天之後的重疊也能完整偵測',()=>{
+  const day1=addDaysIso(today(),2),day2=addDaysIso(today(),3);
+  const existing=[lesson('ex',{date:day2,time:'10:00',coachId:'c1'})];
+  const drafts=[
+   {date:day1,time:'10:00',durationMinutes:60,coachId:'c1',coachName:'測試教練甲',participants:[]},
+   {date:day2,time:'10:00',durationMinutes:60,coachId:'c1',coachName:'測試教練甲',participants:[]}
+  ];
+  const found=findDraftConflicts(drafts,existing);
+  assert(found.length===1&&found[0].includes(day2)&&found[0].includes('測試教練甲'),'第 2 天無編號草稿重疊未偵測');
+ });
+ await test('新增與編輯表單即時顯示教練撞課警告，排除自身且改時段後消失',()=>{
+  const a=lesson('a',{time:'10:00',coachId:'c1',participants:[{id:'s1',name:'測試學生甲'}]});
+  const b=lesson('b',{time:'11:00',coachId:'c1',participants:[{id:'s2',name:'測試學生乙'}]});
+  db.schedules=[a,b];
+  const form=edit(b);
+  const box=form.querySelector('[data-schedule-conflict-preview]');
+  assert(box&&box.hidden,'編輯無衝突課程不應誤報自身重疊');
+  form.elements.time.value='10:00';
+  form.elements.time.dispatchEvent(new Event('change',{bubbles:true}));
+  assert(!box.hidden&&box.textContent.includes('測試教練甲'),'改到教練已有課的時段應即時顯示警告');
+  form.elements.coachId.value='c2';
+  form.elements.coachId.dispatchEvent(new Event('change',{bubbles:true}));
+  assert(box.hidden,'改選其他無重疊教練後警告應消失');
+  closeModal();
+ });
+ await test('刪除排課視窗開啟期間若資料被他人修改，確認刪除前會再次警告',async()=>{
+  const target=lesson('del1',{time:'10:00',notes:'原備註'});
+  db.schedules=[target];
+  confirmScheduleDeletion(target,'個教');
+  // 模擬背景同步更新了這筆課程
+  db.schedules=[{...target,time:'14:00',notes:'他人剛修改'}];
+  let asked='';
+  window.confirm=msg=>{asked=msg;return false};
+  await modalAction();
+  assert(asked.includes('已被其他人修改')&&db.schedules.length===1,'他人修改後取消刪除不應刪除課程');
+  window.confirm=msg=>{asked=msg;return true};
+  await modalAction();
+  assert(db.schedules.length===0,'二次確認後應完成刪除');
+ });
+ await test('刪除仍有尚未結束排課的教練時會顯示明確警告並檢查併發異動',async()=>{
+  const upcoming=lesson('up1',{date:addDaysIso(today(),2),time:'10:00',coachId:'c1',coachName:'林教練'});
+  db.schedules=[upcoming];
+  tab='coaches';render();
+  const delBtn=$('content').querySelector('[data-act="delete"][data-id="c1"]');
+  assert(delBtn,'找不到教練刪除按鈕');
+  delBtn.click();
+  const msg=$('dialogBody').querySelector('.message')?.textContent||'';
+  assert(msg.includes('1 堂尚未結束的排課')&&msg.includes('共 1 堂排課紀錄'),'刪除有課教練應提示尚未結束堂數');
+  // 模擬他人修改教練姓名
+  db.coaches=db.coaches.map(c=>c.id==='c1'?{...c,name:'林教練（改名）'}:c);
+  let asked='';
+  window.confirm=m=>{asked=m;return false};
+  await modalAction();
+  assert(asked.includes('已被其他人修改')&&db.coaches.some(c=>c.id==='c1'),'取消後不應刪除已被他人修改的教練');
+  closeModal();
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
