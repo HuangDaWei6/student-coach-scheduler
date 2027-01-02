@@ -233,14 +233,18 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const initialList=await client.listMembers();
   assert(initialList.length===2&&initialList[0].uid==='owner'&&initialList[0].admin===true&&initialList[1].uid==='coach1'&&initialList[1].canEdit===false,'members were not listed or sorted');
   await client.saveMemberPermission({uid:'coach1',canEdit:true,admin:false,label:'王教練（主訓）',email:'coach1@example.test'});
+  await client.saveMemberPermission({uid:'boss',admin:true,canEdit:false,viewAll:false,label:'主管',email:'boss@example.test'});
   await client.saveMemberPermission({uid:'new-uid',canEdit:false,label:'新助教',email:'ta@example.test'});
   const updated=await client.listMembers();
   const coach=updated.find(m=>m.uid==='coach1'),added=updated.find(m=>m.uid==='new-uid');
-  assert(updated.length===3&&coach?.canEdit===true&&coach?.label==='王教練（主訓）'&&!('privateSuggestions' in (env.docs.get('schedulerMembers/coach1')||{})),'member update failed');
+  const boss=updated.find(m=>m.uid==='boss');
+  assert(updated.length===4&&coach?.canEdit===true&&coach?.viewAll===true&&coach?.label==='王教練（主訓）'&&!('privateSuggestions' in (env.docs.get('schedulerMembers/coach1')||{})),'member update failed');
+  assert(boss?.admin===true&&boss?.canEdit===true&&boss?.viewAll===true&&env.docs.get('schedulerMembers/boss')?.canEdit===true,'admin should keep the highest edit and view rights');
   assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false&&added?.viewAll===false&&env.docs.get('schedulerMembers/new-uid')?.member===true&&env.docs.get('schedulerMembers/new-uid')?.viewAll===false,'member creation failed');
   await client.deleteMemberPermission('new-uid');
+  await client.deleteMemberPermission('boss');
   const afterDelete=await client.listMembers();
-  assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');
+  assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'||m.uid==='boss'),'member deletion failed');
  });
  await test('First login can join as a read-only member with name and signed-in email',async()=>{
   const env=backend({

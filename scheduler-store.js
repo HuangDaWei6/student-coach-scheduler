@@ -129,9 +129,9 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    const v=d.data()||{};
    return {
     uid:d.id,
-    canEdit:v.canEdit===true,
+    canEdit:v.admin===true||v.canEdit===true,
     admin:v.admin===true,
-    viewAll:v.viewAll===true,
+    viewAll:v.admin===true||v.canEdit===true||v.viewAll===true,
     label:String(v.label||''),
     email:String(v.email||'')
    };
@@ -143,11 +143,12 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  }
  async function saveMemberPermission({uid,canEdit=false,admin=false,viewAll=false,label='',email=''}={}){
   const cleanUid=cleanMemberUid(uid);
+  const isAdmin=admin===true;
   const payload={
    member:true,
-   canEdit:canEdit===true,
-   admin:admin===true,
-   viewAll:viewAll===true,
+   canEdit:isAdmin||canEdit===true,
+   admin:isAdmin,
+   viewAll:isAdmin||canEdit===true||viewAll===true,
    label:String(label||'').trim().slice(0,80),
    email:String(email||'').trim().slice(0,200)
   };
@@ -196,8 +197,8 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  }
  function memberAccess(member){
   const data=member.data()||{};
-  const editable=data.canEdit===true,admin=data.admin===true,label=String(data.label||'').trim();
-  return {editable,admin,label,viewAll:editable||admin||data.viewAll===true};
+  const admin=data.admin===true,editable=admin||data.canEdit===true,label=String(data.label||'').trim();
+  return {editable,admin,label,viewAll:editable||data.viewAll===true};
  }
  function scopeRecords(records,access){
   if(access.viewAll)return records;
@@ -282,7 +283,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  async function save(uid,expected,next,baseline,options={}){
   const {replace=false,email=''}=options;
   const membership=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
-  if(membership.data()?.canEdit!==true)throw Object.assign(Error('此帳號沒有編輯權限。'),{code:'permission-denied'});
+  if(membership.data()?.canEdit!==true&&membership.data()?.admin!==true)throw Object.assign(Error('此帳號沒有編輯權限。'),{code:'permission-denied'});
   next=validate(copy(next));baseline=validate(copy(baseline));
   let before=metadata(await sdk.getDocFromServer(root));
   if(before.schemaVersion!==2){

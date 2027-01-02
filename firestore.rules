@@ -7,8 +7,10 @@ service cloud.firestore {
     }
 
     function isEditor() {
-      return isMember()
-        && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('canEdit', false) == true;
+      return isMember() && (
+        get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('canEdit', false) == true
+        || get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('admin', false) == true
+      );
     }
 
     function isBackupReader() {
