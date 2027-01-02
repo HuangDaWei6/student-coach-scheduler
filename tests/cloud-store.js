@@ -239,7 +239,7 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const afterDelete=await client.listMembers();
   assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');
  });
- await test('First login can join as a read-only member with the signed-in email',async()=>{
+ await test('First login can join as a read-only member with name and signed-in email',async()=>{
   const env=backend({
    'scheduler/shared':{revision:1,records:fixture()},
    'schedulerMembers/editor':{canEdit:true}
@@ -247,13 +247,16 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   let missing=false;
   try{await client.read('newbie')}catch(err){missing=err.code==='not-member'}
   assert(missing,'missing member should ask to join');
+  let unnamed=false;
+  try{await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'  '})}catch(err){unnamed=err.message.includes('名稱')}
+  assert(unnamed&&!env.docs.has('schedulerMembers/newbie'),'missing name should not join');
   let rejected=false;
-  try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test'})}catch(err){rejected=err.message.includes('登入帳號')}
+  try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test',label:'王教練'})}catch(err){rejected=err.message.includes('登入帳號')}
   assert(rejected&&!env.docs.has('schedulerMembers/newbie'),'mismatched email should not join');
-  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test'});
+  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test',label:' 王教練 '});
   const saved=env.docs.get('schedulerMembers/newbie');
-  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='','self join did not create a read-only member');
-  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test'});
+  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='王教練','self join did not create a read-only member');
+  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'王教練'});
   assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false,'repeat join changed membership');
   const reader=await client.read('newbie');
   assert(reader.editable===false&&reader.admin===false,'joined member should stay read-only');

@@ -156,16 +156,18 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const cleanUid=cleanMemberUid(uid);
   await sdk.deleteDoc(sdk.doc(firestore,'schedulerMembers',cleanUid));
  }
- async function joinAsMember({uid,email,loginEmail}={}){
+ async function joinAsMember({uid,email,loginEmail,label}={}){
   const cleanUid=cleanMemberUid(uid);
   const typed=String(email||'').trim();
   const signed=String(loginEmail||'').trim();
+  const name=String(label||'').trim().slice(0,80);
+  if(!name)throw Error('請填寫名稱。');
   if(!typed||typed.length>200||!typed.includes('@'))throw Error('請填寫有效的電子郵件。');
   if(!signed||typed.toLowerCase()!==signed.toLowerCase())throw Error('請填寫這個登入帳號的電子郵件。');
   const ref=sdk.doc(firestore,'schedulerMembers',cleanUid);
   const existing=await sdk.getDocFromServer(ref);
   if(existing.exists())return {uid:cleanUid,...(existing.data()||{})};
-  const payload={member:true,canEdit:false,admin:false,label:'',email:signed};
+  const payload={member:true,canEdit:false,admin:false,label:name,email:signed};
   try{
    await sdk.setDoc(ref,payload);
   }catch(err){

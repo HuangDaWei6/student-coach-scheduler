@@ -1573,9 +1573,9 @@
   assert($('dialogBody').textContent.includes('新成員預設只能看資料')&&$('dialogBody').textContent.includes('不勾選就是唯讀')&&$('dialogBody').textContent.includes('只能看，可用 AI 查詢')&&$('dialogBody').textContent.includes('管理員送出的建議只有管理員看得到')&&$('dialogBody').textContent.includes('建議僅管理員可見'),'權限頁應說明新成員預設唯讀與各權限用途');
   const ownerForm=$('permissionList').querySelector('form[data-uid="owner"]');
   assert(ownerForm.elements.admin.disabled&&ownerForm.elements.admin.checked&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可移除自己的管理員權限或刪除自己');
-  assert(ownerForm.querySelector('.permTitleWrap strong').textContent==='站長'&&ownerForm.elements.email.value==='owner@example.test'&&ownerForm.querySelector('.permUid').textContent.includes('owner')&&!ownerForm.querySelector('.permTitleWrap .permUid'),'權限卡應顯示教練名稱與電子郵件，UID 放在下方');
+  assert(ownerForm.querySelector('.permTitleWrap strong').textContent==='站長'&&ownerForm.elements.email.value==='owner@example.test'&&ownerForm.querySelector('.permUid').textContent.includes('owner')&&!ownerForm.querySelector('.permTitleWrap .permUid'),'權限卡應顯示名稱與電子郵件，UID 放在下方');
   const coachForm=$('permissionList').querySelector('form[data-uid="coach1"]');
-  assert(coachForm.querySelector('.permTitleWrap strong').textContent==='未填教練名稱'&&coachForm.elements.email.value==='coach@example.test'&&$('permCoachNames')&&$('dialogBody').textContent.includes('教練名稱'),'未填名稱時應提示教練名稱，並帶入電子郵件');
+  assert(coachForm.querySelector('.permTitleWrap strong').textContent==='未填名稱'&&coachForm.elements.email.value==='coach@example.test'&&$('permCoachNames')&&$('dialogBody').textContent.includes('名稱')&&!$('dialogBody').textContent.includes('教練名稱'),'未填名稱時應提示名稱，並帶入電子郵件');
   window.confirm=()=>true;
   coachForm.elements.canEdit.checked=true;
   coachForm.elements.label.value='王教練（已授權）';
@@ -1605,14 +1605,15 @@
   assert(!membersMap.has('ta-01'),'應可透過權限頁移除其他成員');
   closeModal();
  });
- await test('首次登入需填寫電子郵件後才能以唯讀身分加入',async()=>{
+ await test('首次登入需填寫名稱與電子郵件後才能以唯讀身分加入',async()=>{
   let joined=null,reads=0;
   cloudUser='newbie';
   cloud={
    email:()=>'coach@example.test',
-   joinAsMember:async email=>{
+   joinAsMember:async ({email,label}={})=>{
+    if(!String(label||'').trim())throw Error('請填寫名稱。');
     if(String(email).trim().toLowerCase()!=='coach@example.test')throw Error('請填寫這個登入帳號的電子郵件。');
-    joined={uid:'newbie',email:'coach@example.test',canEdit:false,admin:false,member:true};
+    joined={uid:'newbie',label:String(label).trim(),email:'coach@example.test',canEdit:false,admin:false,member:true};
     return joined;
    },
    read:async()=>{
@@ -1623,7 +1624,13 @@
   };
   await refreshCloud(true);
   assert(!$('cloudJoin').hidden&&!$('cloudAccount').hidden&&$('workspace').hidden,'首次登入應先顯示加入表單');
-  assert($('cloudJoin').elements.email.value==='coach@example.test','加入表單應帶入登入電子郵件');
+  assert($('cloudJoin').elements.label&&$('cloudJoin').elements.email.value==='coach@example.test','加入表單應要求名稱，並帶入登入電子郵件');
+  $('cloudJoin').elements.label.value='';
+  $('cloudJoin').elements.email.value='coach@example.test';
+  $('cloudJoin').requestSubmit();
+  await settle();await settle();
+  assert(!joined,'未填名稱時不應加入');
+  $('cloudJoin').elements.label.value='王教練';
   $('cloudJoin').elements.email.value='other@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();
@@ -1631,7 +1638,7 @@
   $('cloudJoin').elements.email.value='coach@example.test';
   $('cloudJoin').requestSubmit();
   await settle();await settle();await settle();
-  assert(joined?.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2,'填寫正確電子郵件後應以唯讀身分加入');
+  assert(joined?.label==='王教練'&&joined.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2,'填寫名稱與正確電子郵件後應以唯讀身分加入');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];

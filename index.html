@@ -1021,7 +1021,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
   </form>
   <form id="cloudJoin" class="form" hidden>
    <h2>加入共用排課</h2>
-   <p class="hint">第一次登入請填寫你的電子郵件，方便管理員之後辨識。加入後可查看資料並用 AI 查詢，不能改排課。</p>
+   <p class="hint">第一次登入請填寫名稱與電子郵件，方便管理員之後辨識。加入後可查看資料並用 AI 查詢，不能改排課。</p>
+   <label class="field"><span>名稱</span><input name="label" maxlength="80" autocomplete="name" required placeholder="請填寫名稱"></label>
    <label class="field"><span>電子郵件</span><input name="email" type="email" autocomplete="email" maxlength="200" required></label>
    <button class="btn primary" type="submit">加入共用排課</button>
   </form>
@@ -1773,12 +1774,14 @@ function showCloudJoin(show){
 $('cloudJoin').addEventListener('submit',async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget;
- const email=String(new FormData(form).get('email')||'').trim();
+ const data=new FormData(form);
+ const email=String(data.get('email')||'').trim();
+ const label=String(data.get('label')||'').trim();
  if(!cloudUser||!cloud?.joinAsMember){cloudMessage('請先登入後再加入共用排課。');return}
  form.inert=true;
  try{
   cloudMessage('正在加入共用排課…');
-  await cloud.joinAsMember(email);
+  await cloud.joinAsMember({email,label});
   showCloudJoin(false);
   $('cloudAccount').hidden=true;
   cloudMessage('');
@@ -1801,7 +1804,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=16');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=17');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1823,7 +1826,7 @@ async function initializeCloud(config){
   listMembers:()=>store.listMembers(),
   saveMemberPermission:member=>store.saveMemberPermission(member),
   deleteMemberPermission:uid=>store.deleteMemberPermission(uid),
-  joinAsMember:email=>store.joinAsMember({uid:cloudUser,email,loginEmail:auth.currentUser?.email||''}),
+  joinAsMember:({email,label}={})=>store.joinAsMember({uid:cloudUser,email,label,loginEmail:auth.currentUser?.email||''}),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -6713,7 +6716,7 @@ function coachNameChoicesHtml(selected=''){
 }
 function memberPermissionCardHtml(row){
  const isSelf=row.uid===cloudUser;
- const title=row.label||'未填教練名稱';
+ const title=row.label||'未填名稱';
  return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-can-edit="${row.canEdit?'1':'0'}" data-admin="${row.admin?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
@@ -6728,7 +6731,7 @@ function memberPermissionCardHtml(row){
   </div>
   <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
-   <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" value="${e(row.label)}" placeholder="請選擇或填寫教練名稱"></label>
+   <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" value="${e(row.label)}" placeholder="請選擇或填寫名稱"></label>
    <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
   </div>
   ${memberPermissionChecksHtml(row,isSelf)}
@@ -6806,15 +6809,15 @@ function openPermissionsPanel(){
    <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
    <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
   </div>
-  <p class="permLead">登入的人通常是教練。請填寫教練名稱，系統會盡量帶入電子郵件。新成員預設只能看資料，並可用 AI 查詢，不能改排課。</p>
+  <p class="permLead">登入的人通常是教練。請填寫名稱，系統會盡量帶入電子郵件。新成員預設只能看資料，並可用 AI 查詢，不能改排課。</p>
   ${permLegendHtml()}
   <p id="permissionStatus" class="hint" role="status"></p>
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">新帳號第一次登入並填寫電子郵件後，會自動以唯讀身分加入。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
+   <p class="permLead">新帳號第一次登入並填寫名稱與電子郵件後，會自動以唯讀身分加入。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
    <div class="permMetaGrid">
-    <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫教練名稱"></label>
+    <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫名稱"></label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
    </div>
    <label class="field permUidField"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>

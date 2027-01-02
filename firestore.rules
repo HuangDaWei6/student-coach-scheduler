@@ -80,7 +80,8 @@ service cloud.firestore {
         && d.admin == false
         && d.member == true
         && d.label is string
-        && d.label.size() == 0
+        && d.label.size() > 0
+        && d.label.size() <= 80
         && d.email is string
         && d.email.size() > 0
         && d.email.size() <= 200
