@@ -232,11 +232,12 @@ body.calFullscreenLock{overflow:hidden}
 .slotCoachType{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none;line-height:1.35}
 .slotCoachType.group{background:#d5efe5;color:#11543f}
 .slotCoachType.camp{background:#d7f0fb;color:#0d5c86}
-.eventType.hosted,.slotCoachType.hosted,.dayLessonType.hosted{background:#8b1458;color:#fff}
+.eventType.hosted,.slotCoachType.hosted,.dayLessonType.hosted{background:#755b79;color:#fff}
 .calendarKindLegend .eventType.hosted,.desktopList .eventType.hosted,.mobileList .eventType.hosted{display:inline-block;margin:0 3px 0 0}
 .form .hostedOptions{display:grid;gap:8px;padding:10px 12px;border:1px solid #e9dac7;border-radius:8px;background:#fff9ef}
 .form .hostedToggle{display:flex;align-items:center;gap:8px}
 .form .hostedToggle input{width:auto;margin:0;accent-color:#974b14}
+.form [data-hosted-courts]:not([hidden]){display:grid;gap:8px}
 .slotCoachType.personal{background:#ebe7ff;color:#3d2f96}
 .slotCoachMore{display:inline-flex;align-items:center;justify-self:start;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;background:#e9ecf4;color:#4a5168}
 .idleToggleBtn[aria-pressed="true"]{background:#efedfe;border-color:#c4bcf6;color:#5045c8}
@@ -1034,7 +1035,7 @@ function durationLabel(value){
  return Math.floor(value/60)+' 小時'+(value%60?' '+value%60+' 分鐘':'');
 }
 const lessonDuration=s=>s.durationMinutes??durationRange.min;
-const validHourlyRate=value=>Number.isFinite(value)&&value>=0&&value<=99999999&&Math.round(value*100)/100===value;
+const validNtAmount=value=>Number.isFinite(value)&&value>=0&&value<=99999999&&Math.round(value*100)/100===value;
 const currency=new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',minimumFractionDigits:0,maximumFractionDigits:2});
 function lessonTimeLabel(s){
  if(!s.time)return '時間未定';
@@ -1093,10 +1094,14 @@ function validate(raw){
      if(obj.mode!=='group'||!validCourtCount(item.courtCount))throw Error();
      obj.courtCount=item.courtCount;
     }
+    if(item.hostedAmount!==undefined){
+     if(obj.mode!=='group'||!validNtAmount(item.hostedAmount))throw Error();
+     obj.hostedAmount=item.hostedAmount;
+    }
    }else{
     if(!obj.name.trim())throw Error();
     if(group==='coaches'&&item.hourlyRate!==undefined){
-     if(!validHourlyRate(item.hourlyRate))throw Error();
+     if(!validNtAmount(item.hourlyRate))throw Error();
      obj.hourlyRate=item.hourlyRate;
     }
    }
@@ -1606,7 +1611,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=6');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=7');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -2124,6 +2129,7 @@ function syncHostedFields(form){
  if(!toggle)return;
  form.querySelector('[data-hosted-courts]').hidden=!toggle.checked;
  form.elements.namedItem('courtCount').disabled=!toggle.checked;
+ form.elements.namedItem('hostedAmount').disabled=!toggle.checked;
 }
 const minimumStudents=groupClass=>0;
 function studentsIn(s){
@@ -2254,7 +2260,10 @@ function buildForm(group,item,draft=null){
    const hosted=item?isHostedLesson(item):!!s.coachHosted;
    body+='<div class="hostedOptions"><label class="hostedToggle"><input type="checkbox" name="coachHosted" value="1"'+(hosted?' checked':'')+'>教練開團</label>'+
     '<div data-hosted-courts'+(hosted?'':' hidden')+'><label class="field"><span>每次使用場地數（面） <em>*</em></span>'+
-    '<input type="number" name="courtCount" min="1" step="1" value="'+e(s.courtCount??1)+'" required'+(hosted?'':' disabled')+'></label></div></div>';
+    '<input type="number" name="courtCount" min="1" step="1" value="'+e(s.courtCount??1)+'" required'+(hosted?'':' disabled')+'></label>'+
+    '<label class="field"><span>本堂金額（NT$，選填）</span>'+
+    '<input type="number" name="hostedAmount" min="0" max="99999999" step="0.01" inputmode="decimal" value="'+e(s.hostedAmount)+'" placeholder="可稍後補填"'+(hosted?'':' disabled')+'>'+
+    '<small class="muted">'+(item?'金額只會更新這一堂。':'連排多堂時，金額只會記在第一堂。')+'</small></label></div></div>';
   }
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
@@ -2335,6 +2344,7 @@ function readScheduleDraft(form){
   courseName:form.elements.namedItem('courseName')?.value??'',
   coachHosted:!!form.elements.namedItem('coachHosted')?.checked,
   courtCount:form.elements.namedItem('courtCount')?.value??1,
+  hostedAmount:form.elements.namedItem('hostedAmount')?.value??'',
   coachId:form.elements.namedItem('coachId')?.value??'',
   date:form.elements.namedItem('date')?.value||today(),
   campEndDate:form.elements.namedItem('campEndDate')?.value??'',
@@ -5793,6 +5803,7 @@ function auditDisplay(field,value){
  if((field==='類型'||field==='班別')&&Object.hasOwn(names,text))return names[text];
  if(field==='時長(分)'&&text)return text+' 分鐘';
  if(field==='場地數量'&&text)return text+' 面';
+ if(field==='本堂金額'&&text)return currency.format(Number(text));
  return text;
 }
 function auditChanges(item){
@@ -6729,7 +6740,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  if(difference<0){
   const future=series.filter(s=>futureLesson(s.date,s.time)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
   if(future.length<-difference){
-   toast('總週數不能少於已開始的課程堂數。');form.elements.repeatWeeks.focus();return;
+   toast('總週數不能少於已開始的課程堂數。');form.elements.repeatWeeks.focus();return true;
   }
   for(const lesson of future.slice(0,-difference))removed.add(lesson.id);
  }
@@ -6743,6 +6754,8 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  if(JSON.stringify(studentsIn(item).map(p=>p.id))!==JSON.stringify(record.participants.map(p=>p.id)))patch.participants=record.participants;
  const offset=Date.parse(record.date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z');
  const hasOtherChanges=Object.keys(patch).length>0||offset!==0;
+ const amountChanged=record.hostedAmount!==item.hostedAmount;
+ if(amountChanged&&!difference&&!hasOtherChanges)return false;
  const askScope=series.length>1&&(!difference||hasOtherChanges);
  const resizeMessage=difference?'總週數由 '+series.length+' 調整為 '+weeks+' 堂，將'+(difference>0?'在最後一堂後新增 '+difference+' 堂。':'移除最後 '+(-difference)+' 堂未來課程。'):'';
  const removedMessage=removed.has(item.id)?'目前編輯的這堂也會移除。':'';
@@ -6751,7 +6764,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  const controls=askScope?seriesScopeButtons(item,series,'修改','cancelSeriesEdit','primary',true):
   '<div class="actions row">'+button('cancelSeriesEdit','取消')+button('accept','確認調整','','btn primary')+'</div>';
  form.hidden=true;
- $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
+ $('dialogBody').insertAdjacentHTML('beforeend','<div class="form" id="seriesEdit"><p class="message">'+e([resizeMessage,removedMessage,scopeMessage,amountChanged&&!removed.has(item.id)?'金額只會更新這一堂。':''].filter(Boolean).join('\n'))+'</p>'+controls+'</div>');
  $('seriesEdit').querySelector('button').focus();
  modalAction=async(scope)=>{
   const targets=new Set(series.filter(s=>s.id===item.id||scope==='all'||(scope==='later'&&isLaterLesson(s,item))).map(s=>s.id));
@@ -6772,12 +6785,16 @@ function confirmScheduleEdit(form,item,record,series,weeks){
    const last=schedules.filter(s=>ids.has(s.id)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))[0];
    const extended=weeklyClasses({...record,date:last.date,seriesId:item.seriesId||item.id},difference+1);
    if(!extended){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');return}
-   for(const lesson of extended.slice(1))schedules.push(lesson);
+   for(const lesson of extended.slice(1)){
+    delete lesson.hostedAmount;
+    schedules.push(lesson);
+   }
   }
   if(await commit({...db,schedules},false,form)){
    closeModal();calendarDate=record.date;render();reportChange(difference?'總週數已更新為 '+weeks+' 堂':'已儲存 '+targets.size+' 堂課程的變更');
   }else if($('seriesEdit'))cancelSeriesEdit();
  };
+ return true;
 }
 function cancelSeriesEdit(){
  $('seriesEdit').remove();
@@ -7102,7 +7119,7 @@ document.addEventListener('submit',async ev=>{
   if(!current){toast('這筆資料已被刪除，已保留輸入，請複製需要的內容後關閉。');return}
   if(form.dataset.baseRecord&&form.dataset.baseRecord!==JSON.stringify(current)&&!window.confirm('這筆資料已被其他人修改。你的輸入已保留，繼續儲存會以表單內容覆寫這筆資料，仍要繼續嗎？'))return;
  }
- for(const control of form.elements){if(control.name&&!['participantId','repeatWeeks','groupPattern','campEndDate','coachHosted','courtCount'].includes(control.name))record[control.name]=control.value.trim()}
+ for(const control of form.elements){if(control.name&&!['participantId','repeatWeeks','groupPattern','campEndDate','coachHosted','courtCount','hostedAmount'].includes(control.name))record[control.name]=control.value.trim()}
  let additions=[record];
  if(group==='schedules'){
   const old=db.schedules.find(x=>x.id===id);
@@ -7133,6 +7150,15 @@ document.addEventListener('submit',async ev=>{
     const count=Number(courts.value);
     if(!validCourtCount(count)){toast('請輸入至少 1 面場地的整數。');courts.focus();return}
     record.courtCount=count;
+    const amount=form.elements.namedItem('hostedAmount');
+    if(amount.value!==''){
+     const value=Number(amount.value);
+     if(!validNtAmount(value)){toast('請輸入有效的新臺幣金額（最多兩位小數）。');amount.focus();return}
+     record.hostedAmount=value;
+    }
+   }else if(old?.hostedAmount!==undefined){
+    // Keep recorded amounts when a lesson is no longer marked as hosted.
+    record.hostedAmount=old.hostedAmount;
    }
    if(isCampSubmit)record.groupType='camp';
    else if(old){
@@ -7170,11 +7196,14 @@ document.addEventListener('submit',async ev=>{
    const weeks=canResize?Number(repeatInput?.value):series.length;
    if(canResize&&(!Number.isSafeInteger(weeks)||weeks<1)){toast('請輸入至少 1 週的整數。');repeatInput?.focus();return}
    if(old){
-    if(series.length>1||(canResize&&weeks!==series.length)){confirmScheduleEdit(form,old,record,series,weeks);return}
+    if((series.length>1||(canResize&&weeks!==series.length))&&confirmScheduleEdit(form,old,record,series,weeks))return;
    }else{
     additions=weeklyClasses(record,weeks);
     if(!additions){toast('請填寫有效的週數，且最後一堂課須在西元 9999 年內。');repeatInput?.focus();return}
    }
+  }
+  if(!old&&record.hostedAmount!==undefined){
+   for(const lesson of additions.slice(1))delete lesson.hostedAmount;
   }
  }else{
   const nameInput=form.elements.namedItem('name');
@@ -7183,7 +7212,7 @@ document.addEventListener('submit',async ev=>{
    if(record.hourlyRate==='')delete record.hourlyRate;
    else{
     record.hourlyRate=Number(record.hourlyRate);
-    if(!validHourlyRate(record.hourlyRate)){toast('請輸入有效的新臺幣時薪。');form.elements.namedItem('hourlyRate').focus();return}
+    if(!validNtAmount(record.hourlyRate)){toast('請輸入有效的新臺幣時薪。');form.elements.namedItem('hourlyRate').focus();return}
    }
   }
   const name=record.name.normalize();
