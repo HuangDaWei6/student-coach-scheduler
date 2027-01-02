@@ -6813,7 +6813,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視按住課程即可拖到新時段；放開且沒有拖移時會開啟編輯畫面。同時段有多堂時，按住教練名稱即可拖移該堂。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟編輯畫面；按住拖移才會改時間時段。同時段有多堂時，點教練名稱可編輯該堂，按住該名稱拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6854,7 +6854,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視按住課程可拖移改時間，按下後放開則開啟編輯；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟編輯，按住拖移才改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -7310,6 +7310,18 @@ document.addEventListener('mouseup',ev=>{
 window.addEventListener('blur',clearCalendarDrag);
 function calendarLessonSelectEnabled(){
  return canEdit()&&(calendarView==='week'||calendarView==='day')&&(tab==='overview'||(tab==='schedules'&&view==='calendar'));
+}
+function openCalendarLessonEditor(id){
+ const item=db.schedules.find(s=>s.id===id);
+ if(!item)return;
+ if(!canEdit()){
+  openScheduleDetailModal({kind:'lesson',id,onlySelected:true});
+  return;
+ }
+ const n=isGroupClass(item)?'團體課':'個教';
+ openModal('編輯'+n,makeForm('schedules',item));
+ const form=$('dialogBody').querySelector('form');
+ if(form)form.dataset.baseRecord=JSON.stringify(item);
 }
 function lessonMovePick(node){
  if(!calendarLessonSelectEnabled())return null;
@@ -8133,7 +8145,7 @@ document.addEventListener('click',ev=>{
    return;
   }
   selectedCalendarLessonId=lesson.id;
-  openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
+  openCalendarLessonEditor(lesson.id);
   return;
  }
  if(act==='expandWeekCluster'){
@@ -8143,7 +8155,11 @@ document.addEventListener('click',ev=>{
  }
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
-  if(calendarLessonSelectEnabled()&&lesson?.time)selectedCalendarLessonId=lesson.id;
+  if(calendarLessonSelectEnabled()&&lesson?.time&&(act==='inspectDayLesson'||btn.classList.contains('weekBlock')||btn.classList.contains('dayLessonBlock'))){
+   selectedCalendarLessonId=lesson.id;
+   openCalendarLessonEditor(lesson.id);
+   return;
+  }
   openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
  }

@@ -1002,7 +1002,7 @@
   mouse(first,'click',x,start.top+12,0);
   assert($('overlay').hidden&&!lane.querySelector('.calendarDragGhost'),'Escape 應取消拖曳，放開也不應開啟表單');
  });
- await test('日檢視可以點空堂新增，既有課程仍開啟明細',()=>{
+ await test('日檢視可以點空堂新增，既有課程開啟編輯畫面',()=>{
   const date=addDaysIso(today(),3);
   db.schedules=[lesson('assigned',{date}),lesson('pending',{date,coachId:'',coachName:''})];
   calendarDate=date;calendarView='day';render();
@@ -1016,7 +1016,7 @@
   }
   const block=$('content').querySelector('.dayLessonBlock[data-id="assigned"]');
   block.click();
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent!=='新增課程','按下既有課程應開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'點擊既有課程應開啟編輯畫面');
  });
  await test('週檢視與日檢視可按下課程後直接拖曳改時間',async()=>{
   let date=addDaysIso(today(),7);
@@ -1056,6 +1056,10 @@
   assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應立刻復原上一步拖曳');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應復原上一步拖曳');
+  const soloClick=$('content').querySelector('.weekBlock[data-id="solo"]');
+  soloClick.click();
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'週檢視點擊課程應開啟編輯畫面');
+  closeModal();
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   assert(linPill,'同時段應顯示可點選的教練');
   const pillRect=linPill.getBoundingClientRect();
@@ -1065,7 +1069,7 @@
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
   const lockedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   lockedPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
-  assert(!$('overlay').hidden,'按下教練名稱後放開應開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'點擊教練名稱應開啟該堂編輯畫面');
   closeModal();
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   const dest=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]').getBoundingClientRect();
