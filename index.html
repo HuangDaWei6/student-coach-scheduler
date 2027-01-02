@@ -493,6 +493,11 @@ body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving
 .pickerTrigger .ico{width:15px;height:15px;color:#7a8298;flex:none}
 .pickerOverlay{z-index:35}
 .pickerDialog{width:min(368px,100%)}
+.confirmOverlay{z-index:45}
+.confirmDialog{width:min(420px,100%)}
+.confirmBody{padding:16px 20px 20px;display:grid;gap:16px}
+.confirmBody .message{margin:0;white-space:pre-line;line-height:1.65;color:#343b51;overflow-wrap:anywhere}
+.confirmBody .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .pickerBody{padding:14px 16px 16px;display:grid;gap:12px}
 .dpNav{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .dpNavBtns{display:flex;align-items:center;gap:4px}
@@ -1039,7 +1044,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 <main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi collapsed" aria-labelledby="aiBlockTitle"></section><section id="liveSection" class="workspaceBlock blockLive collapsed" aria-labelledby="liveBlockTitle"><div id="liveHead"></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程" hidden></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
 <div id="portableBar" hidden class="between hint" role="region" aria-label="檔案儲存"><span id="portableInfo"></span><button class="btn primary sm" type="button" data-act="saveHtml">儲存含資料 HTML</button></div>
 <p id="startupHelp" class="wrap hint">若畫面沒有顯示名單分頁，請將 index.html 下載到裝置，以啟用 JavaScript 的瀏覽器開啟。</p>
-<input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div hidden class="overlay pickerOverlay" id="pickerOverlay"><section class="dialog pickerDialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" tabindex="-1"><div class="head between"><h2 id="pickerTitle"></h2><button class="icon" aria-label="關閉選單" data-picker-close><i data-icon="close"></i></button></div><div id="pickerBody"></div></section></div><div hidden class="tourLayer" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDesc" tabindex="-1"><div class="tourBackdrop" data-tour-backdrop></div><div class="tourSpot" id="tourSpot" aria-hidden="true"></div><section class="tourCard" id="tourCard"><div class="tourCardTop"><span class="tourBadge" id="tourStepBadge">1 / 5</span><button class="icon tourClose" type="button" data-tour-act="skip" aria-label="關閉導覽"><i data-icon="close"></i></button></div><h3 class="tourTitle" id="tourTitle"></h3><p class="tourDesc" id="tourDesc"></p><p class="tourTip" id="tourTip" hidden></p><div class="tourDots" id="tourDots"></div><div class="tourFoot"><button class="btn sm tourSkipBtn" type="button" data-tour-act="skip">略過</button><div class="row tourNavBtns"><button class="btn sm" type="button" data-tour-act="prev" id="tourPrevBtn">上一步</button><button class="btn primary sm" type="button" data-tour-act="next" id="tourNextBtn">下一步</button></div></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<input hidden type="file" id="file" accept=".json,.html,application/json,text/html"><div hidden class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><div class="head between"><h2 id="dialogTitle"></h2><button class="icon" aria-label="關閉視窗" data-act="close"><i data-icon="close"></i></button></div><div id="dialogBody"></div></section></div><div hidden class="overlay pickerOverlay" id="pickerOverlay"><section class="dialog pickerDialog" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" tabindex="-1"><div class="head between"><h2 id="pickerTitle"></h2><button class="icon" aria-label="關閉選單" data-picker-close><i data-icon="close"></i></button></div><div id="pickerBody"></div></section></div><div hidden class="overlay confirmOverlay" id="confirmOverlay"><section class="dialog confirmDialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" tabindex="-1"><div class="head between"><h2 id="confirmTitle">確認操作</h2><button class="icon" type="button" aria-label="關閉視窗" data-confirm-cancel><i data-icon="close"></i></button></div><div class="confirmBody"><p class="message" id="confirmMessage"></p><div class="actions"><button class="btn" type="button" data-confirm-cancel id="confirmCancelBtn">取消</button><button class="btn primary" type="button" data-confirm-ok id="confirmOkBtn">確定</button></div></div></section></div><div hidden class="tourLayer" id="tourLayer" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDesc" tabindex="-1"><div class="tourBackdrop" data-tour-backdrop></div><div class="tourSpot" id="tourSpot" aria-hidden="true"></div><section class="tourCard" id="tourCard"><div class="tourCardTop"><span class="tourBadge" id="tourStepBadge">1 / 5</span><button class="icon tourClose" type="button" data-tour-act="skip" aria-label="關閉導覽"><i data-icon="close"></i></button></div><h3 class="tourTitle" id="tourTitle"></h3><p class="tourDesc" id="tourDesc"></p><p class="tourTip" id="tourTip" hidden></p><div class="tourDots" id="tourDots"></div><div class="tourFoot"><button class="btn sm tourSkipBtn" type="button" data-tour-act="skip">略過</button><div class="row tourNavBtns"><button class="btn sm" type="button" data-tour-act="prev" id="tourPrevBtn">上一步</button><button class="btn primary sm" type="button" data-tour-act="next" id="tourNextBtn">下一步</button></div></div></section></div><div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script id="appScript">
 'use strict';
 const $=id=>document.getElementById(id);
@@ -1162,8 +1167,51 @@ function isPastScheduleTime(date,time='',now=new Date()){
  const currentDate=iso(now),currentTime=pad(now.getHours())+':'+pad(now.getMinutes());
  return date<currentDate||(date===currentDate&&!!time&&time<currentTime);
 }
+const nativeConfirm=window.confirm;
+let activeConfirm=null;
+function closeConfirmDialog(accepted){
+ const state=activeConfirm;
+ if(!state)return;
+ activeConfirm=null;
+ const ov=$('confirmOverlay');
+ if(ov)ov.hidden=true;
+ for(const [el,prev] of state.inertStates)if(el)el.inert=prev;
+ document.body.inert=state.wasBodyInert;
+ if(state.previousFocus?.isConnected)state.previousFocus.focus({preventScroll:true});
+ state.resolve(!!accepted);
+}
+function openConfirmDialog(message,{title='確認操作',confirmLabel='確定',cancelLabel='取消',danger=false}={}){
+ if(activeConfirm)closeConfirmDialog(false);
+ return new Promise(resolve=>{
+  const ov=$('confirmOverlay');
+  if(!ov){resolve(false);return}
+  const prevFocus=document.activeElement;
+  const wasBodyInert=document.body.inert;
+  const bgEls=[document.querySelector('header'),$('cloudPanel'),$('workspace'),$('overlay'),$('pickerOverlay')].filter(Boolean);
+  const inertStates=bgEls.map(el=>[el,el.inert]);
+  if(wasBodyInert)document.body.inert=false;
+  for(const el of bgEls)el.inert=true;
+  $('confirmTitle').textContent=title;
+  $('confirmMessage').textContent=String(message??'');
+  const cancelBtn=$('confirmCancelBtn'),okBtn=$('confirmOkBtn');
+  cancelBtn.textContent=cancelLabel;
+  okBtn.textContent=confirmLabel;
+  okBtn.className='btn '+(danger?'danger':'primary');
+  activeConfirm={resolve,previousFocus:prevFocus,wasBodyInert,inertStates};
+  ov.hidden=false;
+  (danger?cancelBtn:okBtn).focus({preventScroll:true});
+ });
+}
+function confirmDialog(message,opts={}){
+ if(window.confirm!==nativeConfirm)return Promise.resolve(Boolean(window.confirm(message)));
+ return openConfirmDialog(message,opts);
+}
+function confirmAction(message,onResult,opts={}){
+ if(window.confirm!==nativeConfirm)return onResult(Boolean(window.confirm(message)));
+ return openConfirmDialog(message,opts).then(onResult);
+}
 function confirmPastSchedule(){
- return window.confirm(PAST_SCHEDULE_CONFIRM);
+ return confirmDialog(PAST_SCHEDULE_CONFIRM,{title:'確認過往時段',confirmLabel:'仍要加入'});
 }
 function selectableLessonTime(date,time,now=new Date()){
  if(!validDate(date)||!validLessonTime(time))return false;if(allowBackfill)return true;
@@ -1305,7 +1353,10 @@ function hasUnsavedInput(){
 function requestCloseModal(){
  const form=$('dialogBody').querySelector('form');
  const skipConfirm=form&&form.dataset.group==='schedules'&&!form.dataset.id;
- if(form&&!skipConfirm&&formHasUnsavedInput(form)&&!window.confirm('尚有未儲存的輸入，確定放棄並關閉嗎？'))return;
+ if(form&&!skipConfirm&&formHasUnsavedInput(form)){
+  confirmAction('尚有未儲存的輸入，確定放棄並關閉嗎？',ok=>{if(ok)closeModal()},{title:'放棄未儲存變更',confirmLabel:'放棄並關閉',danger:true});
+  return;
+ }
  closeModal();
 }
 window.addEventListener('beforeunload',ev=>{
@@ -1871,10 +1922,10 @@ async function initializeCloud(config){
  const {createSchedulerStore}=await import('./scheduler-store.js?v=21');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
-  confirmMerge:(changes,merged,planned)=>{
+  confirmMerge:async(changes,merged,planned)=>{
    const known=new Set(findDraftConflicts(changes,planned.schedules));
    const added=findDraftConflicts(changes,merged.schedules).filter(message=>!known.has(message));
-   return !added.length||window.confirm('其他人的最新排課與這次變更有時段重疊：\n'+added.slice(0,8).join('\n')+'\n\n仍要儲存嗎？');
+   return !added.length||await confirmDialog('其他人的最新排課與這次變更有時段重疊：\n'+added.slice(0,8).join('\n')+'\n\n仍要儲存嗎？',{title:'排課時段重疊',confirmLabel:'仍要儲存'});
   },
   onMigration:(done,total)=>cloudMessage('正在核對課程儲存資料（'+done+'/'+total+'），請勿關閉頁面…')
  });
@@ -1959,7 +2010,7 @@ async function initializeCloud(config){
  $('cloudPassword').addEventListener('click',()=>showCloudPassword(true));
  $('cloudCancelPassword').addEventListener('click',()=>{showCloudPassword(false);cloudMessage('')});
  $('cloudSignOut').addEventListener('click',async()=>{
-  if(hasCloudDraft()&&!window.confirm('登出會清除未儲存的輸入與已保留草稿，確定登出嗎？'))return;
+  if(hasCloudDraft()&&!await confirmDialog('登出會清除未儲存的輸入與已保留草稿，確定登出嗎？',{title:'確定登出',confirmLabel:'登出',danger:true}))return;
   try{
    await authSdk.signOut(auth);
   }catch{cloudMessage('無法登出，請稍後再試。')}
@@ -2148,7 +2199,7 @@ async function commit(next,restoring=false,form=null,opts={}){
   const previousLessons=new Map(previous.schedules.map(s=>[s.id,s]));
   const changed=next.schedules.filter(s=>!previousLessons.has(s.id)||placement(s)!==placement(previousLessons.get(s.id)));
   const conflicts=findDraftConflicts(changed,next.schedules);
-  if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
+  if(conflicts.length&&!await confirmDialog('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？',{title:'排課時段重疊',confirmLabel:'仍要儲存'}))return false;
  }
  if(cloud){
   const ok=await commitCloud(next,restoring,previous,opts.freeze!==false);
@@ -2591,21 +2642,24 @@ function openCreateFromCalendar(date,time='',durationMinutes=null,restoreSlotFoc
  if(!restoreSlotFocus&&document.activeElement?.matches?.('.weekHourSlot,.dayHourSlot'))document.activeElement.blur();
  const validTime=validLessonTime(time)?time:'';
  const past=isPastScheduleTime(date,validTime);
+ const finishOpen=()=>{
+  const draft={date,coachId};
+  if(validTime)draft.time=validTime;
+  if(validDuration(durationMinutes))draft.durationMinutes=durationMinutes;
+  const previousMode=createScheduleType;
+  createScheduleType='personal';
+  openModal('新增課程',makeForm('schedules',null,draft));
+  if(!restoreSlotFocus)previousFocus=null;
+  createScheduleType=previousMode;
+  const form=$('dialogBody').querySelector('form');
+  if(past&&form)form.dataset.pastConfirmed='1';
+  refreshCampPreview(form);
+ };
  if(past){
-  if(!confirmPastSchedule())return;
-  allowBackfill=true;
+  confirmAction(PAST_SCHEDULE_CONFIRM,ok=>{if(!ok)return;allowBackfill=true;finishOpen()},{title:'確認過往時段',confirmLabel:'仍要加入'});
+  return;
  }
- const draft={date,coachId};
- if(validTime)draft.time=validTime;
- if(validDuration(durationMinutes))draft.durationMinutes=durationMinutes;
- const previousMode=createScheduleType;
- createScheduleType='personal';
- openModal('新增課程',makeForm('schedules',null,draft));
- if(!restoreSlotFocus)previousFocus=null;
- createScheduleType=previousMode;
- const form=$('dialogBody').querySelector('form');
- if(past&&form)form.dataset.pastConfirmed='1';
- refreshCampPreview(form);
+ finishOpen();
 }
 function makeForm(group,item,draft=null){
  const template=document.createElement('template');
@@ -4989,7 +5043,7 @@ async function saveHostedAmountInput(input){
   if(current===value)return;
   nextValue=value;
  }
- if(isPastScheduleDate(old.date)&&!confirmPastSchedule()){
+ if(isPastScheduleDate(old.date)&&!await confirmPastSchedule()){
   input.value=current===undefined?'':String(current);
   return;
  }
@@ -6748,7 +6802,7 @@ function selectedFeatureSuggestionIds(){
 async function deleteFeatureSuggestions(ids,message){
  if(!cloudAdmin||!cloud?.deleteFeatureSuggestions){toast('只有管理員可以刪除建議。');return}
  if(!ids.length){toast('請先勾選要刪除的建議。');return}
- if(!window.confirm(message))return;
+ if(!await confirmDialog(message,{title:'刪除建議',confirmLabel:'確認刪除',danger:true}))return;
  try{
   await cloud.deleteFeatureSuggestions(ids);
   toast(ids.length>1?'已刪除 '+ids.length+' 則建議。':'已刪除建議。');
@@ -7000,9 +7054,9 @@ async function fillMemberIdentities(rows){
   email:String(row.email||hints.get(row.uid)||'').trim()
  }));
 }
-function confirmMemberPermissionChange({canEdit,admin,wasCanEdit=false,wasAdmin=false}){
- if(admin&&!wasAdmin&&!window.confirm('確定將這個帳號設為管理員嗎？管理員是最高權限，可改排課、查看操作紀錄並修改權限。'))return false;
- if(canEdit&&!admin&&!wasCanEdit&&!window.confirm('確定讓這個帳號可以新增、修改、刪除排課嗎？'))return false;
+async function confirmMemberPermissionChange({canEdit,admin,wasCanEdit=false,wasAdmin=false}){
+ if(admin&&!wasAdmin&&!await confirmDialog('確定將這個帳號設為管理員嗎？管理員是最高權限，可改排課、查看操作紀錄並修改權限。',{title:'設為管理員',confirmLabel:'確定'}))return false;
+ if(canEdit&&!admin&&!wasCanEdit&&!await confirmDialog('確定讓這個帳號可以新增、修改、刪除排課嗎？',{title:'開放排課權限',confirmLabel:'確定'}))return false;
  return true;
 }
 async function loadPermissions(){
@@ -7071,7 +7125,7 @@ async function saveMemberPermissionForm(form){
  if(isSelf&&label===GUEST_NAME){toast('無法將目前的管理員改成訪客。');return}
  const mode=isSelf?'admin':label===GUEST_NAME?'own':(data.get('mode')||'own');
  const {canEdit,admin,viewAll}=permissionFromMode(mode);
- if(!confirmMemberPermissionChange({canEdit,admin,wasCanEdit:form.dataset.canEdit==='1',wasAdmin:form.dataset.admin==='1'}))return;
+ if(!await confirmMemberPermissionChange({canEdit,admin,wasCanEdit:form.dataset.canEdit==='1',wasAdmin:form.dataset.admin==='1'}))return;
  form.inert=true;
  try{
   await cloud.saveMemberPermission({
@@ -7099,8 +7153,8 @@ async function approveMemberRequest(btn){
  const data=form?new FormData(form):new FormData();
  const mode=String(data.get('mode')||'own');
  const {canEdit,admin,viewAll}=permissionFromMode(mode);
- if(!window.confirm('確定確認並開通「'+requested+'」嗎？開通後對方即可依設定權限查看排課資料。'))return;
- if(!confirmMemberPermissionChange({canEdit,admin}))return;
+ if(!await confirmDialog('確定確認並開通「'+requested+'」嗎？開通後對方即可依設定權限查看排課資料。',{title:'確認開通成員',confirmLabel:'確認開通'}))return;
+ if(!await confirmMemberPermissionChange({canEdit,admin}))return;
  if(form)form.inert=true;
  try{
   await cloud.saveMemberPermission({
@@ -7125,7 +7179,7 @@ async function addMemberPermissionForm(form){
  let label='';
  try{label=chosenMemberLabel(form)}catch(err){toast(err.message);return}
  const {canEdit,admin,viewAll}=permissionFromMode(label===GUEST_NAME?'own':(data.get('mode')||'own'));
- if(!confirmMemberPermissionChange({canEdit,admin}))return;
+ if(!await confirmMemberPermissionChange({canEdit,admin}))return;
  form.inert=true;
  try{
   const existing=cloud.listMembers?await cloud.listMembers():[];
@@ -7148,7 +7202,7 @@ async function addMemberPermissionForm(form){
 async function removeMemberPermission(uid){
  if(!cloudAdmin||!cloud?.deleteMemberPermission){toast('只有管理員可以移除成員。');return}
  if(!uid||uid===cloudUser){toast('無法移除目前登入的管理員帳號。');return}
- if(!window.confirm('確定移除這位成員嗎？移除後該帳號將無法查看共用排課。'))return;
+ if(!await confirmDialog('確定移除這位成員嗎？移除後該帳號將無法查看共用排課。',{title:'移除成員',confirmLabel:'確認移除',danger:true}))return;
  try{
   await cloud.deleteMemberPermission(uid);
   toast('已移除成員。');
@@ -7645,16 +7699,19 @@ function openMonthPicker({title,value,onSelect}){
 function scheduleSelectionAllowed(form,date,time=''){
  if(form?.dataset.group!=='schedules')return true;
  if(isPastScheduleTime(date,time)){
-  if(!confirmPastSchedule())return false;
-  allowBackfill=true;
-  form.dataset.pastConfirmed='1';
-  const dateInput=form.elements.namedItem('date');
-  if(dateInput?.type==='date')dateInput.min='';
-  const timeInput=form.elements.namedItem('time');
-  if(timeInput){
-   const originalTime=dateInput&&date===dateInput.dataset.originalDate?dateInput.dataset.originalTime||'':'';
-   timeInput.innerHTML=lessonTimeOptions(date,timeInput.value,originalTime);
-  }
+  const apply=()=>{
+   allowBackfill=true;
+   form.dataset.pastConfirmed='1';
+   const dateInput=form.elements.namedItem('date');
+   if(dateInput?.type==='date')dateInput.min='';
+   const timeInput=form.elements.namedItem('time');
+   if(timeInput){
+    const originalTime=dateInput&&date===dateInput.dataset.originalDate?dateInput.dataset.originalTime||'':'';
+    timeInput.innerHTML=lessonTimeOptions(date,timeInput.value,originalTime);
+   }
+   return true;
+  };
+  return confirmAction(PAST_SCHEDULE_CONFIRM,ok=>ok?apply():false,{title:'確認過往時段',confirmLabel:'仍要加入'});
  }
  return true;
 }
@@ -7700,7 +7757,7 @@ function confirmScheduleDeletion(item,name){
    closeModal();render();toast('該排課已被刪除。');return;
   }
   const changedByOthers=liveTargets.length!==ids.size||liveTargets.some(s=>JSON.stringify(s)!==snapshots.get(s.id));
-  if(changedByOthers&&!window.confirm('欲刪除的課程內容已被其他人修改，確定仍要刪除嗎？'))return;
+  if(changedByOthers&&!await confirmDialog('欲刪除的課程內容已被其他人修改，確定仍要刪除嗎？',{title:'資料已被修改',confirmLabel:'仍要刪除',danger:true}))return;
   if(await commit({...db,schedules:db.schedules.filter(s=>!ids.has(s.id))})){
    closeModal();render();reportChange('已刪除 '+liveTargets.length+' 堂'+name);
   }
@@ -7757,7 +7814,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
   });
   if(schedules.some(s=>targets.has(s.id)&&!validDate(s.date))){toast('調整後有課程超出有效日期範圍，請修改日期後再試。');return}
   if(touchesPastSeriesLesson&&!form.dataset.pastConfirmed){
-   if(!confirmPastSchedule())return;
+   if(!await confirmPastSchedule())return;
    allowBackfill=true;
    form.dataset.pastConfirmed='1';
   }
@@ -8209,10 +8266,11 @@ async function commitLessonMove(id,date,time){
   return;
  }
  if(isPastScheduleDate(old.date)||isPastScheduleTime(date,time)){
-  if(!confirmPastSchedule())return;
+  if(!await confirmPastSchedule())return;
  }
  const next={...db,schedules:db.schedules.map(s=>s.id===id?{...s,date,time}:s)};
- if(!lessonMoveConflictsOk(next,id))return;
+ const conflicts=findDraftConflicts(next.schedules.filter(s=>s.id===id),next.schedules);
+ if(conflicts.length&&!await confirmDialog('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？',{title:'排課時段重疊',confirmLabel:'仍要儲存'}))return;
  const previous=cloneDb(db);
  const epoch=showCalendarDb(next);
  rememberUndo(previous);
@@ -8229,10 +8287,10 @@ async function commitLessonMove(id,date,time){
   refreshCalendarAfterLessonChange();
  }
 }
-function lessonMoveConflictsOk(next,id){
+async function lessonMoveConflictsOk(next,id){
  const changed=next.schedules.filter(s=>s.id===id);
  const conflicts=findDraftConflicts(changed,next.schedules);
- if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
+ if(conflicts.length&&!await confirmDialog('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？',{title:'排課時段重疊',confirmLabel:'仍要儲存'}))return false;
  return true;
 }
 document.addEventListener('mousedown',ev=>{
@@ -8344,6 +8402,18 @@ document.addEventListener('keydown',ev=>{
    const els=[...card.querySelectorAll('button:not(:disabled)')].filter(el=>!el.closest('[hidden]')),first=els[0],last=els[els.length-1];
    if(els.length){
     if(ev.shiftKey&&(document.activeElement===first||document.activeElement===$('tourLayer'))){ev.preventDefault();last.focus()}
+    else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}
+   }
+  }
+  return;
+ }
+ if(!$('confirmOverlay').hidden){
+  if(ev.key==='Escape'){ev.preventDefault();closeConfirmDialog(false);return}
+  if(ev.key==='Tab'){
+   const dialog=$('confirmOverlay').querySelector('.dialog');
+   const els=[...$('confirmOverlay').querySelectorAll('button:not(:disabled)')],first=els[0],last=els[els.length-1];
+   if(els.length){
+    if(ev.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){ev.preventDefault();last.focus()}
     else if(!ev.shiftKey&&document.activeElement===last){ev.preventDefault();first.focus()}
    }
   }
@@ -8485,7 +8555,7 @@ document.addEventListener('submit',async ev=>{
  if(id){
   const current=db[group].find(x=>x.id===id);
   if(!current){toast('這筆資料已被刪除，已保留輸入，請複製需要的內容後關閉。');return}
-  if(form.dataset.baseRecord&&form.dataset.baseRecord!==JSON.stringify(current)&&!window.confirm('這筆資料已被其他人修改。你的輸入已保留，繼續儲存會以表單內容覆寫這筆資料，仍要繼續嗎？'))return;
+  if(form.dataset.baseRecord&&form.dataset.baseRecord!==JSON.stringify(current)&&!await confirmDialog('這筆資料已被其他人修改。你的輸入已保留，繼續儲存會以表單內容覆寫這筆資料，仍要繼續嗎？',{title:'資料已被修改',confirmLabel:'仍要儲存'}))return;
  }
  for(const control of form.elements){if(control.name&&!['participantId','repeatWeeks','groupPattern','campEndDate','coachHosted','courtCount','hostedAmount'].includes(control.name))record[control.name]=control.value.trim()}
  let additions=[record];
@@ -8506,7 +8576,7 @@ document.addEventListener('submit',async ev=>{
    const touchesPastDate=isPastScheduleDate(record.date)||(old&&isPastScheduleDate(old.date));
    const changesToPastTime=(!old||!keepsOriginalTime)&&isPastScheduleTime(record.date,record.time);
    if((touchesPastDate||changesToPastTime)&&!form.dataset.pastConfirmed){
-    if(!confirmPastSchedule())return;
+    if(!await confirmPastSchedule())return;
     allowBackfill=true;
     form.dataset.pastConfirmed='1';
    }
@@ -8557,7 +8627,7 @@ document.addEventListener('submit',async ev=>{
    additions=campClasses(record,endDate,campDateOverrides,campExtraDates);
    if(!additions||!additions.length){toast('請至少保留一堂有效的上課日期。');return}
    if(additions.some(lesson=>isPastScheduleTime(lesson.date,lesson.time))&&!form.dataset.pastConfirmed){
-    if(!confirmPastSchedule())return;
+    if(!await confirmPastSchedule())return;
     allowBackfill=true;
     form.dataset.pastConfirmed='1';
    }
@@ -8641,7 +8711,15 @@ document.addEventListener('submit',async ev=>{
  reportChange(message);
 });
 document.addEventListener('click',ev=>{
+ if(ev.target===$('confirmOverlay')||ev.target.closest('[data-confirm-cancel]')){closeConfirmDialog(false);return}
+ if(ev.target.closest('[data-confirm-ok]')){closeConfirmDialog(true);return}
  if(ev.target===$('pickerOverlay')||ev.target.closest('[data-picker-close]')){closePicker(true);return}
+ const runPickerBeforeSelect=(val,done)=>{
+  const check=activePicker?.beforeSelect?.(val);
+  if(check===false)return;
+  if(check&&typeof check.then==='function'){check.then(ok=>{if(ok!==false)done()});return}
+  done();
+ };
  const pYm=ev.target.closest('[data-picker-ym]');
  if(pYm&&(activePicker?.kind==='date'||activePicker?.kind==='dateRange')){
   const delta=Number(pYm.dataset.pickerYm);
@@ -8655,19 +8733,21 @@ document.addEventListener('click',ev=>{
  if(pRangeDate&&activePicker?.kind==='dateRange'){
   const val=pRangeDate.dataset.pickerRangeDate;
   if(!validDate(val)||(activePicker.min&&val<activePicker.min))return;
-  if(activePicker.beforeSelect?.(val)===false)return;
-  if(!activePicker.start||(activePicker.start&&activePicker.end)||val<activePicker.start){
-   activePicker.start=val;
-   activePicker.end='';
-  }else{
-   const span=Math.round((Date.parse(val+'T00:00:00Z')-Date.parse(activePicker.start+'T00:00:00Z'))/86400000)+1;
-   if(span>campMaxRangeDays){
-    toast('單次育樂營區間最多 '+campMaxRangeDays+' 天，請重新選擇結束日期。');
-    return;
+  runPickerBeforeSelect(val,()=>{
+   if(!activePicker||activePicker.kind!=='dateRange')return;
+   if(!activePicker.start||(activePicker.start&&activePicker.end)||val<activePicker.start){
+    activePicker.start=val;
+    activePicker.end='';
+   }else{
+    const span=Math.round((Date.parse(val+'T00:00:00Z')-Date.parse(activePicker.start+'T00:00:00Z'))/86400000)+1;
+    if(span>campMaxRangeDays){
+     toast('單次育樂營區間最多 '+campMaxRangeDays+' 天，請重新選擇結束日期。');
+     return;
+    }
+    activePicker.end=val;
    }
-   activePicker.end=val;
-  }
-  renderDateRangePickerView();
+   renderDateRangePickerView();
+  });
   return;
  }
  const pRangeApply=ev.target.closest('[data-picker-range-apply]');
@@ -8688,8 +8768,7 @@ document.addEventListener('click',ev=>{
  if(pDate&&activePicker?.kind==='date'){
   const cb=activePicker.onSelect,val=pDate.dataset.pickerDate;
   if(val&&activePicker.min&&val<activePicker.min)return;
-  if(activePicker.beforeSelect?.(val)===false)return;
-  closePicker(true);cb?.(val);return;
+  runPickerBeforeSelect(val,()=>{closePicker(true);cb?.(val)});return;
  }
  const pMonth=ev.target.closest('[data-picker-month]');
  if(pMonth&&activePicker?.kind==='month'){
@@ -8699,8 +8778,7 @@ document.addEventListener('click',ev=>{
  const pOpt=ev.target.closest('[data-picker-opt]');
  if(pOpt&&activePicker?.kind==='select'){
   const cb=activePicker.onSelect,val=pOpt.dataset.pickerOpt;
-  if(activePicker.beforeSelect?.(val)===false)return;
-  closePicker(true);cb?.(val);return;
+  runPickerBeforeSelect(val,()=>{closePicker(true);cb?.(val)});return;
  }
  const pOpen=ev.target.closest('[data-picker-open]');
  if(pOpen){
@@ -9258,9 +9336,12 @@ document.addEventListener('click',ev=>{
  if(act==='openSideForm'){sideFormOpen[tab]=true;render();return}
  if(act==='closeSideForm'){
   const form=$('side').querySelector('form');
-  if(form&&formHasUnsavedInput(form)&&!window.confirm('收合會放棄此表單尚未儲存的輸入，確定收合嗎？'))return;
-  sideDrafts.delete(sideDraftKey());
-  sideFormOpen[tab]=false;render();$('side').querySelector('[data-act="openSideForm"]')?.focus();return}
+  const finishClose=()=>{sideDrafts.delete(sideDraftKey());sideFormOpen[tab]=false;render();$('side').querySelector('[data-act="openSideForm"]')?.focus()};
+  if(form&&formHasUnsavedInput(form)){
+   confirmAction('收合會放棄此表單尚未儲存的輸入，確定收合嗎？',ok=>{if(ok)finishClose()},{title:'放棄未儲存輸入',confirmLabel:'確定收合',danger:true});
+   return;
+  }
+  finishClose();return}
  if(act==='rosterActions'){
   const card=btn.closest('.swipeCard'),open=btn.getAttribute('aria-expanded')!=='true';
   setRosterActions(card,open);
@@ -9289,7 +9370,7 @@ document.addEventListener('click',ev=>{
   ask('刪除'+n,msg,'確認刪除',async()=>{
    const live=db[group].find(x=>x.id===item.id);
    if(!live){closeModal();render();toast('這筆'+n+'資料已被刪除。');return}
-   if(JSON.stringify(live)!==snapshot&&!window.confirm('這筆'+n+'資料已被其他人修改，確定仍要刪除嗎？'))return;
+   if(JSON.stringify(live)!==snapshot&&!await confirmDialog('這筆'+n+'資料已被其他人修改，確定仍要刪除嗎？',{title:'資料已被修改',confirmLabel:'仍要刪除',danger:true}))return;
    if(await commit({...db,[group]:db[group].filter(x=>x.id!==item.id)})){closeModal();render();reportChange('已刪除'+n)}
   },true);
  }

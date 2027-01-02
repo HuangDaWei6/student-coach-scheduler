@@ -1765,6 +1765,21 @@
   assert(asked.includes('已被其他人修改')&&db.coaches.some(c=>c.id==='c1'),'取消後不應刪除已被他人修改的教練');
   closeModal();
  });
+ await test('確認操作使用自訂對話視窗，不觸發瀏覽器原生 confirm',async()=>{
+  const origConfirm=window.confirm;
+  window.confirm=nativeConfirm;
+  try{
+   const p1=confirmMemberPermissionChange({canEdit:true,admin:true});
+   assert(!$('confirmOverlay').hidden,'設為管理員應開啟自訂確認視窗');
+   assert($('confirmMessage').textContent.includes('確定將這個帳號設為管理員嗎'),'應顯示管理員確認訊息');
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+   assert(await p1===false&&$('confirmOverlay').hidden,'按 Escape 應取消並關閉自訂確認視窗');
+   const p2=confirmMemberPermissionChange({canEdit:true,admin:true});
+   assert(!$('confirmOverlay').hidden,'再次確認應開啟自訂確認視窗');
+   $('confirmOkBtn').click();
+   assert(await p2===true&&$('confirmOverlay').hidden,'點確定應回傳 true 並關閉自訂確認視窗');
+  }finally{window.confirm=origConfirm;closeConfirmDialog(false)}
+ });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
  parent.postMessage({type:'scheduler-tests',ok,text:results.join('\n')+'\n\n'+results.filter(x=>x.startsWith('PASS')).length+'/'+results.length+' passed'},'*');
