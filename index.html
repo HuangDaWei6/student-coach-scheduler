@@ -64,13 +64,11 @@
 .permLegend div{display:grid;gap:2px}
 .permLegend strong{font-size:13px;color:#1e233a}
 .permLegend small{font-size:12px;color:#626980;line-height:1.45;font-weight:400}
-.permChecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.permChecks label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:6px;padding:8px 10px;border:1px solid #e6e8f0;border-radius:9px;background:white;cursor:pointer;font-size:13px;font-weight:600;color:#2c334a}
-.permChecks label small{display:block;margin-top:2px;font-size:11px;font-weight:400;color:#6b7288;line-height:1.4}
-.permChecks input{margin:2px 0 0;accent-color:#5548c8}
+.permChecks{display:flex;flex-wrap:wrap;gap:6px}
+.permChecks label{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #e6e8f0;border-radius:8px;background:white;cursor:pointer;font-size:12px;font-weight:600;color:#2c334a;line-height:1.3}
+.permChecks input{margin:0;accent-color:#5548c8}
 .permChecks label:has(input:checked){border-color:#b7b0ef;background:#f4f2ff}
 .permChecks label:has(input:disabled){cursor:default;opacity:.78}
-@media(max-width:560px){.permChecks{grid-template-columns:1fr}}
 .permLead,.permRole{margin:0;font-size:13px;color:#5a627b;line-height:1.5}
 .permRole{font-size:12px}
 .permCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #eef0f6}
@@ -6741,7 +6739,7 @@ function memberModeLabel(row){
 function memberPermissionChecksHtml(row={},self=false){
  const guest=isGuestMember(row);
  const mode=guest?'own':memberMode(row);
- const option=(value,title,detail)=>`<label title="${self&&value!=='admin'?'無法移除自己的管理員權限':guest&&value!=='own'?'訪客只能使用最低權限':''}"><input type="radio" name="mode" value="${value}"${mode===value?' checked':''}${self||(guest&&value!=='own')?' disabled':''}><span>${title}<small>${detail}</small></span></label>`;
+ const option=(value,title,detail)=>`<label title="${self&&value!=='admin'?'無法移除自己的管理員權限':guest&&value!=='own'?'訪客只能使用最低權限':detail}"><input type="radio" name="mode" value="${value}"${mode===value?' checked':''}${self||(guest&&value!=='own')?' disabled':''}><span>${title}</span></label>`;
  return `<div class="permChecks">
   ${option('admin','管理員','最高權限，可改排課並管理後台')}
   ${option('edit','可編輯','可新增、修改、刪除排課與名單')}

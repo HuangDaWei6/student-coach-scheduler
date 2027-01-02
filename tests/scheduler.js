@@ -1574,7 +1574,7 @@
   assert($('dialogBody').textContent.includes('新成員預設為唯讀 · 只看自己')&&$('dialogBody').textContent.includes('管理員')&&$('dialogBody').textContent.includes('可編輯')&&$('dialogBody').textContent.includes('唯讀 · 看全部')&&$('dialogBody').textContent.includes('唯讀 · 只看自己')&&$('dialogBody').textContent.includes('最高權限')&&$('dialogBody').textContent.includes('建議僅管理員可見'),'權限頁應說明四種模式與新成員預設只看自己');
   const ownerForm=$('permissionList').querySelector('form[data-uid="owner"]');
   const ownerAdmin=ownerForm.querySelector('input[name="mode"][value="admin"]');
-  assert(ownerAdmin.disabled&&ownerAdmin.checked&&ownerForm.querySelectorAll('input[name="mode"]').length===4&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可改掉自己的管理員模式或刪除自己');
+  assert(ownerAdmin.disabled&&ownerAdmin.checked&&[...ownerForm.querySelectorAll('input[name="mode"]')].map(input=>input.value).join(',')==='admin,edit,viewAll,own'&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'權限模式應依管理員、可編輯、看全部、只看自己排列，且目前管理員不可改掉自己的模式或刪除自己');
   assert(ownerForm.querySelector('.permTitleWrap strong').textContent==='站長'&&ownerForm.elements.email.value==='owner@example.test'&&ownerForm.querySelector('.permEmailLabel .permUid').textContent.includes('owner')&&ownerForm.querySelector('.permEmailLabel').textContent.includes('電子郵件')&&ownerForm.querySelector('.permUid').compareDocumentPosition(ownerForm.elements.email)&Node.DOCUMENT_POSITION_FOLLOWING&&!ownerForm.querySelector('.permCardFoot .permUid')&&!ownerForm.querySelector('.permTitleWrap .permUid'),'權限卡應在電子郵件同一列顯示 UID');
   const coachForm=$('permissionList').querySelector('form[data-uid="coach1"]');
   const nameOptions=select=>[...select.options].map(option=>option.value);
