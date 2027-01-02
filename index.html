@@ -547,13 +547,13 @@ body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving
 .day[data-act="createFromCalendar"]{cursor:pointer}
 .day[data-act="createFromCalendar"]:hover{background:#f3f1ff}
 .day.outside[data-act="createFromCalendar"]:hover{background:#eceef8}
-:is(.weekHourSlot,.dayHourSlot){position:absolute;left:0;right:0;z-index:2;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
+:is(.weekHourSlot,.dayHourSlot){position:absolute;left:0;right:0;z-index:2;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 :is(.weekHourSlot,.dayHourSlot)::after{content:"";position:absolute;inset:3px 3px 2px;border-radius:5px;background:transparent;transition:background .12s ease,box-shadow .12s ease}
 :is(.weekHourSlot,.dayHourSlot):hover:enabled{filter:none}
 :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{background:#f0edff;box-shadow:inset 0 0 0 1px #c7bff6}
 :is(.weekHourSlot,.dayHourSlot):focus-visible{outline:none}
 :is(.weekHourSlot,.dayHourSlot):focus-visible::after{background:#f0edff;box-shadow:inset 0 0 0 2px #8c81e6}
-body.calendarDragging{user-select:none;cursor:ns-resize}
+body.calendarDragging{-webkit-user-select:none;user-select:none;cursor:ns-resize;touch-action:none}
 body.calendarDragging :is(.weekHourSlot,.dayHourSlot){cursor:ns-resize}
 body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{background:transparent;box-shadow:none}
 .calendarDragGhost{position:absolute;left:3px;right:3px;z-index:6;pointer-events:none;border-radius:6px;background:#584bcc22;border:1.5px solid #584bcc;box-shadow:0 4px 12px #584bcc26;padding:4px 6px;display:flex;flex-direction:column;gap:1px;overflow:hidden;color:#352b91}
@@ -621,6 +621,9 @@ body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{backg
  .weekBlock .slotGroupCount,.weekBlock .slotCoachType:not(.slotCoachTypeKeep){display:none}
  .calendar.weekTimeline .weekBlock .slotCoachTypeKeep{font-size:7px;padding:0 1.5px;line-height:1.25}
  .weekBlock .slotCoachMore{font-size:8.5px;padding:0 3px}
+ .calendarDragGhost{left:1px;right:1px;padding:2px;border-radius:4px}
+ .calendarDragGhost strong{font-size:8.5px;letter-spacing:-.04em;white-space:normal;overflow-wrap:anywhere}
+ .calendarDragGhost span{font-size:8.5px}
 }
 @container cal (max-width:380px){
  .calendar.weekTimeline .weekBlock.isOverlap{--ow:max(76%,calc(100% / var(--cols,2) + 26%));padding:1.5px 1px}
@@ -6866,7 +6869,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟課程詳情（可編輯或刪除）；電腦按住拖移、手機長按拖移可改時間時段。同時段有多堂時，點該堂或教練名稱可查看詳情，拖移則改該堂時段。移動後可點下方提示條「復原」或按 Ctrl+Z 還原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視空白時段可點擊或電腦按住／手機長按拖曳新增課程；點擊課程會開啟課程詳情（可編輯或刪除），電腦按住拖移、手機長按拖移可改時間時段。同時段有多堂時，點該堂或教練名稱可查看詳情，拖移則改該堂時段。移動後可點下方提示條「復原」或按 Ctrl+Z 還原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6907,7 +6910,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟詳情（可編輯或刪除），電腦按住／手機長按可拖移改時間；移動後可點提示條「復原」或按 Ctrl+Z 還原。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視空白時段可點擊或電腦按住／手機長按拖曳新增課程；點擊課程開啟詳情（可編輯或刪除），電腦按住／手機長按可拖移改時間；移動後可點提示條「復原」或按 Ctrl+Z 還原。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -7256,7 +7259,8 @@ document.addEventListener('touchend',ev=>{
  stepCalendarPeriod(dx<0?1:-1);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{calSwipe=null},{passive:true});
-let calendarDrag=null,calendarDragSuppressClickUntil=0;
+const TOUCH_DRAG_HOLD_MS=280;
+let calendarDrag=null,calendarTouchHold=null,calendarDragSuppressClickUntil=0;
 let selectedCalendarLessonId='',expandedWeekCluster='',lessonMoveDrag=null,lessonMoveSuppressClickUntil=0,lessonPressId='',lessonPressWasSelected=false;
 function formatDragMin(m){
  return (m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60);
@@ -7310,31 +7314,62 @@ function updateCalendarDragGhost(drag){
  drag.ghost.style.height=height+'px';
  drag.ghost.innerHTML='<strong>'+formatDragMin(drag.startMin)+'–'+formatDragMin(drag.endMin)+'</strong><span>'+durationLabel(dur)+'</span>';
 }
+function clearCalendarTouchHold(){
+ if(!calendarTouchHold)return;
+ clearTimeout(calendarTouchHold.timer);
+ calendarTouchHold=null;
+}
 function clearCalendarDrag(){
+ clearCalendarTouchHold();
  if(!calendarDrag)return;
  calendarDrag.ghost?.remove();
  calendarDrag=null;
  document.body.classList.remove('calendarDragging');
 }
-document.addEventListener('mousedown',ev=>{
- if(ev.button!==0||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||!canEdit())return;
- const slot=ev.target.closest('.weekHourSlot,.dayHourSlot');
- if(!slot)return;
+function createCalendarDrag(slot,clientY,isTouch=false){
+ if(!slot)return null;
  const isDay=slot.classList.contains('dayHourSlot');
  const lane=slot.closest(isDay?'.dayCoachLane':'.weekDayLane');
  const grid=lane?.closest(isDay?'.dayBoardInner':'.weekBoardGrid');
  const {date,time,coachId}=slot.dataset;
- if(!lane||!grid||!validDate(date)||!validLessonTime(time))return;
+ if(!lane||!grid||!validDate(date)||!validLessonTime(time))return null;
  const startHour=Number(grid.dataset.startHour),endHour=Number(grid.dataset.endHour);
- if(!Number.isFinite(startHour)||!Number.isFinite(endHour))return;
+ if(!Number.isFinite(startHour)||!Number.isFinite(endHour))return null;
  const hourH=parseFloat(getComputedStyle(grid).getPropertyValue('--hour-h'))||50;
  const [h,m]=time.split(':').map(Number);
  const anchorMin=Math.max(7*60,Math.min(23*60+30,h*60+m));
- calendarDrag={lane,date,coachId,isDay,startHour,endHour,hourH,anchorMin,anchorY:ev.clientY,moved:false,startMin:anchorMin,endMin:anchorMin+durationRange.min,ghost:null};
+ return {lane,date,coachId,isDay,isTouch,startHour,endHour,hourH,anchorMin,anchorY:clientY,lastY:clientY,moved:false,cancelled:false,startMin:anchorMin,endMin:anchorMin+durationRange.min,ghost:null};
+}
+function updateCalendarDrag(clientY){
+ const drag=calendarDrag;
+ if(!drag||drag.cancelled)return;
+ drag.lastY=clientY;
+ const {startMin,endMin}=computeCalendarDragRange(drag,clientY);
+ drag.startMin=startMin;
+ drag.endMin=endMin;
+ updateCalendarDragGhost(drag);
+}
+function finishCalendarDrag(clientY){
+ if(!calendarDrag)return;
+ const drag=calendarDrag;
+ clearCalendarDrag();
+ if(!drag.moved&&!drag.cancelled)return;
+ calendarDragSuppressClickUntil=Date.now()+350;
+ if(drag.cancelled||!drag.lane.isConnected)return;
+ const {startMin,endMin}=computeCalendarDragRange(drag,clientY);
+ const startTime=pad(Math.floor(startMin/60))+':'+pad(startMin%60);
+ const dur=Math.max(durationRange.min,Math.min(durationRange.max,endMin-startMin));
+ openCreateFromCalendar(drag.date,startTime,dur,false,drag.coachId);
+}
+document.addEventListener('mousedown',ev=>{
+ if(ev.button!==0||Date.now()<calendarDragSuppressClickUntil||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||!canEdit())return;
+ const slot=ev.target.closest('.weekHourSlot,.dayHourSlot');
+ const drag=createCalendarDrag(slot,ev.clientY,false);
+ if(drag)calendarDrag=drag;
 });
 document.addEventListener('mousemove',ev=>{
  const drag=calendarDrag;
- if(!drag)return;
+ if(!drag||drag.isTouch)return;
  if(!(ev.buttons&1)||!drag.lane.isConnected){clearCalendarDrag();return}
  if(drag.cancelled)return;
  if(!drag.moved){
@@ -7343,23 +7378,57 @@ document.addEventListener('mousemove',ev=>{
   document.body.classList.add('calendarDragging');
  }
  ev.preventDefault();
- const {startMin,endMin}=computeCalendarDragRange(drag,ev.clientY);
- drag.startMin=startMin;
- drag.endMin=endMin;
- updateCalendarDragGhost(drag);
+ updateCalendarDrag(ev.clientY);
 });
 document.addEventListener('mouseup',ev=>{
- if(!calendarDrag||ev.button!==0)return;
- const drag=calendarDrag;
- clearCalendarDrag();
- if(!drag.moved&&!drag.cancelled)return;
- calendarDragSuppressClickUntil=Date.now()+250;
- if(drag.cancelled||!drag.lane.isConnected)return;
- const {startMin,endMin}=computeCalendarDragRange(drag,ev.clientY);
- const startTime=pad(Math.floor(startMin/60))+':'+pad(startMin%60);
- const dur=Math.max(durationRange.min,Math.min(durationRange.max,endMin-startMin));
- openCreateFromCalendar(drag.date,startTime,dur,false,drag.coachId);
+ if(!calendarDrag||calendarDrag.isTouch||ev.button!==0)return;
+ finishCalendarDrag(ev.clientY);
 });
+document.addEventListener('touchstart',ev=>{
+ if(ev.touches.length!==1){
+  clearCalendarTouchHold();
+  if(calendarDrag?.isTouch){calendarDrag.cancelled=true;clearCalendarDrag()}
+  return;
+ }
+ if(tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||!canEdit()||lessonMoveDrag||lessonTouchHold)return;
+ const slot=ev.target.closest('.weekHourSlot,.dayHourSlot');
+ if(!slot)return;
+ clearCalendarTouchHold();
+ const t=ev.touches[0];
+ const hold={slot,clientX:t.clientX,clientY:t.clientY,timer:0};
+ hold.timer=setTimeout(()=>{
+  if(calendarTouchHold!==hold)return;
+  calendarTouchHold=null;
+  if(!hold.slot.isConnected||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||!canEdit()||lessonMoveDrag||lessonTouchHold)return;
+  const drag=createCalendarDrag(hold.slot,hold.clientY,true);
+  if(!drag)return;
+  calendarDrag=drag;
+  calSwipe=null;
+  drag.moved=true;
+  document.body.classList.add('calendarDragging');
+  updateCalendarDrag(hold.clientY);
+  try{navigator.vibrate?.(15)}catch{}
+ },TOUCH_DRAG_HOLD_MS);
+ calendarTouchHold=hold;
+},{passive:true});
+document.addEventListener('touchmove',ev=>{
+ if(calendarTouchHold){
+  if(ev.touches.length!==1){clearCalendarTouchHold();return}
+  const t=ev.touches[0];
+  if(Math.hypot(t.clientX-calendarTouchHold.clientX,t.clientY-calendarTouchHold.clientY)>8)clearCalendarTouchHold();
+ }
+ if(!calendarDrag?.isTouch)return;
+ if(ev.touches.length!==1||!calendarDrag.lane.isConnected){calendarDrag.cancelled=true;clearCalendarDrag();return}
+ ev.preventDefault();
+ updateCalendarDrag(ev.touches[0].clientY);
+},{passive:false});
+document.addEventListener('touchend',ev=>{
+ clearCalendarTouchHold();
+ if(!calendarDrag?.isTouch)return;
+ const t=ev.changedTouches[0];
+ finishCalendarDrag(t?.clientY??calendarDrag.lastY);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{clearCalendarTouchHold();if(calendarDrag?.isTouch){calendarDrag.cancelled=true;clearCalendarDrag()}},{passive:true});
 window.addEventListener('blur',clearCalendarDrag);
 function calendarLessonSelectEnabled(){
  return canEdit()&&(calendarView==='week'||calendarView==='day')&&(tab==='overview'||(tab==='schedules'&&view==='calendar'));
@@ -7414,7 +7483,6 @@ function takeLessonPress(id){
  lessonPressWasSelected=false;
  return {pressed,wasSelected};
 }
-const TOUCH_DRAG_HOLD_MS=280;
 let lessonTouchHold=null;
 function clearLessonTouchHold(){
  if(!lessonTouchHold)return;
@@ -7569,7 +7637,7 @@ document.addEventListener('touchstart',ev=>{
   if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}
   return;
  }
- if(tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ if(tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||calendarDrag||calendarTouchHold)return;
  const pick=lessonMovePick(ev.target);
  if(!pick)return;
  clearLessonTouchHold();
@@ -7606,7 +7674,7 @@ document.addEventListener('touchend',ev=>{
  finishLessonMove(t?.clientX??lessonMoveDrag.anchorX,t?.clientY??lessonMoveDrag.anchorY);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{clearLessonTouchHold();if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}},{passive:true});
-document.addEventListener('contextmenu',ev=>{if(lessonTouchHold||lessonMoveDrag)ev.preventDefault()});
+document.addEventListener('contextmenu',ev=>{if(lessonTouchHold||lessonMoveDrag||calendarTouchHold||calendarDrag)ev.preventDefault()});
 window.addEventListener('blur',clearLessonMoveDrag);
 document.addEventListener('click',ev=>{
  const now=Date.now();
