@@ -236,8 +236,12 @@ body.calFullscreenLock{overflow:hidden}
 .slotEntry{display:flex;align-items:center;gap:4px;min-width:0}
 .slotEntryStudent{font-size:10.5px;font-weight:700;line-height:1.25;color:#1e233a;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slotCoachPill{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:1.25;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button.slotCoachPill{border:0;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}
-.weekLessonPick{display:flex;align-items:center;gap:4px;width:100%;min-width:0;padding:1px 4px;border:0;border-radius:4px;background:#ffffffd9;color:#1e233a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;text-align:left;cursor:pointer}
+button.slotCoachPill{border:0;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease,opacity .12s ease}
+button.slotCoachPill:hover:enabled,button.slotCoachPill:focus-visible{filter:brightness(1.12) saturate(1.15);box-shadow:0 0 0 2px #fff,0 0 0 3.5px #1e233a,0 4px 10px #1e233a38;transform:translateY(-1px) scale(1.02);position:relative;z-index:4;outline:none}
+.weekLessonPick{display:flex;align-items:center;gap:4px;width:100%;min-width:0;padding:1px 4px;border:0;border-radius:4px;background:#ffffffd9;color:#1e233a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;text-align:left;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,background-color .12s ease,opacity .12s ease}
+.weekLessonPick:hover:enabled,.weekLessonPick:focus-visible{background:#fff;color:#11162b;box-shadow:0 0 0 2px #5045c8,0 3px 8px #1e233a28;transform:translateY(-1px);position:relative;z-index:4;outline:none}
+.slotGroupCoaches:has(button.slotCoachPill:hover,.weekLessonPick:hover) :is(button.slotCoachPill,.weekLessonPick):not(:hover){opacity:.55}
+.weekBlock.slotGroup:has(button.slotCoachPill:hover,.weekLessonPick:hover){overflow:visible;z-index:9}
 .weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab}
 .weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected{cursor:grab}
