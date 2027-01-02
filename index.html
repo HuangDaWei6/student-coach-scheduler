@@ -29,11 +29,17 @@
 #cloudPanel{padding-top:10px}.cloudBar{flex-wrap:wrap;gap:8px}.cloudLeft{gap:6px}.cloudActions{margin-left:auto}#cloudAccount{max-width:460px;margin:28px auto;padding-top:6px}#cloudStatus{margin:12px auto}#cloudAccount h2{margin:0;font-size:19px}
 #cloudHelp .ico{color:#5548c8}
 #cloudHelp:hover:enabled{filter:none;background:#f4f3ff;border-color:#cbc5f6;color:#473cc0}
-.featureSuggestion{border:1px solid #e2e5ed;border-radius:10px;padding:10px 12px;margin-top:8px}
+.featureFeedback{padding:18px 21px 21px;display:grid;gap:12px}
+.featureFeedback .form{padding:0}
+.featureFeedback .hint{margin:0}
+.featureFeedback .hint:empty{display:none}
+#featureAdminPanel{display:grid;gap:10px}
+.featureSuggestion{border:1px solid #e2e5ed;border-radius:10px;padding:10px 12px;margin-top:0}
 .featureSuggestion strong{display:block;font-size:13px}
 .featureSuggestion small{color:#6d758a}
 .featureSuggestion p{margin:6px 0 0;white-space:pre-wrap}
 #featureSummary{white-space:pre-wrap}
+@media(max-width:640px){.featureFeedback{padding:16px}}
 .helpModal{padding:16px 20px 20px;display:grid;gap:14px}
 .helpHero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;border-radius:12px;background:linear-gradient(135deg,#f2f0ff 0%,#f8f9fe 100%);border:1px solid #dbd7f8}
 .helpHeroMain{display:grid;gap:4px;min-width:0;flex:1 1 220px}
@@ -6370,7 +6376,7 @@ function featureSuggestionTime(value){
 }
 function openFeatureFeedback(){
  if(!cloud||!cloudUser||!cloud.submitFeatureSuggestion){toast('請先登入共用排課帳號後再提出建議。');return}
- openModal('功能建議','<form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':''),null,true);
+ openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':'')+'</div>',null,true);
 }
 async function submitFeatureFeedback(form){
  const field=form.elements.namedItem('text'),text=String(field?.value||'').trim();

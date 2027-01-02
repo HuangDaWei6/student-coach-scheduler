@@ -1274,7 +1274,9 @@
    getIdToken:async()=>'mock-token'
   };
   openFeatureFeedback();
-  assert($('dialogTitle').textContent==='功能建議'&&$('dialogBody').querySelector('form[data-feature-feedback]'),'沒有開啟功能建議');
+  const feedbackPanel=$('dialogBody').querySelector('.featureFeedback');
+  assert($('dialogTitle').textContent==='功能建議'&&feedbackPanel?.querySelector('form[data-feature-feedback]'),'沒有開啟功能建議');
+  assert(parseFloat(getComputedStyle(feedbackPanel).paddingLeft)>=16,'功能建議面板太靠近外框');
   assert(!$('dialogBody').querySelector('[data-act="openFeatureAdmin"]'),'一般成員不應看到查看建議');
   const form=$('dialogBody').querySelector('form');
   form.elements.text.value='週視圖如果可以依教練篩選，就能更快找到我要看的課。';
