@@ -61,8 +61,23 @@ service cloud.firestore {
       allow delete: if isBackupReader() && resource.data.expireAt < request.time;
     }
 
+    function validMemberDoc(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['canEdit', 'admin', 'privateSuggestions', 'member', 'label', 'email'])
+        && (!('canEdit' in d) || d.canEdit is bool)
+        && (!('admin' in d) || d.admin is bool)
+        && (!('privateSuggestions' in d) || d.privateSuggestions is bool)
+        && (!('member' in d) || d.member is bool)
+        && (!('label' in d) || (d.label is string && d.label.size() <= 80))
+        && (!('email' in d) || (d.email is string && d.email.size() <= 200))
+        && (uid != request.auth.uid || d.get('admin', false) == true);
+    }
+
     match /schedulerMembers/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && validMemberDoc(uid);
+      allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
     match /featureSuggestions/{id} {

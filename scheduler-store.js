@@ -118,6 +118,45 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   if(!clean.length)throw Error('請先勾選要刪除的建議。');
   for(const id of clean)await sdk.deleteDoc(sdk.doc(firestore,'featureSuggestions',id));
  }
+ function cleanMemberUid(uid){
+  const clean=String(uid||'').trim();
+  if(!clean||clean.length>128||clean.includes('/'))throw Error('請輸入有效的成員 UID。');
+  return clean;
+ }
+ async function listMembers(){
+  const snap=await sdk.getDocsFromServer(sdk.collection(firestore,'schedulerMembers'));
+  return snap.docs.map(d=>{
+   const v=d.data()||{};
+   return {
+    uid:d.id,
+    canEdit:v.canEdit===true,
+    admin:v.admin===true,
+    privateSuggestions:v.privateSuggestions===true,
+    label:String(v.label||''),
+    email:String(v.email||'')
+   };
+  }).sort((a,b)=>{
+   if(a.admin!==b.admin)return a.admin?-1:1;
+   if(a.canEdit!==b.canEdit)return a.canEdit?-1:1;
+   return (a.label||a.email||a.uid).localeCompare(b.label||b.email||b.uid,'zh-Hant');
+  });
+ }
+ async function saveMemberPermission({uid,canEdit=false,admin=false,privateSuggestions=false,label='',email=''}={}){
+  const cleanUid=cleanMemberUid(uid);
+  const payload={
+   canEdit:canEdit===true,
+   admin:admin===true,
+   privateSuggestions:privateSuggestions===true,
+   label:String(label||'').trim().slice(0,80),
+   email:String(email||'').trim().slice(0,200)
+  };
+  await sdk.setDoc(sdk.doc(firestore,'schedulerMembers',cleanUid),payload);
+  return {uid:cleanUid,...payload};
+ }
+ async function deleteMemberPermission(uid){
+  const cleanUid=cleanMemberUid(uid);
+  await sdk.deleteDoc(sdk.doc(firestore,'schedulerMembers',cleanUid));
+ }
  function metadata(snapshot){
   const value=snapshot.data();
   if(!value)return {revision:0,records:empty()};
@@ -257,5 +296,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,reset(){cache=null}};
+ return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,listMembers,saveMemberPermission,deleteMemberPermission,reset(){cache=null}};
 }

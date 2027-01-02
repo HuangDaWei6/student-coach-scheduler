@@ -26,9 +26,40 @@
 @media(max-width:960px){.wrap{padding-inline:18px}.workspaceBlock{padding:16px 16px 18px;border-radius:18px}.layout{grid-template-columns:minmax(0,1fr) 275px;gap:12px}.brand small{display:none}.head,.toolbar,.form{padding-inline:14px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.stat{padding:14px 15px}.analyticsGrid{grid-template-columns:1fr}.analyticsHeadToggle,.analyticsControls,.analyticsNav,.analyticsBody,.upcomingSecHead,.upcomingRow{padding-inline:14px}.miniGrid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.desktopList{display:none}.mobileList{display:grid;gap:9px;padding:12px}}
 @media(max-width:760px){.bar{min-height:63px}.layout{grid-template-columns:1fr}#workspace{padding-top:12px;padding-bottom:24px}.workspaceBlock{padding:14px 12px 14px;border-radius:16px}.blockWork{margin-top:16px}.blockTitleWrap{gap:10px}.blockIcon{width:36px;height:36px;border-radius:11px}.blockIcon .ico{width:19px;height:19px}.blockHead h1,.blockHead h2{font-size:20px}.blockHead p{font-size:12px}.stats{gap:8px}.stat{padding:11px}.statTop{gap:8px}.statIcon{width:29px;height:29px;border-radius:8px}.statIcon .ico{width:16px;height:16px}.statHead>strong{font-size:20px}.stat small{font-size:11px}.statBadge{font-size:10px;padding:1px 6px}.statMeta{font-size:11px;margin-top:7px;padding-top:7px}.statMetaRow strong{font-size:11px}.statHint{font-size:10px;margin-top:6px}.analyticsHeadToggle,.analyticsControls,.analyticsNav,.analyticsBody,.upcomingSecHead{padding-inline:12px}.analyticsHeadTitle{font-size:15px}.upcomingRow{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:11px 12px;align-items:start}.upcomingColTime{grid-column:1;grid-row:1}.upcomingColRel{grid-column:2;grid-row:1}.upcomingColMain{grid-column:1/-1;grid-row:3}.upcomingColCoach{grid-column:1/-1;grid-row:2}.upcomingTimeTag{font-size:12px;white-space:normal}.analyticsNav{gap:6px;padding-block:10px}.analyticsTab{padding:6px 10px;font-size:12px}.aCard{padding:12px}.miniGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.miniGrid.four{grid-template-columns:repeat(2,minmax(0,1fr))}.miniStat{padding:7px 8px}.miniStat strong{font-size:12px}.donutWrap{grid-template-columns:1fr;justify-items:center;gap:12px}.donutLegend{width:100%}.hBarRow{grid-template-columns:72px minmax(0,1fr) auto;gap:6px;font-size:11px}.colChart{gap:4px;padding:12px 4px 6px}.colVal{font-size:9.5px;letter-spacing:-.03em}.bar .btn{padding:7px}.bar .btn span,.datepill{display:none}.pill{margin:0;font-size:11px}.tabs{gap:4px 14px;flex-wrap:wrap}.toolbar{gap:9px}.day{min-height:clamp(58px,calc((100dvh - 280px) / var(--weeks,5)),110px)}.pair{grid-template-columns:1fr;gap:13px}.wrap{padding-inline:10px}.head{padding-block:13px}.legend{padding-inline:14px}.tabs button{font-size:13px}}
 #portableBar{max-width:900px;margin:0 auto 20px;padding:12px 16px;border:1px solid #f0dca8;border-radius:12px;background:#fff6de;color:#704e0c}#portableBar button{flex:none}
-#cloudPanel{padding-top:10px}.cloudBar{flex-wrap:wrap;gap:8px}.cloudLeft{gap:6px}.cloudActions{margin-left:auto}#cloudAccount{max-width:460px;margin:28px auto;padding-top:6px}#cloudStatus{margin:12px auto}#cloudAccount h2{margin:0;font-size:19px}
+#cloudPanel{padding-top:10px}.cloudBarWrap{position:relative}.cloudBar{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}.cloudBar::-webkit-scrollbar{display:none}.cloudBar .btn{flex:none;white-space:nowrap}.cloudGhost{background:transparent;border-color:transparent;color:#4a5168;padding:5px 8px}.cloudGhost:hover:enabled{filter:none;background:#e9ecf5;border-color:transparent;color:#20253c}.cloudDanger{color:#b42336}.cloudDanger:hover:enabled{background:#fdecee;color:#991b1b}.cloudSep{width:1px;height:16px;background:#d8dce8;margin:0 3px;flex:none}@media(max-width:760px){.cloudBarWrap::after{content:"";position:absolute;top:0;right:0;bottom:0;width:24px;pointer-events:none;background:linear-gradient(90deg,transparent,#f6f7fb)}}#cloudAccount{max-width:460px;margin:28px auto;padding-top:6px}#cloudStatus{margin:12px auto}#cloudAccount h2{margin:0;font-size:19px}
 #cloudHelp .ico{color:#5548c8}
-#cloudHelp:hover:enabled{filter:none;background:#f4f3ff;border-color:#cbc5f6;color:#473cc0}
+#cloudHelp:hover:enabled{filter:none;background:#eceaff;border-color:transparent;color:#473cc0}
+#cloudAdmin{color:#473cc0}
+#cloudAdmin:hover:enabled{background:#eceaff;color:#3b31a8}
+.adminHub{padding:18px 21px 21px;display:grid;gap:12px}
+.adminHub p{margin:0;font-size:13px;color:#5a627b}
+.adminGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.adminGrid{grid-template-columns:1fr}}
+.adminCard{display:grid;gap:6px;text-align:left;padding:15px 16px;border:1px solid #dfe2eb;border-radius:12px;background:#fbfcfe;transition:border-color .15s,background .15s,box-shadow .15s}
+.adminCard:hover:enabled{filter:none;background:#f4f3ff;border-color:#cbc5f6;box-shadow:0 4px 12px #4940b914}
+.adminCard strong{font-size:15px;color:#1e233a}
+.adminCard small{font-size:12px;color:#626980;line-height:1.45;font-weight:400}
+.adminBackRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.permPanel{padding:16px 21px 21px;display:grid;gap:14px}
+.permList{display:grid;gap:10px}
+.permCard{border:1px solid #e2e5ed;border-radius:12px;padding:13px 14px;background:#fbfcfe;display:grid;gap:10px}
+.permCardHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.permTitleWrap{min-width:0;display:grid;gap:2px}
+.permTitleWrap strong{font-size:14px;color:#1e233a;overflow-wrap:anywhere}
+.permUid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#6c7388;overflow-wrap:anywhere}
+.permBadges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.permBadge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef0f7;color:#525a72}
+.permBadge.admin{background:#eeecff;color:#4f43c4}
+.permBadge.edit{background:#e6f7ef;color:#147a57}
+.permBadge.self{background:#fff4de;color:#8e5c0a}
+.permMetaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.permMetaGrid{grid-template-columns:1fr}}
+.permChecks{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;color:#2c334a}
+.permChecks label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.permChecks input{margin:0;accent-color:#5548c8}
+.permCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #eef0f6}
+.permAdd{border:1px dashed #cfd4e4;border-radius:12px;padding:14px;background:#ffffff;display:grid;gap:10px}
+.permAdd h3{margin:0;font-size:14px;color:#1e233a}
 .featureFeedback{padding:18px 21px 21px;display:grid;gap:12px}
 .featureFeedback .form{padding:0}
 .featureFeedback .hint{margin:0}
@@ -951,17 +982,16 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 </style></head>
 <body><header><div class="wrap bar"><div class="brand"><span class="logo" data-icon="logo"></span>課序<small>學生與教練排課管理系統</small></div><div class="row"><span class="pill"><i class="dot"></i>本機離線模式</span><button class="btn" data-act="import" aria-label="匯入備份" title="匯入備份"><i data-icon="upload"></i><span>匯入備份</span></button><button class="btn" data-act="export" aria-label="匯出備份" title="匯出備份"><i data-icon="download"></i><span>匯出備份</span></button></div></div></header>
 <section id="cloudPanel" class="wrap" hidden aria-label="雲端排課">
- <div class="between cloudBar">
-  <div class="row cloudLeft">
+ <div class="cloudBarWrap">
+  <div class="cloudBar">
    <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
-   <button class="btn sm" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>使用說明</span></button>
-   <button class="btn sm" type="button" id="cloudFeedback" title="提出功能建議" hidden>功能建議</button>
-   <button class="btn sm" type="button" id="cloudAudit" title="查看誰在何時新增、修改或刪除了資料" hidden>操作紀錄</button>
-   <button class="btn sm" type="button" id="cloudUpgrade" hidden>升級課程儲存</button>
-  </div>
-  <div class="row cloudActions">
-   <button class="btn sm" type="button" id="cloudPassword" hidden>變更密碼</button>
-   <button class="btn sm" type="button" id="cloudSignOut" hidden>登出</button>
+   <button class="btn sm cloudGhost" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>說明</span></button>
+   <button class="btn sm cloudGhost" type="button" id="cloudFeedback" title="提出功能建議" hidden>建議</button>
+   <button class="btn sm cloudGhost" type="button" id="cloudAdmin" title="管理員後台（操作紀錄與權限管理）" hidden>後台</button>
+   <button class="btn sm cloudGhost" type="button" id="cloudUpgrade" hidden>升級儲存</button>
+   <span class="cloudSep" id="cloudBarSep" aria-hidden="true" hidden></span>
+   <button class="btn sm cloudGhost" type="button" id="cloudPassword" title="變更密碼" hidden>改密碼</button>
+   <button class="btn sm cloudGhost cloudDanger" type="button" id="cloudSignOut" title="登出" hidden>登出</button>
   </div>
  </div>
  <p id="cloudStatus" class="hint" role="status" hidden></p>
@@ -1298,7 +1328,7 @@ function clearCloudWorkspace(){
  cloudAdmin=false;
  cloudPrivateSuggestions=false;
  $('cloudFeedback').hidden=true;
- $('cloudAudit').hidden=true;
+ $('cloudAdmin').hidden=true;
  cloudOutdated=false;
  cloudLastSyncedAt=0;
  db={students:[],coaches:[],schedules:[]};
@@ -1591,11 +1621,11 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(cloudRead!==request||saving)return;
   if(!cloudResult.ok)throw cloudResult.err;
   const {data,editable,admin=false,privateSuggestions=false,legacy=false}=cloudResult.value;
-  if(cloudAdmin&&!admin&&$('auditList')){auditState=null;closeModal()}
+  if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList'))){auditState=null;closeModal()}
   cloudAdmin=admin;
   cloudPrivateSuggestions=privateSuggestions===true;
   $('cloudFeedback').hidden=!cloudUser;
-  $('cloudAudit').hidden=!admin;
+  $('cloudAdmin').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
   const roleChanged=editable!==cloudCanEdit;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
@@ -1718,7 +1748,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=12');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=13');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1737,6 +1767,9 @@ async function initializeCloud(config){
   submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||'',private:cloudPrivateSuggestions}),
   listFeatureSuggestions:()=>store.listFeatureSuggestions({uid:cloudUser,seePrivate:cloudPrivateSuggestions}),
   deleteFeatureSuggestions:ids=>store.deleteFeatureSuggestions(ids),
+  listMembers:()=>store.listMembers(),
+  saveMemberPermission:member=>store.saveMemberPermission(member),
+  deleteMemberPermission:uid=>store.deleteMemberPermission(uid),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -1751,7 +1784,7 @@ async function initializeCloud(config){
   $('startupHelp').hidden=true;
   $('cloudLogin').reset();
   $('cloudLogin').hidden=!!account;
-  $('cloudRefresh').hidden=$('cloudHelp').hidden=$('cloudFeedback').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
+  $('cloudRefresh').hidden=$('cloudHelp').hidden=$('cloudFeedback').hidden=$('cloudBarSep').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
   syncAppUpdateButton();
   showCloudPassword(false);
   $('cloudAccount').hidden=!!account;
@@ -1808,7 +1841,7 @@ async function initializeCloud(config){
   }catch{cloudMessage('無法登出，請稍後再試。')}
  });
  $('cloudFeedback').addEventListener('click',()=>openFeatureFeedback());
- $('cloudAudit').addEventListener('click',()=>openAuditLog());
+ $('cloudAdmin').addEventListener('click',()=>openAdminPanel());
  $('cloudRefresh').addEventListener('click',()=>{
   refreshCloud(true,true,true);
  });
@@ -6589,10 +6622,152 @@ async function summarizeFeatureSuggestions(){
   box.textContent=err?.message||'摘要失敗，請稍後再試。';
  }finally{if(button)button.disabled=false}
 }
+function openAdminPanel(){
+ if(!cloudAdmin||!cloud)return;
+ openModal('後台',`<div class="adminHub" id="adminHub">
+  <p>僅管理員可見。請選擇要管理的項目：</p>
+  <div class="adminGrid">
+   <button class="adminCard" type="button" data-act="openAdminAudit"><strong>操作紀錄</strong><small>查看誰在何時新增、修改或刪除了排課、學生與教練資料。</small></button>
+   <button class="adminCard" type="button" data-act="openAdminPermissions"><strong>權限</strong><small>檢視共用成員清單，調整可編輯、私密建議與管理員權限，或新增／移除成員。</small></button>
+  </div>
+ </div>`,null,false);
+}
+function memberPermissionCardHtml(row){
+ const isSelf=row.uid===cloudUser;
+ const title=row.label||row.email||row.uid;
+ return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}">
+  <div class="permCardHead">
+   <div class="permTitleWrap">
+    <strong>${e(title)}</strong>
+    ${row.email&&row.email!==title?`<small class="muted">${e(row.email)}</small>`:''}
+    <span class="permUid">UID: ${e(row.uid)}</span>
+   </div>
+   <div class="permBadges">
+    ${isSelf?'<span class="permBadge self">目前帳號</span>':''}
+    ${row.admin?'<span class="permBadge admin">管理員</span>':''}
+    <span class="permBadge${row.canEdit?' edit':''}">${row.canEdit?'可編輯':'唯讀'}</span>
+    ${row.privateSuggestions?'<span class="permBadge">私密建議</span>':''}
+   </div>
+  </div>
+  <div class="permMetaGrid">
+   <label class="field"><span>備註名稱</span><input name="label" maxlength="80" value="${e(row.label)}" placeholder="例如：王教練"></label>
+   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="選填，方便辨識帳號"></label>
+  </div>
+  <div class="permChecks">
+   <label><input type="checkbox" name="canEdit"${row.canEdit?' checked':''}>可編輯排課</label>
+   <label><input type="checkbox" name="privateSuggestions"${row.privateSuggestions?' checked':''}>私密功能建議</label>
+   <label title="${isSelf?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${isSelf?' disabled':''}>管理員</label>
+  </div>
+  <div class="permCardFoot">
+   ${isSelf?'<small class="muted">為避免鎖定後台，無法在此移除自己的管理員權限。</small>':`<button class="btn sm danger" type="button" data-act="deleteMemberPermission" data-uid="${e(row.uid)}">移除成員</button>`}
+   <button class="btn sm primary" type="submit">儲存權限</button>
+  </div>
+ </form>`;
+}
+async function loadPermissions(){
+ const list=$('permissionList'),status=$('permissionStatus');
+ if(!list||!status)return;
+ if(!cloudAdmin||!cloud?.listMembers){status.textContent='只有管理員可以管理權限。';return}
+ status.textContent='載入成員權限中…';
+ try{
+  const rows=await cloud.listMembers();
+  if(!$('permissionList'))return;
+  status.textContent='共 '+rows.length+' 位共用成員。變更會在各裝置 20 秒內或點「更新」後生效。';
+  list.innerHTML=rows.length?rows.map(memberPermissionCardHtml).join(''):'<p class="hint">目前沒有成員資料。</p>';
+ }catch(err){
+  if(!$('permissionStatus'))return;
+  status.textContent=err?.code==='permission-denied'
+   ?'沒有讀取權限清單的權限。請確認已將最新的 firestore.rules 發布至 Firebase Console，且帳號具備 admin: true。'
+   :'無法載入成員權限，請稍後再試。';
+  list.replaceChildren();
+ }
+}
+function openPermissionsPanel(){
+ if(!cloudAdmin||!cloud)return;
+ openModal('權限',`<div class="permPanel">
+  <div class="adminBackRow">
+   <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
+   <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
+  </div>
+  <p id="permissionStatus" class="hint" role="status"></p>
+  <div id="permissionList" class="permList"></div>
+  <form class="permAdd" data-add-member>
+   <h3>新增共用成員</h3>
+   <div class="permMetaGrid">
+    <label class="field"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>
+    <label class="field"><span>備註名稱</span><input name="label" maxlength="80" placeholder="例如：林教練"></label>
+   </div>
+   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="選填，方便日後辨識"></label>
+   <div class="permChecks">
+    <label><input type="checkbox" name="canEdit">可編輯排課</label>
+    <label><input type="checkbox" name="privateSuggestions">私密功能建議</label>
+    <label><input type="checkbox" name="admin">管理員</label>
+   </div>
+   <div class="actions"><button class="btn sm primary" type="submit">新增成員</button></div>
+  </form>
+ </div>`,null,true);
+ loadPermissions();
+}
+async function saveMemberPermissionForm(form){
+ if(!cloudAdmin||!cloud?.saveMemberPermission){toast('只有管理員可以修改權限。');return}
+ const uid=form.dataset.uid||'';
+ const isSelf=uid===cloudUser;
+ const data=new FormData(form);
+ form.inert=true;
+ try{
+  await cloud.saveMemberPermission({
+   uid,
+   label:data.get('label')||'',
+   email:data.get('email')||'',
+   canEdit:data.has('canEdit'),
+   privateSuggestions:data.has('privateSuggestions'),
+   admin:isSelf?true:data.has('admin')
+  });
+  toast('已儲存權限。');
+  await loadPermissions();
+  if(isSelf)refreshCloud(true);
+ }catch(err){
+  toast(err?.code==='permission-denied'?'無法儲存權限，請確認已發布最新 firestore.rules。':(err?.message||'無法儲存權限，請稍後再試。'));
+ }finally{form.inert=false}
+}
+async function addMemberPermissionForm(form){
+ if(!cloudAdmin||!cloud?.saveMemberPermission){toast('只有管理員可以新增成員。');return}
+ const data=new FormData(form);
+ const uid=String(data.get('uid')||'').trim();
+ if(!uid||uid.includes('/')){toast('請輸入有效的成員 UID。');return}
+ form.inert=true;
+ try{
+  await cloud.saveMemberPermission({
+   uid,
+   label:data.get('label')||'',
+   email:data.get('email')||'',
+   canEdit:data.has('canEdit'),
+   privateSuggestions:data.has('privateSuggestions'),
+   admin:data.has('admin')
+  });
+  form.reset();
+  toast('已新增成員權限。');
+  await loadPermissions();
+ }catch(err){
+  toast(err?.code==='permission-denied'?'無法新增成員，請確認已發布最新 firestore.rules。':(err?.message||'無法新增成員，請稍後再試。'));
+ }finally{form.inert=false}
+}
+async function removeMemberPermission(uid){
+ if(!cloudAdmin||!cloud?.deleteMemberPermission){toast('只有管理員可以移除成員。');return}
+ if(!uid||uid===cloudUser){toast('無法移除目前登入的管理員帳號。');return}
+ if(!window.confirm('確定移除成員 '+uid+' 嗎？移除後該帳號將無法存取共用排課。'))return;
+ try{
+  await cloud.deleteMemberPermission(uid);
+  toast('已移除成員。');
+  await loadPermissions();
+ }catch(err){
+  toast(err?.code==='permission-denied'?'無法移除成員，請確認已發布最新 firestore.rules。':(err?.message||'無法移除成員，請稍後再試。'));
+ }
+}
 function openAuditLog(){
  if(!cloudAdmin||!cloud)return;
  auditState={cursor:null,done:false,rows:[],loadedRows:[],loading:false,reload:false,accounts:new Map(),view:'week'};
- openModal('操作紀錄',`<div class="auditHero auditWeekHero"><p>週曆按上課時段排列；下方日期篩選的是操作時間。點課卡查看操作者和異動明細。</p></div>
+ openModal('操作紀錄',`<div class="auditHero auditWeekHero"><div class="adminBackRow"><button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button></div><p>週曆按上課時段排列；下方日期篩選的是操作時間。點課卡查看操作者和異動明細。</p></div>
  <div class="auditFilters"><label>操作起日<input type="date" id="auditFrom"></label><label>操作迄日<input type="date" id="auditTo"></label><label>操作者帳號<select id="auditAccount"><option value="">全部帳號</option></select></label><label>操作動作<select id="auditAction"><option value="">全部動作</option><option value="create">新增</option><option value="update">修改</option><option value="delete">刪除</option></select></label><label>異動對象<select id="auditType"><option value="">全部對象</option><option value="student">學生</option><option value="coach">教練</option><option value="lesson">課程</option></select></label></div>
  <div class="auditToolbar"><div class="row"><button type="button" class="auditQuick" data-audit-days="1" aria-pressed="false">今天</button><button type="button" class="auditQuick" data-audit-days="7" aria-pressed="false">近 7 天</button><button type="button" class="auditQuick" data-audit-days="30" aria-pressed="false">近 30 天</button><button class="btn sm" id="auditReset" type="button">清除條件</button></div>
  <div class="row" id="auditViewButtons" aria-label="操作紀錄檢視"><button type="button" class="auditQuick" data-audit-view="week" aria-pressed="true">週曆</button><button type="button" class="auditQuick" data-audit-view="list" aria-pressed="false">清單</button></div></div>
@@ -6687,7 +6862,7 @@ function buildTourSteps(){
     :'之後隨時可點這裡的「使用說明」，快速了解網頁運作方式或重新啟動互動導覽。',
    tip:isCloud?'提示：系統也會每 20 秒與切回分頁時自動同步資料。':'',
    scrollTop:true,
-   target:()=>[isCloud?$('cloudPanel')?.querySelector('.cloudLeft'):$('cloudHelp')]
+   target:()=>[isCloud?$('cloudPanel')?.querySelector('.cloudBar'):$('cloudHelp')]
   },
   {
    title:'AI 助理',
@@ -7812,6 +7987,16 @@ document.addEventListener('submit',async ev=>{
   await submitFeatureFeedback(form);
   return;
  }
+ if(form.matches('form[data-member-perm]')){
+  ev.preventDefault();
+  await saveMemberPermissionForm(form);
+  return;
+ }
+ if(form.matches('form[data-add-member]')){
+  ev.preventDefault();
+  await addMemberPermissionForm(form);
+  return;
+ }
  if(form.matches('form[data-ai-form]')){
   ev.preventDefault();
   const input=form.elements.namedItem('prompt');
@@ -8158,6 +8343,11 @@ document.addEventListener('click',ev=>{
  if(ev.target===$('overlay')){requestCloseModal();return}
  const btn=ev.target.closest('[data-act]');if(!btn)return;const act=btn.dataset.act;
  if(act==='openHelp'){openHelpModal();return}
+ if(act==='openAdminPanel'){openAdminPanel();return}
+ if(act==='openAdminAudit'){openAuditLog();return}
+ if(act==='openAdminPermissions'){openPermissionsPanel();return}
+ if(act==='refreshAdminPermissions'){loadPermissions();return}
+ if(act==='deleteMemberPermission'){removeMemberPermission(btn.dataset.uid||'');return}
  if(act==='openFeatureAdmin'){openFeatureAdmin();return}
  if(act==='summarizeFeatureSuggestions'){summarizeFeatureSuggestions();return}
  if(act==='deleteSelectedFeatureSuggestions'){deleteSelectedFeatureSuggestions();return}

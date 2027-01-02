@@ -219,6 +219,23 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const left=await client.listFeatureSuggestions({uid:'owner',seePrivate:true});
   assert(left.length===3&&left.some(row=>row.text==='舊建議')&&left.some(row=>row.text==='別人的建議')&&left.some(row=>row.text==='只有我看得到')&&!env.docs.has('featureSuggestions/'+rows[0].id),'suggestion was not deleted');
  });
+ await test('Member permissions can be listed, created, updated and deleted cleanly',async()=>{
+  const env=backend({
+   'schedulerMembers/owner':{canEdit:true,admin:true,label:'站長',email:'owner@example.test'},
+   'schedulerMembers/coach1':{canEdit:false,label:'王教練'}
+  }),client=store(env);
+  const initialList=await client.listMembers();
+  assert(initialList.length===2&&initialList[0].uid==='owner'&&initialList[0].admin===true&&initialList[1].uid==='coach1'&&initialList[1].canEdit===false,'members were not listed or sorted');
+  await client.saveMemberPermission({uid:'coach1',canEdit:true,privateSuggestions:true,admin:false,label:'王教練（主訓）',email:'coach1@example.test'});
+  await client.saveMemberPermission({uid:'new-uid',canEdit:false,label:'新助教',email:'ta@example.test'});
+  const updated=await client.listMembers();
+  const coach=updated.find(m=>m.uid==='coach1'),added=updated.find(m=>m.uid==='new-uid');
+  assert(updated.length===3&&coach?.canEdit===true&&coach?.privateSuggestions===true&&coach?.label==='王教練（主訓）','member update failed');
+  assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false,'member creation failed');
+  await client.deleteMemberPermission('new-uid');
+  const afterDelete=await client.listMembers();
+  assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');
+ });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);
   const migrated=(await client.read('editor')).data.records;
