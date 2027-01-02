@@ -6374,6 +6374,15 @@ function featureSuggestionTime(value){
  if(!date||Number.isNaN(date.getTime()))return '';
  return date.getFullYear()+'/'+(date.getMonth()+1)+'/'+date.getDate()+' '+pad(date.getHours())+':'+pad(date.getMinutes());
 }
+function insertFeatureFeedbackNewline(field){
+ const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+ const next=field.value.slice(0,start)+'\n'+field.value.slice(end);
+ if(field.maxLength>0&&next.length>field.maxLength)return;
+ field.value=next;
+ const caret=start+1;
+ field.selectionStart=field.selectionEnd=caret;
+ field.dispatchEvent(new Event('input',{bubbles:true}));
+}
 function openFeatureFeedback(){
  if(!cloud||!cloudUser||!cloud.submitFeatureSuggestion){toast('請先登入共用排課帳號後再提出建議。');return}
  openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':'')+'</div>',null,true);
@@ -7483,6 +7492,12 @@ document.addEventListener('keydown',ev=>{
  if(ev.key==='Enter'&&!ev.isComposing&&ev.target.matches('[data-participant-search]')){
   ev.preventDefault();
   ev.target.form.querySelector('.participantResults button')?.click();
+  return;
+ }
+ if(ev.key==='Enter'&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.isComposing&&ev.keyCode!==229&&ev.target.matches?.('textarea[name="text"]')&&ev.target.closest('form[data-feature-feedback]')){
+  ev.preventDefault();
+  if(ev.shiftKey)insertFeatureFeedbackNewline(ev.target);
+  else ev.target.form.requestSubmit();
   return;
  }
  if($('overlay').hidden){
