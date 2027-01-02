@@ -8137,7 +8137,7 @@ document.addEventListener('click',ev=>{
   if(calendarLessonSelectEnabled()&&lesson&&act!=='viewLesson'){
    selectedCalendarLessonId=lesson.id;
   }
-  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act==='viewLesson'});
+  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
  }
  if(act==='inspectSlot'){

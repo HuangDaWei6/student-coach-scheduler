@@ -1103,7 +1103,7 @@
   const dayBlock=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
   assert(dayBlock,'日檢視應顯示課程');
   realClick(dayBlock);
-  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="chen"]')&&$('dialogBody').querySelector('[data-act="delete"][data-id="chen"]')&&$('dialogBody').textContent.includes('測試學生乙')&&$('dialogBody').textContent.includes('同時段重疊的其他教練'),'日檢視點擊課程應直接開啟課程詳情畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelectorAll('.detailCard').length===1&&$('dialogBody').querySelector('[data-act="edit"][data-id="chen"]')&&$('dialogBody').querySelector('[data-act="delete"][data-id="chen"]')&&$('dialogBody').textContent.includes('測試學生乙')&&!$('dialogBody').textContent.includes('同時段重疊的其他教練'),'日檢視點擊課程應只顯示該堂課程詳情');
   closeModal();
   const dayHourH=parseFloat(getComputedStyle($('content').querySelector('.dayBoardInner')).getPropertyValue('--hour-h'))||76;
   const dayRect=dayBlock.getBoundingClientRect();
