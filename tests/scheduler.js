@@ -8,6 +8,7 @@
  let prompts=[];
  function reset(){
   cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;auditState=null;
+  if($('cloudJoin')){$('cloudJoin').hidden=true;$('cloudJoin').reset();$('cloudAccount').hidden=true;$('cloudStatus').hidden=true;$('cloudStatus').textContent=''}
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
@@ -1603,6 +1604,34 @@
   await settle();
   assert(!membersMap.has('ta-01'),'應可透過權限頁移除其他成員');
   closeModal();
+ });
+ await test('首次登入需填寫電子郵件後才能以唯讀身分加入',async()=>{
+  let joined=null,reads=0;
+  cloudUser='newbie';
+  cloud={
+   email:()=>'coach@example.test',
+   joinAsMember:async email=>{
+    if(String(email).trim().toLowerCase()!=='coach@example.test')throw Error('請填寫這個登入帳號的電子郵件。');
+    joined={uid:'newbie',email:'coach@example.test',canEdit:false,admin:false,member:true};
+    return joined;
+   },
+   read:async()=>{
+    reads++;
+    if(!joined)throw Object.assign(Error('尚未加入共用排課。'),{code:'not-member'});
+    return {data:{revision:1,records:fixture()},editable:false,admin:false};
+   }
+  };
+  await refreshCloud(true);
+  assert(!$('cloudJoin').hidden&&!$('cloudAccount').hidden&&$('workspace').hidden,'首次登入應先顯示加入表單');
+  assert($('cloudJoin').elements.email.value==='coach@example.test','加入表單應帶入登入電子郵件');
+  $('cloudJoin').elements.email.value='other@example.test';
+  $('cloudJoin').requestSubmit();
+  await settle();await settle();
+  assert(!joined&&$('cloudStatus').textContent.includes('登入帳號'),'電子郵件不符時不應加入');
+  $('cloudJoin').elements.email.value='coach@example.test';
+  $('cloudJoin').requestSubmit();
+  await settle();await settle();await settle();
+  assert(joined?.email==='coach@example.test'&&joined.canEdit===false&&$('cloudJoin').hidden&&!$('workspace').hidden&&reads>=2,'填寫正確電子郵件後應以唯讀身分加入');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];

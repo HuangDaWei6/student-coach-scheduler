@@ -156,6 +156,25 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const cleanUid=cleanMemberUid(uid);
   await sdk.deleteDoc(sdk.doc(firestore,'schedulerMembers',cleanUid));
  }
+ async function joinAsMember({uid,email,loginEmail}={}){
+  const cleanUid=cleanMemberUid(uid);
+  const typed=String(email||'').trim();
+  const signed=String(loginEmail||'').trim();
+  if(!typed||typed.length>200||!typed.includes('@'))throw Error('請填寫有效的電子郵件。');
+  if(!signed||typed.toLowerCase()!==signed.toLowerCase())throw Error('請填寫這個登入帳號的電子郵件。');
+  const ref=sdk.doc(firestore,'schedulerMembers',cleanUid);
+  const existing=await sdk.getDocFromServer(ref);
+  if(existing.exists())return {uid:cleanUid,...(existing.data()||{})};
+  const payload={member:true,canEdit:false,admin:false,label:'',email:signed};
+  try{
+   await sdk.setDoc(ref,payload);
+  }catch(err){
+   const again=await sdk.getDocFromServer(ref);
+   if(again.exists())return {uid:cleanUid,...(again.data()||{})};
+   throw err;
+  }
+  return {uid:cleanUid,...payload};
+ }
  function metadata(snapshot){
   const value=snapshot.data();
   if(!value)return {revision:0,records:empty()};
@@ -172,12 +191,10 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   }
  }
  async function read(uid){
-  const memberPromise=sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
-  let member;
+  const member=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
+  if(!member.exists())throw Object.assign(Error('尚未加入共用排課。'),{code:'not-member'});
   for(let attempt=0;attempt<5;attempt++){
-   let metaSnap;
-   if(attempt===0)[member,metaSnap]=await Promise.all([memberPromise,sdk.getDocFromServer(root)]);
-   else metaSnap=await sdk.getDocFromServer(root);
+   const metaSnap=await sdk.getDocFromServer(root);
    const meta=metadata(metaSnap);
    if(meta.schemaVersion!==2){
     cache=null;
@@ -295,5 +312,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,listMembers,saveMemberPermission,deleteMemberPermission,reset(){cache=null}};
+ return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,listMembers,saveMemberPermission,deleteMemberPermission,joinAsMember,reset(){cache=null}};
 }

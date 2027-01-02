@@ -68,10 +68,30 @@ service cloud.firestore {
         && (uid != request.auth.uid || d.get('admin', false) == true);
     }
 
+    function selfJoinMember(uid) {
+      let d = request.resource.data;
+      let email = request.auth.token.get('email', '');
+      return request.auth != null
+        && request.auth.uid == uid
+        && email is string
+        && email.size() > 0
+        && d.keys().hasOnly(['canEdit', 'admin', 'member', 'label', 'email'])
+        && d.canEdit == false
+        && d.admin == false
+        && d.member == true
+        && d.label is string
+        && d.label.size() == 0
+        && d.email is string
+        && d.email.size() > 0
+        && d.email.size() <= 200
+        && d.email.lower() == email.lower();
+    }
+
     match /schedulerMembers/{uid} {
       allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow list: if isAdmin();
-      allow create, update: if isAdmin() && validMemberDoc(uid);
+      allow create: if (isAdmin() && validMemberDoc(uid)) || selfJoinMember(uid);
+      allow update: if isAdmin() && validMemberDoc(uid);
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
 

@@ -239,6 +239,25 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const afterDelete=await client.listMembers();
   assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');
  });
+ await test('First login can join as a read-only member with the signed-in email',async()=>{
+  const env=backend({
+   'scheduler/shared':{revision:1,records:fixture()},
+   'schedulerMembers/editor':{canEdit:true}
+  }),client=store(env);
+  let missing=false;
+  try{await client.read('newbie')}catch(err){missing=err.code==='not-member'}
+  assert(missing,'missing member should ask to join');
+  let rejected=false;
+  try{await client.joinAsMember({uid:'newbie',email:'other@example.test',loginEmail:'coach@example.test'})}catch(err){rejected=err.message.includes('登入帳號')}
+  assert(rejected&&!env.docs.has('schedulerMembers/newbie'),'mismatched email should not join');
+  const joined=await client.joinAsMember({uid:'newbie',email:'Coach@example.test',loginEmail:'coach@example.test'});
+  const saved=env.docs.get('schedulerMembers/newbie');
+  assert(joined.canEdit===false&&joined.admin===false&&saved?.member===true&&saved.canEdit===false&&saved.admin===false&&saved.email==='coach@example.test'&&saved.label==='','self join did not create a read-only member');
+  const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test'});
+  assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false,'repeat join changed membership');
+  const reader=await client.read('newbie');
+  assert(reader.editable===false&&reader.admin===false,'joined member should stay read-only');
+ });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);
   const migrated=(await client.read('editor')).data.records;

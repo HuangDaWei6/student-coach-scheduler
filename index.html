@@ -1019,6 +1019,12 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
    <label class="field"><span>新密碼</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
    <div class="row"><button class="btn primary" type="submit">儲存密碼</button><button class="btn" type="button" id="cloudCancelPassword">取消</button></div>
   </form>
+  <form id="cloudJoin" class="form" hidden>
+   <h2>加入共用排課</h2>
+   <p class="hint">第一次登入請填寫你的電子郵件，方便管理員之後辨識。加入後可查看資料並用 AI 查詢，不能改排課。</p>
+   <label class="field"><span>電子郵件</span><input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+   <button class="btn primary" type="submit">加入共用排課</button>
+  </form>
  </div>
 </section>
 <main class="wrap" id="workspace"><section id="aiAssistant" class="workspaceBlock blockAi collapsed" aria-labelledby="aiBlockTitle"></section><section id="liveSection" class="workspaceBlock blockLive collapsed" aria-labelledby="liveBlockTitle"><div id="liveHead"></div><section id="upcoming" class="panel upcomingPanel" aria-label="目前與接下來的課程" hidden></section></section><section class="workspaceBlock blockWork" aria-labelledby="workBlockTitle"><div class="blockHead between"><div class="blockTitleWrap"><span class="blockIcon work" data-icon="calendar"></span><div><div class="blockLabelRow"><h1 id="workBlockTitle">排課工作台</h1><span class="blockTag work">管理</span></div><p>管理學生、教練與每一堂課程安排。</p></div></div><div class="row datepill"><i data-icon="calendar"></i><span id="todayLabel"></span></div></div><nav class="tabs" id="tabs" aria-label="管理分頁"></nav><div id="analyticsView" class="analyticsView" hidden><div id="stats" class="stats"></div><section id="analytics" class="panel analyticsPanel" aria-label="詳細數據分析"></section></div><div class="layout" id="layout"><section class="panel" id="content"></section><aside class="panel" id="side"></aside></div></section></main>
@@ -1630,6 +1636,8 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   const cloudResult=await cloudPromise;
   if(cloudRead!==request||saving)return;
   if(!cloudResult.ok)throw cloudResult.err;
+  showCloudJoin(false);
+  if(cloudUser)$('cloudAccount').hidden=true;
   const {data,editable,admin=false,legacy=false}=cloudResult.value;
   if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
@@ -1667,7 +1675,11 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   }
  }catch(err){
   if(cloudRead!==request)return;
-  if(err.code==='permission-denied'){
+  if(err.code==='not-member'){
+   clearCloudWorkspace();
+   showCloudJoin(true);
+   cloudMessage('');
+  }else if(err.code==='permission-denied'){
    clearCloudWorkspace();
    cloudMessage('這個帳號尚未取得共用排課的存取權，請聯絡管理者。');
   }else{
@@ -1742,8 +1754,40 @@ async function commitCloud(next,restoring=false,previousDb=db,freeze=true){
 function showCloudPassword(show){
  $('cloudAccount').hidden=!show;
  $('cloudSetPassword').hidden=!show;
+ $('cloudJoin').hidden=true;
  if(!show)$('cloudSetPassword').reset();
 }
+function showCloudJoin(show){
+ if(show){
+  $('cloudAccount').hidden=false;
+  $('cloudLogin').hidden=true;
+  $('cloudSetPassword').hidden=true;
+  $('cloudJoin').hidden=false;
+  const field=$('cloudJoin').elements.namedItem('email');
+  if(field&&!field.value)field.value=cloud?.email?.()||'';
+ }else{
+  $('cloudJoin').hidden=true;
+  $('cloudJoin').reset();
+ }
+}
+$('cloudJoin').addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const form=ev.currentTarget;
+ const email=String(new FormData(form).get('email')||'').trim();
+ if(!cloudUser||!cloud?.joinAsMember){cloudMessage('請先登入後再加入共用排課。');return}
+ form.inert=true;
+ try{
+  cloudMessage('正在加入共用排課…');
+  await cloud.joinAsMember(email);
+  showCloudJoin(false);
+  $('cloudAccount').hidden=true;
+  cloudMessage('');
+  await refreshCloud(true);
+ }catch(err){
+  showCloudJoin(true);
+  cloudMessage(err?.code==='permission-denied'?'目前無法加入共用排課，請確認已發布最新資料規則後再試。':(err?.message||'無法加入共用排課，請稍後再試。'));
+ }finally{form.inert=false}
+});
 async function initializeCloud(config){
  $('cloudPanel').hidden=false;
  setCloudWorkspace(false);
@@ -1757,7 +1801,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=15');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=16');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1779,6 +1823,7 @@ async function initializeCloud(config){
   listMembers:()=>store.listMembers(),
   saveMemberPermission:member=>store.saveMemberPermission(member),
   deleteMemberPermission:uid=>store.deleteMemberPermission(uid),
+  joinAsMember:email=>store.joinAsMember({uid:cloudUser,email,loginEmail:auth.currentUser?.email||''}),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -1793,6 +1838,7 @@ async function initializeCloud(config){
   $('startupHelp').hidden=true;
   $('cloudLogin').reset();
   $('cloudLogin').hidden=!!account;
+  $('cloudJoin').hidden=true;
   $('cloudRefresh').hidden=$('cloudHelp').hidden=$('cloudFeedback').hidden=$('cloudBarSep').hidden=$('cloudPassword').hidden=$('cloudSignOut').hidden=!account;
   syncAppUpdateButton();
   showCloudPassword(false);
@@ -6766,7 +6812,7 @@ function openPermissionsPanel(){
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
+   <p class="permLead">新帳號第一次登入並填寫電子郵件後，會自動以唯讀身分加入。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
    <div class="permMetaGrid">
     <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫教練名稱"></label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
