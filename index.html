@@ -35,10 +35,8 @@
 .featureFeedback .hint:empty{display:none}
 #featureAdminPanel{display:grid;gap:10px}
 .featureSuggestion{border:1px solid #e2e5ed;border-radius:10px;padding:10px 12px;margin-top:0}
-.featureSuggestionPick,.featureSuggestionHead{display:flex;align-items:flex-start;gap:8px}
-.featureSuggestionPick{align-items:center;font-size:13px;font-weight:600}
-.featureSuggestionHead{cursor:pointer}
-.featureSuggestionHead input,.featureSuggestionPick input{margin-top:3px;flex:none}
+.featureSuggestionHead{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.featureSuggestionHead input{margin-top:3px;flex:none}
 .featureSuggestion strong{display:block;font-size:13px}
 .featureSuggestion small{color:#6d758a}
 .featureSuggestion p{margin:6px 0 0;white-space:pre-wrap}
@@ -6450,17 +6448,13 @@ async function openFeatureAdmin(){
  list.textContent='載入中…';
  try{
   const rows=await cloud.listFeatureSuggestions();
-  list.innerHTML=rows.length?'<label class="featureSuggestionPick"><input type="checkbox" id="featureSuggestionSelectAll"> 全選</label>'+rows.map(row=>'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
+  list.innerHTML=rows.length?rows.map(row=>'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
  }catch(err){
   list.textContent=err?.code==='permission-denied'?'沒有查看建議的權限。':'無法載入建議，請稍後再試。';
  }
 }
 function selectedFeatureSuggestionIds(){
  return [...document.querySelectorAll('[data-feature-suggestion]:checked')].map(box=>box.dataset.featureSuggestion).filter(Boolean);
-}
-function syncFeatureSuggestionSelectAll(){
- const boxes=[...document.querySelectorAll('[data-feature-suggestion]')],all=$('featureSuggestionSelectAll');
- if(all)all.checked=boxes.length>0&&boxes.every(box=>box.checked);
 }
 async function deleteFeatureSuggestions(ids,message){
  if(!cloudAdmin||!cloud?.deleteFeatureSuggestions){toast('只有管理員可以刪除建議。');return}
@@ -8493,11 +8487,6 @@ document.addEventListener('click',ev=>{
  }
 });
 document.addEventListener('change',ev=>{
- if(ev.target.id==='featureSuggestionSelectAll'){
-  document.querySelectorAll('[data-feature-suggestion]').forEach(box=>{box.checked=ev.target.checked});
-  return;
- }
- if(ev.target.matches?.('[data-feature-suggestion]')){syncFeatureSuggestionSelectAll();return}
  if(ev.target.matches('form[data-ai-proxy-form] :is([name="model"],[name="workerUrl"])')){
   ev.target.form.querySelector('#aiProxyTestResult').hidden=true;
   return;

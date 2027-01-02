@@ -1313,6 +1313,7 @@
    await settle();
    assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('featureSuggestionList').textContent.includes('畫面乾淨'),'管理員沒有看到原始建議');
    assert($('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]')&&$('dialogBody').querySelector('[data-act="deleteAllFeatureSuggestions"]'),'管理員沒有看到刪除按鍵');
+   assert(!$('featureSuggestionSelectAll')&&!$('featureSuggestionList').textContent.includes('全選'),'不應出現全選');
    window.confirm=()=>true;
    $('dialogBody').querySelector('[data-feature-suggestion="f1"]').checked=true;
    $('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]').click();
