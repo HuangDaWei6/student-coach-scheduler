@@ -1071,6 +1071,14 @@
   closeModal();
   const cluster=$('content').querySelector('.weekBlock.slotGroup');
   assert(cluster,'同時段多堂應合併顯示');
+  const clusterHead=cluster.querySelector('.slotGroupHead');
+  assert(clusterHead,'同時段卡片應有標題列');
+  const headRect=clusterHead.getBoundingClientRect();
+  clusterHead.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:headRect.left+8,clientY:headRect.top+4}));
+  document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:headRect.left+8,clientY:headRect.top+4+hourH}));
+  assert(!lessonMoveDrag&&!$('content').querySelector('.calendarDragGhost'),'未選到單一教練或課程條時，拖曳同時段卡片不應移動任何課程');
+  document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:headRect.left+8,clientY:headRect.top+4+hourH}));
+  assert(db.schedules.find(s=>s.id==='lin').time==='18:00'&&db.schedules.find(s=>s.id==='chen').time==='18:00','拖曳同時段外框後各堂時間應維持不變');
   realClick(cluster);
   assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogTitle').textContent.includes('課程明細')&&$('dialogBody').querySelector('[data-act="edit"][data-id="lin"]')&&$('dialogBody').querySelector('[data-act="edit"][data-id="chen"]'),'點擊同時段卡片應開啟課程明細畫面');
   closeModal();

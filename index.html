@@ -244,7 +244,7 @@ button.slotCoachPill:hover:enabled,button.slotCoachPill:focus-visible{filter:bri
 .weekBlock.slotGroup:has(button.slotCoachPill:hover,.weekLessonPick:hover){overflow:visible;z-index:9}
 .weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab}
-.weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected{cursor:grab}
+body.canMoveLessons .weekBlock.slotGroup{cursor:pointer}
 .weekBlock.slotGroup.isExpanded{height:auto!important;overflow:visible;z-index:9}
 body.lessonMoving{user-select:none;cursor:grabbing}
 body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving .slotCoachPill,body.lessonMoving .weekLessonPick{cursor:grabbing}
@@ -7319,37 +7319,12 @@ function openCalendarLessonEditor(id){
  const form=$('dialogBody').querySelector('form');
  if(form)form.dataset.baseRecord=JSON.stringify(item);
 }
-function weekClusterLessonId(cluster,node,clientY,keyboard=false){
- if(!cluster)return '';
- const ids=(cluster.dataset.ids||'').split(',').filter(Boolean);
- const direct=node?.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id]');
- if(direct&&cluster.contains(direct)&&direct.dataset.id)return direct.dataset.id;
- const picks=[...cluster.querySelectorAll('.slotCoachPill[data-id],.weekLessonPick[data-id]')];
- if(keyboard){
-  if(selectedCalendarLessonId&&ids.includes(selectedCalendarLessonId))return selectedCalendarLessonId;
-  return picks[0]?.dataset.id||ids[0]||'';
- }
- if(!picks.length)return ids[0]||'';
- let best=picks[0],bestDist=Infinity;
- for(const pick of picks){
-  const rect=pick.getBoundingClientRect();
-  if(clientY>=rect.top&&clientY<=rect.bottom)return pick.dataset.id;
-  const dist=Math.abs(clientY-(rect.top+rect.bottom)/2);
-  if(dist<bestDist){bestDist=dist;best=pick}
- }
- return best.dataset.id||ids[0]||'';
-}
-function lessonMovePick(node,clientY){
+function lessonMovePick(node){
  if(!calendarLessonSelectEnabled())return null;
  if(node.closest?.('.slotCoachMore'))return null;
  const pick=node.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id],.weekBlock[data-id],.dayLessonBlock[data-id]');
- if(pick&&!(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup')))return pick;
- const cluster=node.closest?.('.weekBlock.slotGroup');
- if(!cluster)return null;
- const id=weekClusterLessonId(cluster,node,clientY);
- if(!id)return null;
- const safe=window.CSS?.escape?CSS.escape(id):id.replace(/"/g,'');
- return cluster.querySelector('.slotCoachPill[data-id="'+safe+'"],.weekLessonPick[data-id="'+safe+'"]');
+ if(!pick||(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup')))return null;
+ return pick;
 }
 function paintCalendarLessonSelection(){
  const root=$('content');
@@ -7368,7 +7343,7 @@ function paintCalendarLessonSelection(){
  });
 }
 function armLessonMove(clientX,clientY,node){
- const pick=lessonMovePick(node,clientY);
+ const pick=lessonMovePick(node);
  if(!pick)return null;
  lessonPressId=pick.dataset.id;
  lessonPressWasSelected=selectedCalendarLessonId===pick.dataset.id;
