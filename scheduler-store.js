@@ -128,9 +128,13 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   }
  }
  async function read(uid){
-  const member=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
+  const memberPromise=sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
+  let member;
   for(let attempt=0;attempt<5;attempt++){
-   const meta=metadata(await sdk.getDocFromServer(root));
+   let metaSnap;
+   if(attempt===0)[member,metaSnap]=await Promise.all([memberPromise,sdk.getDocFromServer(root)]);
+   else metaSnap=await sdk.getDocFromServer(root);
+   const meta=metadata(metaSnap);
    if(meta.schemaVersion!==2){
     cache=null;
     return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:true};

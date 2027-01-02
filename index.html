@@ -100,9 +100,11 @@
 @media(prefers-reduced-motion:reduce){#cloudRefreshFloat{transition:none}}
 #cloudRefresh.hasUpdate:hover:enabled{filter:none;background:#ffebbf;border-color:#cf8514}
 #cloudRefresh.hasUpdate::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:#e5483b;border:2px solid #f6f7fb;box-shadow:0 0 0 0 #e5483b7a;animation:updatePulse 2s ease-out infinite}
+#cloudRefresh.isRefreshing .ico{animation:refreshSpin .7s linear infinite}
 .updateBadge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:99px;background:#e5483b;color:white;font-size:10.5px;font-weight:700;line-height:1.35;letter-spacing:.2px}
 @keyframes updatePulse{0%{box-shadow:0 0 0 0 #e5483b7a}70%{box-shadow:0 0 0 7px #e5483b00}100%{box-shadow:0 0 0 0 #e5483b00}}
-@media(prefers-reduced-motion:reduce){#cloudRefresh.hasUpdate::after{animation:none}}
+@keyframes refreshSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#cloudRefresh.hasUpdate::after,#cloudRefresh.isRefreshing .ico{animation:none}}
 .participants{margin:0;padding:0;border:0;min-width:0}.participants legend{font-weight:600;margin-bottom:6px}.participants legend span{color:#cb5353}.participants p{margin:0 0 6px}
 [data-participant-search]{display:block;width:100%;min-width:0;height:44px;color:#343b51;background:white;border:1px solid #d9dce7;border-radius:12px;padding:9px 14px;font-weight:400}[data-participant-search]:focus{outline:2px solid #b5adeb;outline-offset:1px}.participantResults{display:grid;gap:3px;max-height:180px;overflow:auto;margin-top:5px;padding:4px;border:1px solid #dfe2eb;border-radius:8px}.participantResults:empty,.selectedStudents:empty{display:none}
 .participantResults button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}.participantResults p{margin:0;padding:6px 8px}
@@ -243,11 +245,15 @@ button.slotCoachPill:hover:enabled,button.slotCoachPill:focus-visible{filter:bri
 .slotGroupCoaches:has(button.slotCoachPill:hover,.weekLessonPick:hover) :is(button.slotCoachPill,.weekLessonPick):not(:hover){opacity:.55}
 .weekBlock.slotGroup:has(button.slotCoachPill:hover,.weekLessonPick:hover){overflow:visible;z-index:9}
 .weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab}
+body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 body.canMoveLessons .weekBlock.slotGroup{cursor:pointer}
 .weekBlock.slotGroup.isExpanded{height:auto!important;overflow:visible;z-index:9}
 body.lessonMoving{user-select:none;cursor:grabbing}
 body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving .slotCoachPill,body.lessonMoving .weekLessonPick{cursor:grabbing}
+.toast.hasAction{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px 9px 16px}
+.toastMsg{min-width:0}
+.toastAction{flex:none;border:1px solid #ffffff52;background:#ffffff24;color:white;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:700;line-height:1.2}
+.toastAction:hover:enabled{background:#ffffff3b;filter:none}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slotCoachPill.pending{background:#d4202f}
@@ -974,8 +980,8 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
 'use strict';
 const $=id=>document.getElementById(id);
 const APP_UPDATE_GUARD_KEY='scheduler_reloaded_app_hash';
-const APP_VERSION_CHECK_INTERVAL=3*60*1000;
-const APP_VERSION_VISIBILITY_THROTTLE=60*1000;
+const APP_VERSION_CHECK_INTERVAL=45*1000;
+const APP_VERSION_VISIBILITY_THROTTLE=15*1000;
 function hashString(str){
  let h1=0x811c9dc5,h2=0x01000193;
  for(let i=0;i<str.length;i++){
@@ -1048,7 +1054,34 @@ let analyticsPeriod='all',analyticsMonth=today().slice(0,7),analyticsTab='overvi
 let analyticsCoachesExpanded=false,analyticsStudentsExpanded=false,analyticsSalaryExpanded=false;
 const defaultUpcomingLimit=5;
 let upcomingPanelExpanded=false,upcomingEndedExpanded=false,upcomingSoonExpanded=false,upcomingFutureExpanded=false;
-function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;$('toasts').append(el);setTimeout(()=>el.remove(),4500)}
+function toast(msg,opts={}){
+ const box=$('toasts');
+ if(!box)return;
+ const hasAction=Boolean(opts?.actionLabel&&typeof opts?.onAction==='function');
+ if(hasAction)box.querySelectorAll('.toast.hasAction').forEach(node=>node.remove());
+ const el=document.createElement('div');
+ el.className='toast'+(hasAction?' hasAction':'');
+ let timer=0;
+ if(hasAction){
+  const text=document.createElement('span');
+  text.className='toastMsg';
+  text.textContent=msg;
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='toastAction';
+  btn.textContent=opts.actionLabel;
+  btn.addEventListener('click',()=>{
+   clearTimeout(timer);
+   el.remove();
+   opts.onAction();
+  });
+  el.append(text,btn);
+ }else{
+  el.textContent=msg;
+ }
+ box.append(el);
+ timer=setTimeout(()=>el.remove(),opts?.duration||(hasAction?6500:4500));
+}
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&iso(new Date(v+'T12:00:00'))===v;
 const validLessonTime=time=>/^(0[7-9]|1\d|2[0-3]):(00|30)$/.test(time);
 const futureLesson=(date,time,now=new Date())=>date+'T'+time>iso(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes());
@@ -1500,25 +1533,37 @@ function reloadLatestApp(targetHash=''){
 }
 async function refreshCloud(manual=false,notify=false,checkVersion=false){
  if(!cloudUser||saving)return;
+ if(manual&&checkVersion&&appUpdateAvailable){
+  const reloaded=reloadLatestApp(pendingAppUpdateHash);
+  if(reloaded)toast('表單草稿已自動保存，正在更新程式…');
+  return;
+ }
  if(cloudRead&&(!manual||cloudReadManual))return;
  if(!manual&&document.hidden)return;
  const request={};
  cloudRead=request;
  cloudReadManual=manual;
  let reloading=false;
- if(manual){$('workspace').inert=true;$('cloudRefresh').disabled=true}
+ if(manual){$('workspace').inert=true;$('cloudRefresh').disabled=true;$('cloudRefresh').classList.add('isRefreshing')}
  try{
-  const versionPromise=checkVersion?checkAppUpdate({forceFull:true}):Promise.resolve({hasUpdate:false,hash:''});
-  const [versionResult,cloudResult]=await Promise.all([
-   versionPromise,
-   cloud.read(cloudUser).then(value=>({ok:true,value}),err=>({ok:false,err}))
-  ]);
-  if(cloudRead!==request||saving)return;
-  if(versionResult.hasUpdate){
-   reloading=reloadLatestApp(versionResult.hash);
-   if(reloading)toast('表單草稿已自動保存，正在更新程式…');
-   return;
+  const cloudPromise=cloud.read(cloudUser).then(value=>({ok:true,value}),err=>({ok:false,err}));
+  if(checkVersion){
+   const versionPromise=checkAppUpdate({forceFull:false});
+   const first=await Promise.race([
+    versionPromise.then(v=>({kind:'version',v})),
+    cloudPromise.then(c=>({kind:'cloud',c}))
+   ]);
+   if(cloudRead!==request||saving)return;
+   const versionResult=first.kind==='version'?first.v:await versionPromise;
+   if(cloudRead!==request||saving)return;
+   if(versionResult.hasUpdate){
+    reloading=reloadLatestApp(versionResult.hash);
+    if(reloading)toast('表單草稿已自動保存，正在更新程式…');
+    return;
+   }
   }
+  const cloudResult=await cloudPromise;
+  if(cloudRead!==request||saving)return;
   if(!cloudResult.ok)throw cloudResult.err;
   const {data,editable,admin=false,legacy=false}=cloudResult.value;
   if(cloudAdmin&&!admin&&$('auditList')){auditState=null;closeModal()}
@@ -1567,7 +1612,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(cloudRead===request){
    cloudRead=null;
    cloudReadManual=false;
-   if(manual&&!reloading){$('workspace').inert=tourActive||!$('overlay').hidden;$('cloudRefresh').disabled=false}
+   if(manual&&!reloading){$('workspace').inert=tourActive||!$('overlay').hidden;$('cloudRefresh').disabled=false;$('cloudRefresh').classList.remove('isRefreshing')}
    if(!reloading&&cloudUser&&!$('workspace').hidden)maybeStartFirstLoginTour();
   }
  }
@@ -1647,7 +1692,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=9');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=10');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1976,10 +2021,11 @@ async function savePortableFile(){
  toast('請保留下載的 HTML，下次開啟該檔即可接續。');
  return true;
 }
-function reportChange(message){
- if(cloud){toast(message);return}
+function reportChange(message,toastOpts){
+ if(cloud){toast(message,toastOpts);return}
  const applePreview=filePreview&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
- if(!sessionOnly&&!applePreview){toast(message);return}
+ if(!sessionOnly&&!applePreview){toast(message,toastOpts);return}
+ if(toastOpts?.actionLabel)toast(message,toastOpts);
  const details=sessionOnly?'這個視窗無法自動儲存。':'這次變更已寫入瀏覽器。下次從「檔案」開啟時，預覽視窗可能使用不同的儲存空間。';
  openModal(sessionOnly?'名單尚未寫入檔案':'將最新名單存入「檔案」','<div class="form"><p>'+details+'請按下方按鈕，在 iPhone 選擇「儲存到檔案」。下次開啟剛儲存的 HTML，即可看到這次的變更。</p><strong>目前有 '+db.students.length+' 位學生、'+db.coaches.length+' 位教練、'+db.schedules.length+' 堂課。</strong>'+button('saveHtml','儲存含資料 HTML','download','btn primary')+button('close','繼續輸入，稍後儲存')+'</div>');
 }
@@ -6809,7 +6855,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟課程詳情（可編輯或刪除）；按住拖移才會改時間時段。同時段有多堂時，點該堂或教練名稱可查看詳情，按住拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟課程詳情（可編輯或刪除）；電腦按住拖移、手機長按拖移可改時間時段。同時段有多堂時，點該堂或教練名稱可查看詳情，拖移則改該堂時段。移動後可點下方提示條「復原」或按 Ctrl+Z 還原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6850,7 +6896,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟詳情（可編輯或刪除），按住拖移才改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟詳情（可編輯或刪除），電腦按住／手機長按可拖移改時間；移動後可點提示條「復原」或按 Ctrl+Z 還原。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -7357,7 +7403,15 @@ function takeLessonPress(id){
  lessonPressWasSelected=false;
  return {pressed,wasSelected};
 }
+const TOUCH_DRAG_HOLD_MS=280;
+let lessonTouchHold=null;
+function clearLessonTouchHold(){
+ if(!lessonTouchHold)return;
+ clearTimeout(lessonTouchHold.timer);
+ lessonTouchHold=null;
+}
 function clearLessonMoveDrag(){
+ clearLessonTouchHold();
  if(!lessonMoveDrag)return;
  lessonMoveDrag.ghost?.remove();
  lessonMoveDrag=null;
@@ -7462,7 +7516,7 @@ async function commitLessonMove(id,date,time){
  rememberUndo(previous);
  selectedCalendarLessonId=id;
  refreshCalendarAfterLessonChange();
- reportChange('已更新上課時間');
+ reportChange('已移動至 '+date.slice(5).replace('-','/')+' '+time,{actionLabel:'復原',onAction:()=>undoLastChange(),duration:6500});
  const ok=await enqueueCalendarWrite(async()=>{
   await waitForCalendarWriteIdle();
   return commit(next,false,null,{fromDb:previous,freeze:false,skipApply:true,epoch});
@@ -7494,22 +7548,49 @@ document.addEventListener('mouseup',ev=>{
  finishLessonMove(ev.clientX,ev.clientY);
 });
 document.addEventListener('touchstart',ev=>{
- if(ev.touches.length!==1||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ if(ev.touches.length!==1){
+  clearLessonTouchHold();
+  if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}
+  return;
+ }
+ if(tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+ const pick=lessonMovePick(ev.target);
+ if(!pick)return;
+ clearLessonTouchHold();
  const t=ev.touches[0];
- if(armLessonMove(t.clientX,t.clientY,ev.target))calSwipe=null;
+ const hold={target:pick,clientX:t.clientX,clientY:t.clientY,timer:0};
+ hold.timer=setTimeout(()=>{
+  if(lessonTouchHold!==hold)return;
+  lessonTouchHold=null;
+  if(!hold.target.isConnected||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
+  if(!armLessonMove(hold.clientX,hold.clientY,hold.target)||!lessonMoveDrag)return;
+  calSwipe=null;
+  lessonMoveDrag.moved=true;
+  document.body.classList.add('lessonMoving');
+  updateLessonMoveGhost(lessonMoveDrag);
+  try{navigator.vibrate?.(15)}catch{}
+ },TOUCH_DRAG_HOLD_MS);
+ lessonTouchHold=hold;
 },{passive:true});
 document.addEventListener('touchmove',ev=>{
+ if(lessonTouchHold){
+  if(ev.touches.length!==1){clearLessonTouchHold();return}
+  const t=ev.touches[0];
+  if(Math.hypot(t.clientX-lessonTouchHold.clientX,t.clientY-lessonTouchHold.clientY)>8)clearLessonTouchHold();
+ }
  if(!lessonMoveDrag||ev.touches.length!==1)return;
  ev.preventDefault();
  const t=ev.touches[0];
  previewLessonMove(t.clientX,t.clientY);
 },{passive:false});
 document.addEventListener('touchend',ev=>{
+ clearLessonTouchHold();
  if(!lessonMoveDrag)return;
  const t=ev.changedTouches[0];
  finishLessonMove(t?.clientX??lessonMoveDrag.anchorX,t?.clientY??lessonMoveDrag.anchorY);
 },{passive:true});
-document.addEventListener('touchcancel',()=>{if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}},{passive:true});
+document.addEventListener('touchcancel',()=>{clearLessonTouchHold();if(lessonMoveDrag){lessonMoveDrag.cancelled=true;clearLessonMoveDrag()}},{passive:true});
+document.addEventListener('contextmenu',ev=>{if(lessonTouchHold||lessonMoveDrag)ev.preventDefault()});
 window.addEventListener('blur',clearLessonMoveDrag);
 document.addEventListener('click',ev=>{
  const now=Date.now();

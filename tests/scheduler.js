@@ -1119,10 +1119,40 @@
   const readyRect=ready.getBoundingClientRect();
   await drag(ready,readyRect.left+12,readyRect.top+Math.min(10,readyRect.height/2)-2*dayHourH);
   assert(db.schedules.find(s=>s.id==='chen').time==='16:00'&&db.schedules.find(s=>s.id==='chen').date===date,'日檢視拖曳應更新該堂時間');
-  document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
-  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應立刻復原上一步');
+  const undoBtn=$('toasts').querySelector('.toast.hasAction .toastAction');
+  assert(undoBtn&&undoBtn.textContent==='復原','拖曳移動後應顯示帶「復原」按鈕的提示條');
+  undoBtn.click();
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','點擊提示條「復原」應立刻還原上一步');
   await waitSave();
-  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應復原上一步');
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','點擊提示條「復原」後應保持還原結果');
+  const fireTouch=(target,type,x,y)=>{
+   const ev=new Event(type,{bubbles:true,cancelable:true});
+   const pt={clientX:x,clientY:y};
+   Object.defineProperty(ev,'touches',{value:type==='touchend'?[]:[pt]});
+   Object.defineProperty(ev,'changedTouches',{value:[pt]});
+   target.dispatchEvent(ev);
+  };
+  const touchCard=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
+  const tr=touchCard.getBoundingClientRect();
+  fireTouch(touchCard,'touchstart',tr.left+12,tr.top+10);
+  fireTouch(document,'touchmove',tr.left+12,tr.top+10-2*dayHourH);
+  fireTouch(document,'touchend',tr.left+12,tr.top+10-2*dayHourH);
+  await waitSave();
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00'&&!lessonMoveDrag,'觸控未長按直接滑動不應誤拖曳課程');
+  const holdCard=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
+  const hr=holdCard.getBoundingClientRect();
+  fireTouch(holdCard,'touchstart',hr.left+12,hr.top+10);
+  await new Promise(resolve=>setTimeout(resolve,TOUCH_DRAG_HOLD_MS+60));
+  assert(lessonMoveDrag&&$('content').querySelector('.calendarDragGhost'),'觸控長按後應啟動拖曳並顯示預覽');
+  fireTouch(document,'touchmove',hr.left+12,hr.top+10-2*dayHourH);
+  fireTouch(document,'touchend',hr.left+12,hr.top+10-2*dayHourH);
+  assert(db.schedules.find(s=>s.id==='chen').time==='16:00','觸控長按拖曳放開應更新課程時間');
+  await waitSave();
+  const touchUndoBtn=$('toasts').querySelector('.toast.hasAction .toastAction');
+  assert(touchUndoBtn,'觸控拖曳完成後應顯示復原按鈕');
+  touchUndoBtn.click();
+  await waitSave();
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','觸控拖曳後點復原應還原原時間');
   db.schedules=[
    lesson('am',{date,time:'18:30',coachId:'c1',coachName:'測試教練甲',participants:[{id:'s1',name:'測試學生甲'}]}),
    lesson('pm',{date,time:'18:30',coachId:'c1',coachName:'測試教練甲',participants:[{id:'s2',name:'測試學生乙'}]})
