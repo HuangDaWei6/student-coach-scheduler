@@ -49,7 +49,8 @@
 .permCardHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .permTitleWrap{min-width:0;display:grid;gap:2px}
 .permTitleWrap strong{font-size:15px;color:#1e233a;overflow-wrap:anywhere}
-.permUid{display:block;margin:2px 0 0;text-align:center;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;color:#8b91a3;overflow-wrap:anywhere}
+.permEmailField{display:grid;gap:4px;min-width:0}
+.permUid{display:block;margin:0;text-align:left;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;color:#8b91a3;overflow-wrap:anywhere}
 .permAdd .permUidField span{font-size:12px;font-weight:500;color:#6c7388}
 .permAdd .permUidField input{font-size:12px;padding:7px 9px}
 .permBadges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -6737,14 +6738,16 @@ function memberPermissionCardHtml(row){
   <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
    <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" value="${e(row.label)}" placeholder="請選擇或填寫名稱"></label>
-   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
+   <div class="permEmailField">
+    <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
+    <span class="permUid">UID: ${e(row.uid)}</span>
+   </div>
   </div>
   ${memberPermissionChecksHtml(row,isSelf)}
   <div class="permCardFoot">
    ${isSelf?'<small class="muted">為避免鎖定後台，無法在此移除自己的管理員權限。</small>':`<button class="btn sm danger" type="button" data-act="deleteMemberPermission" data-uid="${e(row.uid)}">移除成員</button>`}
    <button class="btn sm primary" type="submit">儲存權限</button>
   </div>
-  <span class="permUid">UID: ${e(row.uid)}</span>
  </form>`;
 }
 async function memberEmailHints(){
