@@ -1016,10 +1016,7 @@
   }
   const block=$('content').querySelector('.dayLessonBlock[data-id="assigned"]');
   block.click();
-  const selected=$('content').querySelector('.dayLessonBlock[data-id="assigned"]');
-  assert($('overlay').hidden&&selected.classList.contains('isSelected'),'既有課程應先被選取');
-  selected.click();
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent!=='新增課程','再點一次既有課程應開啟明細');
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent!=='新增課程','按下既有課程應開啟編輯畫面');
  });
  await test('週檢視與日檢視可按下課程後直接拖曳改時間',async()=>{
   let date=addDaysIso(today(),7);
@@ -1052,9 +1049,11 @@
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:soloRect.left+12,clientY:soloRect.top+10+hourH}));
   assert($('content').querySelector('.calendarDragGhost'),'尚未放開滑鼠就應能開始拖曳');
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:soloRect.left+12,clientY:soloRect.top+10+hourH}));
+  assert(db.schedules.find(s=>s.id==='solo').time==='11:00'&&$('content').querySelector('.weekBlock[data-id="solo"]'),'放開後應立刻更新時段');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='solo').time==='11:00'&&db.schedules.find(s=>s.id==='solo').durationMinutes===60,'拖曳應只改開始時間並保留時數');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
+  assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應立刻復原上一步拖曳');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應復原上一步拖曳');
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
@@ -1066,7 +1065,8 @@
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
   const lockedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   lockedPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
-  assert($('overlay').hidden&&$('content').querySelector('.slotCoachPill[data-id="lin"]').classList.contains('isSelected'),'第一次按下放開應只鎖定，不開啟明細');
+  assert(!$('overlay').hidden,'按下教練名稱後放開應開啟編輯畫面');
+  closeModal();
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   const dest=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]').getBoundingClientRect();
   await drag(selectedPill,dest.left+dest.width/2,pillRect.top+Math.min(10,pillRect.height/2)+hourH);
@@ -1091,6 +1091,7 @@
   await drag(ready,readyRect.left+12,readyRect.top+Math.min(10,readyRect.height/2)-2*dayHourH);
   assert(db.schedules.find(s=>s.id==='chen').time==='16:00'&&db.schedules.find(s=>s.id==='chen').date===date,'日檢視拖曳應更新該堂時間');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應立刻復原上一步');
   await waitSave();
   assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應復原上一步');
  });

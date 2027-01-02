@@ -1568,16 +1568,16 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   }
  }
 }
-async function commitCloud(next,restoring=false){
+async function commitCloud(next,restoring=false,previousDb=db,freeze=true){
  if(saving||!cloudUser||cloudRevision===null)return false;
  if(!cloudCanEdit){toast('此帳號只能查看資料。');return false}
  if(cloudOutdated){toast('請先點選「更新」取得最新資料，再重新送出。');return false}
  const user=cloudUser;
  let permissionDenied=false,refreshAfterConflict=false;
  saving=true;
- document.body.inert=true;
+ if(freeze)document.body.inert=true;
  try{
-  const data=await cloud.save(cloudRevision,validate(next),validate(db),{replace:restoring,email:cloud.email?.()||''});
+  const data=await cloud.save(cloudRevision,validate(next),validate(previousDb),{replace:restoring,email:cloud.email?.()||''});
   if(user!==cloudUser)return false;
   if(data===null){
    cloudOutdated=true;
@@ -1613,7 +1613,7 @@ async function commitCloud(next,restoring=false){
   cloudOutdated=true;
   return false;
  }finally{
-  document.body.inert=false;
+  if(freeze)document.body.inert=false;
   saving=false;
   if(permissionDenied){
    cloudRead=null;
@@ -1868,36 +1868,68 @@ function rememberUndo(previous){
  undoStack.push(previous);
  if(undoStack.length>40)undoStack.shift();
 }
-async function undoLastChange(){
- if(undoApplying||saving||!canEdit()||!undoStack.length)return false;
- const previous=undoStack.pop();
- undoApplying=true;
- try{
-  if(!await commit(previous,true)){undoStack.push(previous);return false}
-  render();
-  toast('已復原上一步');
-  return true;
- }finally{undoApplying=false}
+let calendarWriteQueue=Promise.resolve(),calendarStateEpoch=0,calendarVisibleDb=null;
+function refreshCalendarAfterLessonChange(){
+ renderUpcoming();
+ renderContent();
 }
-async function commit(next,restoring=false,form=null){
- if(saving)return false;
- const previous=cloneDb(db);
- if(!restoring){
+function showCalendarDb(next){
+ calendarStateEpoch++;
+ db=next;
+ calendarVisibleDb=next;
+ return calendarStateEpoch;
+}
+function enqueueCalendarWrite(task){
+ const run=calendarWriteQueue.then(task,task);
+ calendarWriteQueue=run.catch(()=>{});
+ return run;
+}
+async function waitForCalendarWriteIdle(){
+ while(saving)await new Promise(resolve=>setTimeout(resolve,16));
+}
+async function undoLastChange(){
+ if(undoApplying||!canEdit()||!undoStack.length)return false;
+ const previous=undoStack.pop();
+ const current=cloneDb(db);
+ const epoch=showCalendarDb(previous);
+ refreshCalendarAfterLessonChange();
+ toast('已復原上一步');
+ const ok=await enqueueCalendarWrite(async()=>{
+  await waitForCalendarWriteIdle();
+  return commit(previous,true,null,{fromDb:current,freeze:false,skipApply:true,epoch});
+ });
+ if(!ok&&calendarStateEpoch===epoch){
+  undoStack.push(previous);
+  showCalendarDb(current);
+  refreshCalendarAfterLessonChange();
+  return false;
+ }
+ return true;
+}
+async function commit(next,restoring=false,form=null,opts={}){
+ if(saving&&!opts.skipApply)return false;
+ if(saving&&opts.skipApply)await waitForCalendarWriteIdle();
+ const previous=opts.fromDb?cloneDb(opts.fromDb):cloneDb(db);
+ if(!restoring&&!opts.skipApply){
   const placement=s=>JSON.stringify([s.date,s.time,lessonDuration(s),s.coachId,studentsIn(s).map(p=>p.id).sort()]);
-  const previousLessons=new Map(db.schedules.map(s=>[s.id,s]));
+  const previousLessons=new Map(previous.schedules.map(s=>[s.id,s]));
   const changed=next.schedules.filter(s=>!previousLessons.has(s.id)||placement(s)!==placement(previousLessons.get(s.id)));
   const conflicts=findDraftConflicts(changed,next.schedules);
   if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
  }
  if(cloud){
-  const ok=await commitCloud(next,restoring);
-  if(ok)rememberUndo(previous);
+  const ok=await commitCloud(next,restoring,previous,opts.freeze!==false);
+  if(ok&&opts.skipApply&&calendarVisibleDb&&opts.epoch!==calendarStateEpoch){
+   db=cloneDb(calendarVisibleDb);
+   refreshCalendarAfterLessonChange();
+  }
+  if(ok&&!opts.skipApply)rememberUndo(previous);
   return ok;
  }
- if(sessionOnly){db=next;rememberUndo(previous);return true}
+ if(sessionOnly){if(!opts.skipApply){db=next;rememberUndo(previous)}return true}
  if(readFailed&&!restoring){showSaveError(form);return false}
  saving=true;
- document.body.inert=true;
+ if(opts.freeze!==false)document.body.inert=true;
  try{
   revision=Math.max(Date.now(),revision+1);
   const snapshot={...next,revision};
@@ -1910,9 +1942,13 @@ async function commit(next,restoring=false,form=null){
   }
   useDatabase=!localSaved&&databaseSaved;
   sessionOnly=!localSaved&&!databaseSaved;
- }finally{document.body.inert=false;saving=false}
- db=next;readFailed=false;unreadableRaw=null;storageProblem='';
- updateStorageStatus();rememberUndo(previous);return true;
+ }finally{if(opts.freeze!==false)document.body.inert=false;saving=false}
+ if(!opts.skipApply||calendarStateEpoch===opts.epoch)db=next;
+ else if(calendarVisibleDb)db=cloneDb(calendarVisibleDb);
+ readFailed=false;unreadableRaw=null;storageProblem='';
+ updateStorageStatus();
+ if(!opts.skipApply)rememberUndo(previous);
+ return true;
 }
 async function savePortableFile(){
  const copy=appShell.cloneNode(true);
@@ -6741,7 +6777,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視按下課程就會鎖定，按住不放即可拖到新時段；同時段有多堂時，按下教練名稱鎖定其中一堂。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視按住課程即可拖到新時段；放開且沒有拖移時會開啟編輯畫面。同時段有多堂時，按住教練名稱即可拖移該堂。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6782,7 +6818,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視按下課程即可鎖定，按住拖移可改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視按住課程可拖移改時間，按下後放開則開啟編輯；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -7385,10 +7421,28 @@ async function commitLessonMove(id,date,time){
   return;
  }
  const next={...db,schedules:db.schedules.map(s=>s.id===id?{...s,date,time}:s)};
- if(!await commit(next))return;
+ if(!lessonMoveConflictsOk(next,id))return;
+ const previous=cloneDb(db);
+ const epoch=showCalendarDb(next);
+ rememberUndo(previous);
  selectedCalendarLessonId=id;
- render();
+ refreshCalendarAfterLessonChange();
  reportChange('已更新上課時間');
+ const ok=await enqueueCalendarWrite(async()=>{
+  await waitForCalendarWriteIdle();
+  return commit(next,false,null,{fromDb:previous,freeze:false,skipApply:true,epoch});
+ });
+ if(!ok&&calendarStateEpoch===epoch){
+  showCalendarDb(previous);
+  if(undoStack[undoStack.length-1]===previous)undoStack.pop();
+  refreshCalendarAfterLessonChange();
+ }
+}
+function lessonMoveConflictsOk(next,id){
+ const changed=next.schedules.filter(s=>s.id===id);
+ const conflicts=findDraftConflicts(changed,next.schedules);
+ if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
+ return true;
 }
 document.addEventListener('mousedown',ev=>{
  if(ev.button!==0||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||calendarDrag)return;
@@ -8040,22 +8094,8 @@ document.addEventListener('click',ev=>{
    renderContent();
    return;
   }
-  if(!calendarLessonSelectEnabled()){
-   openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
-   return;
-  }
-  const press=takeLessonPress(lesson.id);
-  if(press.pressed&&!press.wasSelected){
-   selectedCalendarLessonId=lesson.id;
-   renderContent();
-   return;
-  }
-  if(selectedCalendarLessonId===lesson.id){
-   openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
-   return;
-  }
   selectedCalendarLessonId=lesson.id;
-  renderContent();
+  openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
   return;
  }
  if(act==='expandWeekCluster'){
@@ -8065,20 +8105,7 @@ document.addEventListener('click',ev=>{
  }
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
-  const selectable=calendarLessonSelectEnabled()&&lesson?.time&&(act==='inspectDayLesson'||btn.classList.contains('weekBlock'));
-  if(selectable){
-   const press=takeLessonPress(lesson.id);
-   if(press.pressed&&!press.wasSelected){
-    selectedCalendarLessonId=lesson.id;
-    renderContent();
-    return;
-   }
-   if(selectedCalendarLessonId!==lesson.id){
-    selectedCalendarLessonId=lesson.id;
-    renderContent();
-    return;
-   }
-  }
+  if(calendarLessonSelectEnabled()&&lesson?.time)selectedCalendarLessonId=lesson.id;
   openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
  }
