@@ -26,7 +26,7 @@
 3. 在備份儲存庫的 **Settings → Secrets and variables → Actions**，新增變數 `FIREBASE_API_KEY`（與網站 `firebaseConfig` 的 `apiKey` 相同），以及 Secrets `FIREBASE_BACKUP_EMAIL` 和 `FIREBASE_BACKUP_PASSWORD`。
 4. 在 **Actions → Daily scheduler backup → Run workflow** 手動執行一次，確認成功後到 **Releases → 課序排課備份** 下載當天的 JSON。還原時，在排課網站選「匯入備份」，確認後會以該檔取代目前的共用資料。
 
-排程每天台灣時間 04:00 觸發，GitHub Actions 尖峰時可能延後。每個台灣日期保留一個檔案。首次成功後有一份，第二個成功日期起保留最近兩份。新檔上傳確認後才清理較舊的檔案。若 Firestore 讀取或上傳失敗，現有的完整備份會保留。備份包含名單及排課資料，請維持儲存庫為私有。
+排程每天台灣時間 03:17 觸發，GitHub Actions 尖峰時可能延後。每個台灣日期保留一個檔案。首次成功後有一份，第二個成功日期起保留最近兩份。新檔上傳確認後才清理較舊的檔案。若 Firestore 讀取或上傳失敗，現有的完整備份會保留。備份包含名單及排課資料，請維持儲存庫為私有。
 
 詳見 [Firebase 網頁設定](https://firebase.google.com/docs/web/setup) 與 [Spark 方案說明](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)。
 

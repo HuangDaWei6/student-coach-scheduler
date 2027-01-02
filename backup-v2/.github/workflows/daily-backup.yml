@@ -2,7 +2,7 @@ name: Daily scheduler backup
 
 on:
   schedule:
-    - cron: '0 4 * * *'
+    - cron: '17 3 * * *'
       timezone: Asia/Taipei
   workflow_dispatch:
 
