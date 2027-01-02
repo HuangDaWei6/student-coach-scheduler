@@ -103,14 +103,21 @@
   db.schedules.push(group);
   const colors=coachColors(),day=new Date(date+'T12:00:00'),period={first:day,last:day};
   const root=document.createElement('div');
-  for(const view of ['month','week','day','list']){
-   calendarView=view;
-   root.innerHTML=view==='list'?list(db.schedules):calendar(db.schedules,period,true,colors);
-   assert([...root.querySelectorAll('.hosted')].some(badge=>badge.textContent==='零'),view+' 缺少「零」標籤');
-   assert(![...root.querySelectorAll('.hosted')].some(badge=>badge.textContent==='場'),view+' 仍用舊標籤');
-   assert(root.innerHTML.includes('2 面場地'),view+' 缺少場地數');
-   if(view!=='list')assert(root.textContent.includes('團'),view+' 未保留一般團課標籤');
-  }
+  document.body.append(root);
+  try{
+   for(const view of ['month','week','day','list']){
+    calendarView=view;
+    root.innerHTML=view==='list'?list(db.schedules):calendar(db.schedules,period,true,colors);
+    const badges=[...root.querySelectorAll('.hosted')];
+    assert(badges.some(badge=>badge.textContent==='零'),view+' 缺少「零」標籤');
+    assert(!badges.some(badge=>badge.textContent==='場'),view+' 仍用舊標籤');
+    const hosted=badges.find(badge=>badge.textContent==='零');
+    const paint=getComputedStyle(hosted);
+    assert(paint.backgroundColor==='rgb(243, 209, 138)'&&paint.color==='rgb(107, 63, 8)',view+' 零標籤不是杏黃');
+    assert(root.innerHTML.includes('2 面場地'),view+' 缺少場地數');
+    if(view!=='list')assert(root.textContent.includes('團'),view+' 未保留一般團課標籤');
+   }
+  }finally{root.remove()}
   root.innerHTML=detailLessonCard(a,colors,new Date(),today(),true);
   assert(root.textContent.includes('教練開團')&&root.textContent.includes('2 面場地'),'課程明細缺少完整名稱或場地數');
  });
