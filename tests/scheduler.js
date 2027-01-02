@@ -369,20 +369,32 @@
   assert(await commit({...db,schedules:db.schedules.map(s=>s.id==='a'?{...s,notes:'補記'}:s)}),'備註儲存失敗');
   assert(prompts.length===0,'只改備註不應再警告');
  });
- await test('昨天的課程可保留時間修改備註及教練',async()=>{
+ await test('昨天的課程修改備註及教練前會跳出過往日期詢問',async()=>{
   const old=lesson('old',{date:addDaysIso(today(),-1)});db.schedules=[old];
   const form=edit(old);assert(form.checkValidity(),'舊日期或舊時間被表單擋住');
   assert(!form.elements.time.selectedOptions[0].disabled,'原時間仍停用');
   type(form.elements.notes,'已完成補記');form.elements.coachId.value='c2';
+  let accept=false;window.confirm=msg=>{prompts.push(msg);return accept};
   form.requestSubmit();await settle();
+  assert(prompts.length===1&&prompts[0]==='所選日期或時間已經過去，是否仍要加入課程？','修改過往課程應跳出確認詢問');
+  assert(db.schedules[0].notes==='','取消詢問不應儲存過往課程修改');
+  accept=true;
+  form.requestSubmit();await settle();
+  assert(prompts.length===2,'再次送出應再次確認');
   assert(db.schedules[0].notes==='已完成補記','備註未儲存');
   assert(db.schedules[0].coachId==='c2','教練未更新');
   assert(db.schedules[0].date===old.date&&db.schedules[0].time===old.time,'原時間被改動');
  });
- await test('既有課程仍不可改成另一個已過期時段',async()=>{
+ await test('既有課程改成另一個已過期時段需確認後才可儲存',async()=>{
   const old=lesson('old',{date:addDaysIso(today(),-1)});db.schedules=[old];
   const form=edit(old);form.elements.time.options[8].disabled=false;form.elements.time.value='11:00';
-  form.requestSubmit();await settle();assert(db.schedules[0].time==='10:00','過期改期不應成功');
+  let accept=false;window.confirm=msg=>{prompts.push(msg);return accept};
+  form.requestSubmit();await settle();
+  assert(prompts.length===1&&prompts[0]==='所選日期或時間已經過去，是否仍要加入課程？','過期改期應跳出確認詢問');
+  assert(db.schedules[0].time==='10:00','取消過期改期不應成功');
+  accept=true;
+  form.requestSubmit();await settle();
+  assert(db.schedules[0].time==='11:00','確認後應允許過期改期');
  });
  await test('切換頁籤與重新渲染保留表單、學生及育樂營日期設定',()=>{
   click('selectCreateMode');
@@ -1478,6 +1490,51 @@
    assert(requestedModel==='gemini-3.5-flash-lite','摘要沒有使用 Gemini 3.5 Flash-Lite：'+requestedModel);
    assert($('featureSummary').textContent.includes('週視圖依教練篩選'),'沒有顯示 AI 摘要');
   }finally{window.fetch=fetchBefore}
+ });
+ await test('行事曆新增、編輯與移動至過往日期皆需跳出確認詢問',async()=>{
+  const pastDate=addDaysIso(today(),-2),futureDate=addDaysIso(today(),1);
+  let accept=false;
+  const asked=[];
+  window.confirm=msg=>{asked.push(msg);return accept};
+  calendarDate=pastDate;calendarView='week';render();
+  const pastSlot=$('content').querySelector('.weekDayLane[data-date="'+pastDate+'"] .weekHourSlot[data-time="13:00"]');
+  assert(pastSlot,'找不到過去日期的週檢視時段格');
+  pastSlot.click();
+  assert(asked.length===1&&asked[0]==='所選日期或時間已經過去，是否仍要加入課程？'&&$('overlay').hidden,'行事曆點擊過去時段格取消時不應開啟新增視窗');
+  accept=true;
+  pastSlot.click();
+  assert(asked.length===2&&!$('overlay').hidden,'行事曆點擊過去時段格確認後應開啟新增視窗');
+  const createForm=$('dialogBody').querySelector('form');
+  addParticipant(createForm,db.students[0]);
+  createForm.requestSubmit();await settle();
+  assert(asked.length===2&&db.schedules.length===1&&db.schedules[0].date===pastDate,'已於行事曆確認過後送出不應重複詢問');
+  const future=lesson('fut',{date:futureDate,time:'10:00'});
+  db.schedules=[future];
+  const editForm=edit(future);
+  editForm.elements.date.closest('.pickerWrap').querySelector('[data-picker-open]').click();
+  const pastDayBtn=$('pickerBody').querySelector('[data-picker-date="'+pastDate+'"]');
+  assert(pastDayBtn&&!pastDayBtn.disabled,'編輯課程時過往日期應可點選');
+  accept=false;
+  pastDayBtn.click();
+  assert(asked.length===3&&asked[2]==='所選日期或時間已經過去，是否仍要加入課程？'&&editForm.elements.date.value===futureDate,'編輯選取過往日期取消時應維持原日期');
+  accept=true;
+  pastDayBtn.click();
+  assert(asked.length===4&&editForm.elements.date.value===pastDate&&!activePicker,'編輯選取過往日期確認後應套用日期');
+  editForm.requestSubmit();await settle();
+  assert(asked.length===4&&db.schedules[0].date===pastDate,'編輯確認過往日期後應儲存且不重複詢問');
+  closeModal();
+  const moveLesson=lesson('mv',{date:futureDate,time:'10:00'});
+  db.schedules=[moveLesson];
+  accept=false;
+  await commitLessonMove('mv',pastDate,'11:00');
+  assert(asked.length===5&&asked[4]==='所選日期或時間已經過去，是否仍要加入課程？','移動課程至過往日期應跳出確認詢問');
+  assert(db.schedules[0].date===futureDate&&db.schedules[0].time==='10:00','取消移動至過往日期時應維持原日期與時間');
+  accept=true;
+  await commitLessonMove('mv',pastDate,'11:00');
+  assert(asked.length===6&&db.schedules[0].date===pastDate&&db.schedules[0].time==='11:00','確認移動至過往日期後應更新日期與時間');
+  accept=false;
+  await commitLessonMove('mv',futureDate,'12:00');
+  assert(asked.length===7&&asked[6]==='所選日期或時間已經過去，是否仍要加入課程？'&&db.schedules[0].date===pastDate,'移動過往日期課程時取消不應變更');
  });
  const ok=results.every(line=>line.startsWith('PASS'));
  cloud=null;cloudUser=null;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();closeModal();aiDraft='';aiMessages=[];
