@@ -131,7 +131,6 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
     uid:d.id,
     canEdit:v.canEdit===true,
     admin:v.admin===true,
-    privateSuggestions:v.privateSuggestions===true,
     label:String(v.label||''),
     email:String(v.email||'')
    };
@@ -141,13 +140,12 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    return (a.label||a.email||a.uid).localeCompare(b.label||b.email||b.uid,'zh-Hant');
   });
  }
- async function saveMemberPermission({uid,canEdit=false,admin=false,privateSuggestions=false,label='',email=''}={}){
+ async function saveMemberPermission({uid,canEdit=false,admin=false,label='',email=''}={}){
   const cleanUid=cleanMemberUid(uid);
   const payload={
    member:true,
    canEdit:canEdit===true,
    admin:admin===true,
-   privateSuggestions:privateSuggestions===true,
    label:String(label||'').trim().slice(0,80),
    email:String(email||'').trim().slice(0,200)
   };
@@ -183,7 +181,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    const meta=metadata(metaSnap);
    if(meta.schemaVersion!==2){
     cache=null;
-    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,privateSuggestions:member.data()?.privateSuggestions===true,legacy:true};
+    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:true};
    }
    if(typeof meta.generation!=='string'||!Array.isArray(meta.students)||!Array.isArray(meta.coaches))throw Error('共用資料格式無效。');
    const incremental=cache?.uid===uid&&cache.generation===meta.generation&&cache.revision<=meta.revision;
@@ -200,7 +198,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    applyRows(rows,fetched,meta.revision);
    const records=validate({students:meta.students,coaches:meta.coaches,schedules:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))});
    cache={uid,generation:meta.generation,revision:meta.revision,rows};
-   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,privateSuggestions:member.data()?.privateSuggestions===true,legacy:false};
+   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:false};
   }
   throw Error('共用資料正在更新，請稍後再試。');
  }

@@ -203,10 +203,13 @@ export async function runCloudStoreTests(createStore, realRecords=null){
  await test('Feature suggestions are stored trimmed and listed newest first',async()=>{
   const env=backend({}),client=store(env);
   await client.submitFeatureSuggestion({text:'  希望週視圖可篩選教練  ',uid:'editor',email:'coach@example.test'});
+  await client.submitFeatureSuggestion({text:'管理員內部建議',uid:'owner',email:'owner@example.test',private:true});
   const saved=[...env.docs.entries()].filter(([path])=>path.startsWith('featureSuggestions/'));
-  assert(saved.length===1&&saved[0][1].text==='希望週視圖可篩選教練'&&saved[0][1].uid==='editor'&&saved[0][1].private===false,'suggestion was not stored');
+  const publicSaved=saved.find(([,row])=>row.text==='希望週視圖可篩選教練'),privateSaved=saved.find(([,row])=>row.text==='管理員內部建議');
+  assert(saved.length===2&&publicSaved?.[1].uid==='editor'&&publicSaved[1].private===false&&privateSaved?.[1].private===true,'suggestion was not stored');
   env.docs.set('featureSuggestions/older',{text:'舊建議',uid:'editor',email:'coach@example.test',private:false,at:new Date('2027-01-01T08:00:00')});
-  env.docs.set(saved[0][0],{...saved[0][1],at:new Date('2027-01-02T08:00:00')});
+  env.docs.set(publicSaved[0],{...publicSaved[1],at:new Date('2027-01-02T08:00:00')});
+  env.docs.delete(privateSaved[0]);
   const rows=await client.listFeatureSuggestions({uid:'owner',seePrivate:true});
   assert(rows.length===2&&rows[0].text==='希望週視圖可篩選教練'&&rows[1].text==='舊建議','suggestions were not listed newest first');
   env.docs.set('featureSuggestions/other',{text:'別人的建議',uid:'other',email:'other@example.test',private:false,at:new Date('2027-01-03T08:00:00')});
@@ -226,11 +229,11 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   }),client=store(env);
   const initialList=await client.listMembers();
   assert(initialList.length===2&&initialList[0].uid==='owner'&&initialList[0].admin===true&&initialList[1].uid==='coach1'&&initialList[1].canEdit===false,'members were not listed or sorted');
-  await client.saveMemberPermission({uid:'coach1',canEdit:true,privateSuggestions:true,admin:false,label:'王教練（主訓）',email:'coach1@example.test'});
+  await client.saveMemberPermission({uid:'coach1',canEdit:true,admin:false,label:'王教練（主訓）',email:'coach1@example.test'});
   await client.saveMemberPermission({uid:'new-uid',canEdit:false,label:'新助教',email:'ta@example.test'});
   const updated=await client.listMembers();
   const coach=updated.find(m=>m.uid==='coach1'),added=updated.find(m=>m.uid==='new-uid');
-  assert(updated.length===3&&coach?.canEdit===true&&coach?.privateSuggestions===true&&coach?.label==='王教練（主訓）','member update failed');
+  assert(updated.length===3&&coach?.canEdit===true&&coach?.label==='王教練（主訓）'&&!('privateSuggestions' in (env.docs.get('schedulerMembers/coach1')||{})),'member update failed');
   assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false&&env.docs.get('schedulerMembers/new-uid')?.member===true,'member creation failed');
   await client.deleteMemberPermission('new-uid');
   const afterDelete=await client.listMembers();

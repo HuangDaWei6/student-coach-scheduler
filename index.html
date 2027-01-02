@@ -1249,7 +1249,7 @@ let database=null,useDatabase=false,saving=false,localAvailable=true,revision=0;
 let recordKey=KEY;
 const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
-let cloudCanEdit=false,cloudAdmin=false,cloudPrivateSuggestions=false;
+let cloudCanEdit=false,cloudAdmin=false;
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','exportCoachHoursPick','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
@@ -1337,7 +1337,6 @@ function clearCloudWorkspace(){
  cloudRevision=null;
  cloudCanEdit=false;
  cloudAdmin=false;
- cloudPrivateSuggestions=false;
  $('cloudFeedback').hidden=true;
  $('cloudAdmin').hidden=true;
  cloudOutdated=false;
@@ -1631,10 +1630,9 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   const cloudResult=await cloudPromise;
   if(cloudRead!==request||saving)return;
   if(!cloudResult.ok)throw cloudResult.err;
-  const {data,editable,admin=false,privateSuggestions=false,legacy=false}=cloudResult.value;
+  const {data,editable,admin=false,legacy=false}=cloudResult.value;
   if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
-  cloudPrivateSuggestions=privateSuggestions===true;
   $('cloudFeedback').hidden=!cloudUser;
   $('cloudAdmin').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
@@ -1759,7 +1757,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=14');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=15');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1775,8 +1773,8 @@ async function initializeCloud(config){
   reset:()=>store.reset(),
   email:()=>auth.currentUser?.email||'',
   listAuditLogs:options=>store.listAuditLogs(options),
-  submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||'',private:cloudPrivateSuggestions}),
-  listFeatureSuggestions:()=>store.listFeatureSuggestions({uid:cloudUser,seePrivate:cloudPrivateSuggestions}),
+  submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||'',private:cloudAdmin}),
+  listFeatureSuggestions:()=>store.listFeatureSuggestions({uid:cloudUser,seePrivate:cloudAdmin}),
   deleteFeatureSuggestions:ids=>store.deleteFeatureSuggestions(ids),
   listMembers:()=>store.listMembers(),
   saveMemberPermission:member=>store.saveMemberPermission(member),
@@ -6647,21 +6645,18 @@ function openAdminPanel(){
 function permLegendHtml(){
  return `<div class="permLegend">
   <div><strong>可編輯排課</strong><small>勾選後才能新增、修改、刪除排課與名單。不勾選就是唯讀，仍可看資料並用 AI 查詢。</small></div>
-  <div><strong>私密功能建議</strong><small>這個帳號送出的建議只有本人看得到。一般成員不要勾。</small></div>
-  <div><strong>管理員</strong><small>可進入後台、查看操作紀錄、管理權限。不會自動變成可編輯。</small></div>
+  <div><strong>管理員</strong><small>可進入後台、查看操作紀錄、管理權限。管理員送出的建議只有管理員看得到。不會自動變成可編輯。</small></div>
  </div>`;
 }
 function memberRoleText(row){
  const bits=[row.canEdit?'可改排課':'只能看，可用 AI 查詢'];
- if(row.admin)bits.push('可進後台');
- if(row.privateSuggestions)bits.push('建議僅本人可見');
+ if(row.admin)bits.push('可進後台','建議僅管理員可見');
  else bits.push('可看公開建議');
  return bits.join(' · ');
 }
 function memberPermissionChecksHtml(row={},self=false){
  return `<div class="permChecks">
   <label><input type="checkbox" name="canEdit"${row.canEdit?' checked':''}><span>可編輯排課</span></label>
-  <label><input type="checkbox" name="privateSuggestions"${row.privateSuggestions?' checked':''}><span>私密功能建議</span></label>
   <label title="${self?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${self?' disabled':''}><span>管理員</span></label>
  </div>`;
 }
@@ -6683,7 +6678,6 @@ function memberPermissionCardHtml(row){
     ${isSelf?'<span class="permBadge self">目前帳號</span>':''}
     ${row.admin?'<span class="permBadge admin">管理員</span>':''}
     <span class="permBadge${row.canEdit?' edit':''}">${row.canEdit?'可編輯':'唯讀'}</span>
-    ${row.privateSuggestions?'<span class="permBadge">私密建議</span>':''}
    </div>
   </div>
   <p class="permRole">${e(memberRoleText(row))}</p>
@@ -6772,7 +6766,7 @@ function openPermissionsPanel(){
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。三個權限都不勾時，對方只能看、不能改。</p>
+   <p class="permLead">先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
    <div class="permMetaGrid">
     <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫教練名稱"></label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
@@ -6799,7 +6793,6 @@ async function saveMemberPermissionForm(form){
    label:data.get('label')||'',
    email:data.get('email')||'',
    canEdit,
-   privateSuggestions:data.has('privateSuggestions'),
    admin
   });
   toast('已儲存權限。');
@@ -6826,7 +6819,6 @@ async function addMemberPermissionForm(form){
    label:data.get('label')||'',
    email:data.get('email')||'',
    canEdit,
-   privateSuggestions:data.has('privateSuggestions'),
    admin
   });
   form.reset();
