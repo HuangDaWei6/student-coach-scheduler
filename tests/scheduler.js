@@ -1287,7 +1287,11 @@
   const feedbackPanel=$('dialogBody').querySelector('.featureFeedback');
   assert($('dialogTitle').textContent==='功能建議'&&feedbackPanel?.querySelector('form[data-feature-feedback]'),'沒有開啟功能建議');
   assert(parseFloat(getComputedStyle(feedbackPanel).paddingLeft)>=16,'功能建議面板太靠近外框');
-  assert(!$('dialogBody').querySelector('[data-act="openFeatureAdmin"]')&&!$('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]')&&!$('dialogBody').querySelector('[data-feature-suggestion]'),'一般成員不應看到刪除建議');
+  assert($('dialogBody').querySelector('[data-act="openFeatureAdmin"]')&&!$('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]')&&!$('dialogBody').querySelector('[data-act="summarizeFeatureSuggestions"]'),'一般成員應能查看建議，但不應看到刪除或摘要');
+  $('dialogBody').querySelector('[data-act="openFeatureAdmin"]').click();
+  await settle();
+  assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('featureSuggestionList').textContent.includes('畫面乾淨'),'一般成員沒有看到原始建議');
+  assert(!$('dialogBody').querySelector('[data-feature-suggestion]')&&!$('dialogBody').querySelector('[data-act="deleteAllFeatureSuggestions"]'),'一般成員不應看到刪除建議');
   const form=$('dialogBody').querySelector('form');
   const field=form.elements.text;
   field.value='第一行';

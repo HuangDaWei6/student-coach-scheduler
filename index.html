@@ -6424,7 +6424,7 @@ function insertFeatureFeedbackNewline(field){
 }
 function openFeatureFeedback(){
  if(!cloud||!cloudUser||!cloud.submitFeatureSuggestion){toast('請先登入共用排課帳號後再提出建議。');return}
- openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button><button class="btn danger" type="button" data-act="deleteSelectedFeatureSuggestions">刪除勾選</button><button class="btn danger" type="button" data-act="deleteAllFeatureSuggestions">全部刪除</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':'')+'</div>',null,true);
+ openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button><button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button></div></form><p id="featureFeedbackStatus" class="hint" role="status"></p><section id="featureAdminPanel" hidden>'+(cloudAdmin?'<div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button><button class="btn danger" type="button" data-act="deleteSelectedFeatureSuggestions">刪除勾選</button><button class="btn danger" type="button" data-act="deleteAllFeatureSuggestions">全部刪除</button></div><div id="featureSummary" class="hint" hidden></div>':'')+'<div id="featureSuggestionList"></div></section></div>',null,true);
 }
 async function submitFeatureFeedback(form){
  const field=form.elements.namedItem('text'),text=String(field?.value||'').trim();
@@ -6441,14 +6441,14 @@ async function submitFeatureFeedback(form){
  }finally{form.inert=false}
 }
 async function openFeatureAdmin(){
- if(!cloudAdmin||!cloud?.listFeatureSuggestions){toast('只有管理員可以查看建議。');return}
+ if(!cloudUser||!cloud?.listFeatureSuggestions){toast('請先登入共用排課帳號後再查看建議。');return}
  const panel=$('featureAdminPanel'),list=$('featureSuggestionList');
  if(!panel||!list)return;
  panel.hidden=false;
  list.textContent='載入中…';
  try{
   const rows=await cloud.listFeatureSuggestions();
-  list.innerHTML=rows.length?rows.map(row=>'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
+  list.innerHTML=rows.length?rows.map(row=>cloudAdmin?'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>':'<article class="featureSuggestion"><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
  }catch(err){
   list.textContent=err?.code==='permission-denied'?'沒有查看建議的權限。':'無法載入建議，請稍後再試。';
  }

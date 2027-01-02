@@ -69,7 +69,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.get('email', '')
         && request.resource.data.at == request.time;
-      allow read: if isAdmin();
+      allow read: if isMember();
       allow update: if false;
       allow delete: if isAdmin();
     }
