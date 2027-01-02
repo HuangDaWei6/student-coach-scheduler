@@ -11,8 +11,8 @@
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
-  calendarView='month';calendarDate=today();calendarFullscreen=false;
-  clearWeekDrag();weekDragSuppressClickUntil=0;
+  calendarView='month';calendarDate=today();calendarFullscreen=false;dayShowIdleCoaches=false;
+  clearCalendarDrag();calendarDragSuppressClickUntil=0;
   aiDraft='';aiMessages=[];aiModelOverride='';aiPanelExpanded=false;prompts=[];window.confirm=message=>{prompts.push(message);return true};
   $('workspace').hidden=false;render();
  }
@@ -910,28 +910,88 @@
   lane.getBoundingClientRect=()=>({top:0,left:0,right:100,bottom:600,width:100,height:600,x:0,y:0,toJSON(){}});
   slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:285}));
-  const ghost=lane.querySelector('.weekDragGhost');
+  const ghost=lane.querySelector('.calendarDragGhost');
   assert(ghost&&ghost.textContent.includes('13:00–15:00'),'拖曳時應顯示起訖時間預覽');
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:285}));
-  assert(!lane.querySelector('.weekDragGhost'),'放開滑鼠後應清除預覽框');
+  assert(!lane.querySelector('.calendarDragGhost'),'放開滑鼠後應清除預覽框');
   const form=$('dialogBody').querySelector('form');
   assert(!$('overlay').hidden&&form.elements.mode.value==='personal','拖曳放開應開啟預設個教課新增視窗');
   assert(form.elements.date.value===date,'拖曳應帶入日期');
   assert(form.elements.time.value==='13:00','拖曳應帶入開始時間 13:00');
   assert(form.elements.durationMinutes.value==='120','13:00 拖到 15:00 應帶入 120 分鐘（2 小時）');
   closeModal();
-  weekDragSuppressClickUntil=0;
+  calendarDragSuppressClickUntil=0;
   slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:560}));
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:560}));
   assert($('dialogBody').querySelector('form').elements.durationMinutes.value==='240','拖曳超過 4 小時應自動夾在最大時數 240 分鐘');
   closeModal();
-  weekDragSuppressClickUntil=0;
+  calendarDragSuppressClickUntil=0;
   slot13.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:50,clientY:210}));
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:50,clientY:260}));
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:50,clientY:260}));
-  assert($('overlay').hidden&&!lane.querySelector('.weekDragGhost'),'按 Escape 應取消拖曳不開視窗');
+  assert($('overlay').hidden&&!lane.querySelector('.calendarDragGhost'),'按 Escape 應取消拖曳不開視窗');
+ });
+ await test('日檢視拖曳帶入日期、起始時間、時數與起始欄的教練',()=>{
+  const date=addDaysIso(today(),-3);
+  calendarDate=date;calendarView='day';dayShowIdleCoaches=true;render();
+  const slot=(coach,time)=>$('content').querySelector('.dayHourSlot[data-coach-id="'+coach+'"][data-time="'+time+'"]');
+  const mouse=(target,event,x,y,buttons)=>target.dispatchEvent(new MouseEvent(event,{bubbles:true,button:0,buttons,clientX:x,clientY:y}));
+  const first=slot('c2','13:00'),last=slot('c1','15:00');
+  assert(first&&last,'日檢視應有各教練的半小時格');
+  const lane=first.closest('.dayCoachLane');
+  const start=first.getBoundingClientRect(),end=last.getBoundingClientRect();
+  const x=start.left+start.width/2,endX=end.left+end.width/2;
+  mouse(first,'mousedown',x,start.top+1,1);
+  mouse(last,'mousemove',endX,end.top+1,1);
+  const ghost=lane.querySelector('.calendarDragGhost');
+  assert(ghost?.textContent.includes('13:00–15:00')&&ghost.textContent.includes('2 小時'),'預覽應對齊半小時邊界，並留在原本教練欄');
+  mouse(last,'mouseup',endX,end.top+1,0);
+  mouse(last,'click',endX,end.top+1,0);
+  const form=()=>$('dialogBody').querySelector('form');
+  const checkDraft=()=>{
+   const fields=form()?.elements;
+   assert(!$('overlay').hidden&&$('dialogTitle').textContent==='新增課程','放開應開啟新增課程');
+   assert(fields.date.value===date&&fields.time.value==='13:00'&&fields.durationMinutes.value==='120','應帶入日期、13:00 和 120 分鐘');
+   assert(fields.coachId.value==='c2'&&fields.coachId.selectedOptions[0].textContent==='測試教練乙','應預選起始欄的教練姓名');
+  };
+  assert(!lane.querySelector('.calendarDragGhost'),'完成拖曳應移除預覽');
+  checkDraft();
+  form().querySelector('[data-mode="group"]').click();
+  checkDraft();
+  closeModal();
+  assert(!allowBackfill,'關閉視窗後應重設補登旗標');
+
+  const later=slot('c2','15:00');
+  mouse(later,'mousedown',x,end.top+1,1);
+  mouse(first,'mousemove',x,start.top+1,1);
+  mouse(first,'mouseup',x,start.top+1,0);
+  mouse(first,'click',x,start.top+1,0);
+  checkDraft();
+  closeModal();
+  mouse(first,'mousedown',x,start.top+1,1);
+  mouse(first,'mousemove',x,start.top+12,1);
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  mouse(first,'mouseup',x,start.top+12,0);
+  mouse(first,'click',x,start.top+12,0);
+  assert($('overlay').hidden&&!lane.querySelector('.calendarDragGhost'),'Escape 應取消拖曳，放開也不應開啟表單');
+ });
+ await test('日檢視可以點空堂新增，既有課程仍開啟明細',()=>{
+  const date=addDaysIso(today(),3);
+  db.schedules=[lesson('assigned',{date}),lesson('pending',{date,coachId:'',coachName:''})];
+  calendarDate=date;calendarView='day';render();
+  for(const coachId of ['c1','']){
+   const slot=$('content').querySelector('.dayHourSlot[data-coach-id="'+coachId+'"][data-time="11:00"]');
+   assert(slot,'找不到空堂時間格');
+   slot.click();
+   const fields=$('dialogBody').querySelector('form')?.elements;
+   assert(fields?.date.value===date&&fields.time.value==='11:00'&&fields.coachId.value===coachId,'教練欄應預選教練，待確認欄應留白');
+   closeModal();
+  }
+  const block=$('content').querySelector('.dayLessonBlock[data-id="assigned"]');
+  block.click();
+  assert(!$('overlay').hidden&&$('dialogTitle').textContent!=='新增課程','既有課程應開啟明細');
  });
  await test('Arrow keys move the calendar to the previous or next period',()=>{
   const press=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));

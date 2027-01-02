@@ -505,18 +505,18 @@ body.calFullscreenLock{overflow:hidden}
 .day[data-act="createFromCalendar"]{cursor:pointer}
 .day[data-act="createFromCalendar"]:hover{background:#f3f1ff}
 .day.outside[data-act="createFromCalendar"]:hover{background:#eceef8}
-.weekHourSlot{position:absolute;left:0;right:0;z-index:2;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
-.weekHourSlot::after{content:"";position:absolute;inset:3px 3px 2px;border-radius:5px;background:transparent;transition:background .12s ease,box-shadow .12s ease}
-.weekHourSlot:hover:enabled{filter:none}
-.weekHourSlot:hover:enabled::after{background:#f0edff;box-shadow:inset 0 0 0 1px #c7bff6}
-.weekHourSlot:focus-visible{outline:none}
-.weekHourSlot:focus-visible::after{background:#f0edff;box-shadow:inset 0 0 0 2px #8c81e6}
-body.weekDragging{user-select:none;cursor:ns-resize}
-body.weekDragging .weekHourSlot{cursor:ns-resize}
-body.weekDragging .weekHourSlot:hover:enabled::after{background:transparent;box-shadow:none}
-.weekDragGhost{position:absolute;left:3px;right:3px;z-index:6;pointer-events:none;border-radius:6px;background:#584bcc22;border:1.5px solid #584bcc;box-shadow:0 4px 12px #584bcc26;padding:4px 6px;display:flex;flex-direction:column;gap:1px;overflow:hidden;color:#352b91}
-.weekDragGhost strong{font-size:11px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
-.weekDragGhost span{font-size:10px;font-weight:600;color:#4f44b8;line-height:1.2;white-space:nowrap}
+:is(.weekHourSlot,.dayHourSlot){position:absolute;left:0;right:0;z-index:2;border:0;padding:0;margin:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none}
+:is(.weekHourSlot,.dayHourSlot)::after{content:"";position:absolute;inset:3px 3px 2px;border-radius:5px;background:transparent;transition:background .12s ease,box-shadow .12s ease}
+:is(.weekHourSlot,.dayHourSlot):hover:enabled{filter:none}
+:is(.weekHourSlot,.dayHourSlot):hover:enabled::after{background:#f0edff;box-shadow:inset 0 0 0 1px #c7bff6}
+:is(.weekHourSlot,.dayHourSlot):focus-visible{outline:none}
+:is(.weekHourSlot,.dayHourSlot):focus-visible::after{background:#f0edff;box-shadow:inset 0 0 0 2px #8c81e6}
+body.calendarDragging{user-select:none;cursor:ns-resize}
+body.calendarDragging :is(.weekHourSlot,.dayHourSlot){cursor:ns-resize}
+body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{background:transparent;box-shadow:none}
+.calendarDragGhost{position:absolute;left:3px;right:3px;z-index:6;pointer-events:none;border-radius:6px;background:#584bcc22;border:1.5px solid #584bcc;box-shadow:0 4px 12px #584bcc26;padding:4px 6px;display:flex;flex-direction:column;gap:1px;overflow:hidden;color:#352b91}
+.calendarDragGhost strong{font-size:11px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.calendarDragGhost span{font-size:10px;font-weight:600;color:#4f44b8;line-height:1.2;white-space:nowrap}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
 .weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
@@ -2213,10 +2213,10 @@ function snapWeekBoardTime(lane,clientY){
  minutes=Math.max(7*60,Math.min(23*60+30,minutes));
  return pad(Math.floor(minutes/60))+':'+pad(minutes%60);
 }
-function openCreateFromCalendar(date,time='',durationMinutes=null,restoreSlotFocus=false){
+function openCreateFromCalendar(date,time='',durationMinutes=null,restoreSlotFocus=false,coachId=''){
  if(!canEdit()||!validDate(date))return;
- if(!restoreSlotFocus&&document.activeElement?.matches?.('.weekHourSlot'))document.activeElement.blur();
- const draft={date};
+ if(!restoreSlotFocus&&document.activeElement?.matches?.('.weekHourSlot,.dayHourSlot'))document.activeElement.blur();
+ const draft={date,coachId};
  if(validLessonTime(time)){
   draft.time=time;
   if(!selectableLessonTime(date,time))allowBackfill=true;
@@ -5272,6 +5272,19 @@ function layoutCoachLaneBlocks(items){
  flush();
  return placed;
 }
+function renderCalendarSlots(date,startHour,endHour,hourH,coach=null){
+ if(!canEdit())return '';
+ const kind=coach?'dayHourSlot':'weekHourSlot';
+ const coachAttr=coach?' data-coach-id="'+e(coach.id)+'"':'';
+ const label=dateLabel(new Date(date+'T12:00:00'))+(coach?' '+coach.name:'');
+ let html='';
+ for(let m=(coach?Math.max(7,startHour):startHour)*60;m<endHour*60;m+=30){
+  const time=pad(Math.floor(m/60))+':'+pad(m%60);
+  const top=(m-startHour*60)/60*hourH;
+  html+='<button type="button" class="'+kind+'" data-act="createFromCalendar" data-date="'+e(date)+'" data-time="'+time+'"'+coachAttr+' style="top:'+top+'px;height:'+hourH/2+'px" title="點擊或拖曳新增 '+time+' 課程" aria-label="新增 '+e(label+' '+time)+' 課程"></button>';
+ }
+ return html;
+}
 function renderDailyBoard(rows,dateStr,showType,colors){
  const now=new Date(),todayStr=iso(now),isToday=dateStr===todayStr;
  const nowMin=now.getHours()*60+now.getMinutes();
@@ -5389,10 +5402,10 @@ function renderDailyBoard(rows,dateStr,showType,colors){
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
   }).join('');
-  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+laneGridHtml+blocks+nowLineHtml+'</div>';
+  return '<div class="dayCoachLane'+(liveCol?' isLiveCol':'')+'">'+laneGridHtml+renderCalendarSlots(dateStr,startHour,endHour,hourH,col)+blocks+nowLineHtml+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程日檢視"><div class="calendar daily"><div class="dailyBoard">'+nowBar+untimedBar+
-  '<div class="dayBoardScroll"><div class="dayBoardInner" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px">'+headsHtml+
+  '<div class="dayBoardScroll"><div class="dayBoardInner" data-start-hour="'+startHour+'" data-end-hour="'+endHour+'" style="--cols:'+cols.length+';--hour-h:'+hourH+'px;--total-h:'+totalH+'px">'+headsHtml+
   '<div class="dayTimeAxis">'+ticksHtml+nowTagHtml+'</div>'+lanesHtml+
   '</div></div></div></div></div>';
 }
@@ -5532,16 +5545,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
   }).join('');
   const nowLine=isToday&&nowMin>=startHour*60&&nowMin<=endHour*60
    ?'<div class="weekNowLine" style="top:'+(((nowMin-startHour*60)/60)*hourH)+'px"></div>':'';
-  let slotsHtml='';
-  if(canEdit()){
-   const slotH=hourH/2;
-   for(let m=startHour*60;m<endHour*60;m+=30){
-    const t=pad(Math.floor(m/60))+':'+pad(m%60);
-    const top=((m-startHour*60)/60)*hourH;
-    slotsHtml+='<button type="button" class="weekHourSlot" data-act="createFromCalendar" data-date="'+e(key)+'" data-time="'+t+'" style="top:'+top+'px;height:'+slotH+'px" title="點擊或往下拖曳新增 '+t+' 課程" aria-label="新增 '+dateLabel(date)+' '+t+' 課程"></button>';
-   }
-  }
-  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'" data-date="'+e(key)+'">'+laneGridHtml+slotsHtml+blocksHtml+nowLine+'</div>';
+  return '<div class="weekDayLane'+(weekend?' weekend':'')+(isToday?' isToday':'')+'" data-date="'+e(key)+'">'+laneGridHtml+renderCalendarSlots(key,startHour,endHour,hourH)+blocksHtml+nowLine+'</div>';
  }).join('');
  return '<div class="scroll" tabindex="0" aria-label="課程週檢視"><div class="calendar weekTimeline"><div class="weekBoard"><div class="weekBoardScroll">'+headsHtml+untimedHtml+
   '<div class="weekBoardGrid" data-start-hour="'+startHour+'" data-end-hour="'+endHour+'" style="--hour-h:'+hourH+'px;--total-h:'+totalH+'px"><div class="weekTimeAxis">'+ticksHtml+'</div>'+lanesHtml+'</div>'+
@@ -6881,7 +6885,7 @@ function isCalendarTypingTarget(el){
 }
 function calendarHotkeyBlocked(ev){
  if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.isComposing)return true;
- if(weekDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return true;
+ if(calendarDrag||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return true;
  if(isCalendarTypingTarget(ev.target)||isCalendarTypingTarget(document.activeElement))return true;
  return false;
 }
@@ -6950,11 +6954,11 @@ document.addEventListener('touchend',ev=>{
  stepCalendarPeriod(dx<0?1:-1);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{calSwipe=null},{passive:true});
-let weekDrag=null,weekDragSuppressClickUntil=0;
+let calendarDrag=null,calendarDragSuppressClickUntil=0;
 function formatDragMin(m){
  return (m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60);
 }
-function computeWeekDragRange(drag,clientY){
+function computeCalendarDragRange(drag,clientY){
  const rect=drag.lane.getBoundingClientRect();
  const totalH=rect.height||(drag.endHour-drag.startHour)*drag.hourH;
  const y=Math.max(0,Math.min(totalH-1,clientY-rect.top));
@@ -6962,6 +6966,17 @@ function computeWeekDragRange(drag,clientY){
  const idx=Math.floor(y/slotH);
  const minStart=Math.max(7*60,drag.startHour*60);
  const maxStart=Math.min(23*60+30,drag.endHour*60-30);
+ if(drag.isDay){
+  // Snap the release to a time boundary (e.g. 15:00 ends at 15:00).
+  const endBoundary=Math.min(1440,drag.endHour*60);
+  const release=Math.max(minStart,Math.min(endBoundary,drag.startHour*60+Math.round(y/slotH)*30));
+  const anchor=drag.anchorMin;
+  if(release<anchor){
+   const startMin=Math.max(minStart,anchor-Math.min(durationRange.max,Math.max(durationRange.min,anchor-release)));
+   return {startMin,endMin:Math.max(anchor,startMin+durationRange.min)};
+  }
+  return {startMin:anchor,endMin:anchor+Math.min(durationRange.max,Math.max(durationRange.min,release-anchor))};
+ }
  const hoverStart=Math.max(minStart,Math.min(maxStart,drag.startHour*60+idx*30));
  let startMin,endMin;
  if(hoverStart>=drag.anchorMin){
@@ -6977,10 +6992,10 @@ function computeWeekDragRange(drag,clientY){
  }
  return {startMin,endMin};
 }
-function updateWeekDragGhost(drag){
+function updateCalendarDragGhost(drag){
  if(!drag.ghost){
   drag.ghost=document.createElement('div');
-  drag.ghost.className='weekDragGhost';
+  drag.ghost.className='calendarDragGhost';
   drag.lane.append(drag.ghost);
  }
  const totalH=(drag.endHour-drag.startHour)*drag.hourH;
@@ -6992,62 +7007,72 @@ function updateWeekDragGhost(drag){
  drag.ghost.style.height=height+'px';
  drag.ghost.innerHTML='<strong>'+formatDragMin(drag.startMin)+'–'+formatDragMin(drag.endMin)+'</strong><span>'+durationLabel(dur)+'</span>';
 }
-function clearWeekDrag(){
- if(!weekDrag)return;
- weekDrag.ghost?.remove();
- weekDrag=null;
- document.body.classList.remove('weekDragging');
+function clearCalendarDrag(){
+ if(!calendarDrag)return;
+ calendarDrag.ghost?.remove();
+ calendarDrag=null;
+ document.body.classList.remove('calendarDragging');
 }
 document.addEventListener('mousedown',ev=>{
  if(ev.button!==0||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||!canEdit())return;
- const slot=ev.target.closest('.weekHourSlot');
+ const slot=ev.target.closest('.weekHourSlot,.dayHourSlot');
  if(!slot)return;
- const lane=slot.closest('.weekDayLane');
- const grid=lane?.closest('.weekBoardGrid');
- const date=slot.dataset.date,time=slot.dataset.time;
+ const isDay=slot.classList.contains('dayHourSlot');
+ const lane=slot.closest(isDay?'.dayCoachLane':'.weekDayLane');
+ const grid=lane?.closest(isDay?'.dayBoardInner':'.weekBoardGrid');
+ const {date,time,coachId}=slot.dataset;
  if(!lane||!grid||!validDate(date)||!validLessonTime(time))return;
  const startHour=Number(grid.dataset.startHour),endHour=Number(grid.dataset.endHour);
  if(!Number.isFinite(startHour)||!Number.isFinite(endHour))return;
  const hourH=parseFloat(getComputedStyle(grid).getPropertyValue('--hour-h'))||50;
  const [h,m]=time.split(':').map(Number);
  const anchorMin=Math.max(7*60,Math.min(23*60+30,h*60+m));
- weekDrag={lane,date,startHour,endHour,hourH,anchorMin,anchorY:ev.clientY,moved:false,startMin:anchorMin,endMin:anchorMin+durationRange.min,ghost:null};
+ calendarDrag={lane,date,coachId,isDay,startHour,endHour,hourH,anchorMin,anchorY:ev.clientY,moved:false,startMin:anchorMin,endMin:anchorMin+durationRange.min,ghost:null};
 });
 document.addEventListener('mousemove',ev=>{
- if(!weekDrag)return;
- if(!(ev.buttons&1)){clearWeekDrag();return}
- if(!weekDrag.moved){
-  if(Math.abs(ev.clientY-weekDrag.anchorY)<6)return;
-  weekDrag.moved=true;
-  document.body.classList.add('weekDragging');
+ const drag=calendarDrag;
+ if(!drag)return;
+ if(!(ev.buttons&1)||!drag.lane.isConnected){clearCalendarDrag();return}
+ if(drag.cancelled)return;
+ if(!drag.moved){
+  if(Math.abs(ev.clientY-drag.anchorY)<6)return;
+  drag.moved=true;
+  document.body.classList.add('calendarDragging');
  }
  ev.preventDefault();
- const {startMin,endMin}=computeWeekDragRange(weekDrag,ev.clientY);
- weekDrag.startMin=startMin;
- weekDrag.endMin=endMin;
- updateWeekDragGhost(weekDrag);
+ const {startMin,endMin}=computeCalendarDragRange(drag,ev.clientY);
+ drag.startMin=startMin;
+ drag.endMin=endMin;
+ updateCalendarDragGhost(drag);
 });
 document.addEventListener('mouseup',ev=>{
- if(!weekDrag)return;
- const drag=weekDrag;
- clearWeekDrag();
- if(!drag.moved)return;
- const {startMin,endMin}=computeWeekDragRange(drag,ev.clientY);
+ if(!calendarDrag||ev.button!==0)return;
+ const drag=calendarDrag;
+ clearCalendarDrag();
+ if(!drag.moved&&!drag.cancelled)return;
+ calendarDragSuppressClickUntil=Date.now()+250;
+ if(drag.cancelled||!drag.lane.isConnected)return;
+ const {startMin,endMin}=computeCalendarDragRange(drag,ev.clientY);
  const startTime=pad(Math.floor(startMin/60))+':'+pad(startMin%60);
  const dur=Math.max(durationRange.min,Math.min(durationRange.max,endMin-startMin));
- weekDragSuppressClickUntil=Date.now()+250;
- openCreateFromCalendar(drag.date,startTime,dur);
+ openCreateFromCalendar(drag.date,startTime,dur,false,drag.coachId);
 });
-window.addEventListener('blur',clearWeekDrag);
+window.addEventListener('blur',clearCalendarDrag);
 document.addEventListener('click',ev=>{
  const now=Date.now();
- if((now<calSwipeSuppressedUntil||now<weekDragSuppressClickUntil)&&ev.target.closest('#content .scroll')){
-  if(now<weekDragSuppressClickUntil)weekDragSuppressClickUntil=0;
+ if((now<calSwipeSuppressedUntil||now<calendarDragSuppressClickUntil)&&ev.target.closest('#content .scroll')){
+  if(now<calendarDragSuppressClickUntil)calendarDragSuppressClickUntil=0;
   ev.preventDefault();ev.stopImmediatePropagation();return;
  }
 },true);
 document.addEventListener('keydown',ev=>{
- if(weekDrag&&ev.key==='Escape'){ev.preventDefault();clearWeekDrag();return}
+ if(calendarDrag&&ev.key==='Escape'){
+  ev.preventDefault();
+  calendarDrag.cancelled=true;
+  calendarDrag.ghost?.remove();
+  document.body.classList.remove('calendarDragging');
+  return;
+ }
  if(tourActive){
   if(ev.key==='Escape'){ev.preventDefault();endTour({markSeen:true,restoreFocus:true});return}
   if(ev.key==='ArrowRight'){ev.preventDefault();goTourStep(tourStep+1);return}
@@ -7649,7 +7674,7 @@ document.addEventListener('click',ev=>{
  if(act==='createFromCalendar'){
   const date=btn.dataset.date;
   const time=btn.dataset.time||(btn.classList.contains('weekDayLane')?snapWeekBoardTime(btn,ev.clientY):'');
-  openCreateFromCalendar(date,time,null,ev.detail===0);
+  openCreateFromCalendar(date,time,null,ev.detail===0,btn.dataset.coachId);
   return;
  }
  if(act==='openDay'){
