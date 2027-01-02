@@ -15,7 +15,7 @@
 - **授予編輯**。將布林欄位 `canEdit` 設為 `true`。帳號可新增、編輯、刪除排課及名單，也可匯入備份。
 - **收回編輯**。將 `canEdit` 設為 `false` 或移除該欄位。帳號仍可查看共用資料。
 - **移除共用成員**。刪除該 UID 的成員文件。此操作會撤銷透過成員身分取得的讀取權限。
-- **後台（操作紀錄與權限）**。在自己的成員文件新增布林欄位 `admin: true`。只有管理員會在上方工具列看到「後台」按鈕，點擊後可進入「操作紀錄」或「權限」；發布最新 [firestore.rules](firestore.rules) 後，管理員也可直接在網頁的「後台 → 權限」查看成員清單、切換 `canEdit`／`privateSuggestions`／`admin` 或新增與移除成員。`admin` 不會自動授予編輯權，編輯仍取決於 `canEdit`。一般成員不要設定 `admin`。
+- **後台（操作紀錄、權限與功能建議）**。在自己的成員文件新增布林欄位 `admin: true`。只有管理員會在上方工具列看到「後台」按鈕，點擊後可進入「操作紀錄」、「權限」或「功能建議」。發布最新 [firestore.rules](firestore.rules) 後，管理員也可直接在網頁的「後台 → 權限」查看成員清單、切換 `canEdit`／`privateSuggestions`／`admin` 或新增與移除成員。新增成員時三個權限預設都不勾，帳號只能查看資料並用 AI 查詢，不能改排課。`admin` 不會自動授予編輯權，編輯仍取決於 `canEdit`。一般成員不要設定 `admin`。
 - **功能建議**。已登入的共用成員可送出建議，並查看所有公開留言。若成員文件設有 `privateSuggestions: true`，該帳號的留言只有本人看得到，其他人看不到。只有 `admin: true` 的管理員可勾選後刪除或全部刪除建議，並用 Gemini 3.5 Flash-Lite 產生摘要。一般成員不能刪除建議。上線前請發布最新 [firestore.rules](firestore.rules)。
 
 升級既有網站時，先在既有成員文件上為自己及你已授權的人設定 `canEdit: true`，再發布新版 Firestore 規則及網站。只含 `member: true` 的既有成員文件會自動套用唯讀權限。新增一般帳號時，請同時在 Authentication 建立帳號，並在 `schedulerMembers` 建立該 UID 的文件。只有成員及專用備份帳號可讀取共用資料。

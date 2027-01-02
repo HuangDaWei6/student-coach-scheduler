@@ -1536,7 +1536,7 @@
   await commitLessonMove('mv',futureDate,'12:00');
   assert(asked.length===7&&asked[6]==='所選日期或時間已經過去，是否仍要加入課程？'&&db.schedules[0].date===pastDate,'移動過往日期課程時取消不應變更');
  });
- await test('後台按鈕僅管理員可見，內含操作紀錄與權限管理',async()=>{
+ await test('後台按鈕僅管理員可見，內含操作紀錄、權限與功能建議',async()=>{
   const membersMap=new Map([
    ['owner',{uid:'owner',canEdit:true,admin:true,privateSuggestions:false,label:'站長',email:'owner@example.test'}],
    ['coach1',{uid:'coach1',canEdit:false,admin:false,privateSuggestions:false,label:'王教練',email:'coach@example.test'}]
@@ -1547,7 +1547,8 @@
    listAuditLogs:async()=>({rows:[],done:true,cursor:null}),
    listMembers:async()=>[...membersMap.values()],
    saveMemberPermission:async m=>{membersMap.set(m.uid,{...m});return m},
-   deleteMemberPermission:async uid=>{membersMap.delete(uid)}
+   deleteMemberPermission:async uid=>{membersMap.delete(uid)},
+   listFeatureSuggestions:async()=>[{id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'coach@example.test',uid:'coach1',private:false,at:new Date('2027-01-02T12:00:00')}]
   };
   await refreshCloud(true);
   assert($('cloudAdmin').hidden,'一般成員不應看到後台按鈕');
@@ -1556,17 +1557,23 @@
   await refreshCloud(true);
   assert(!$('cloudAdmin').hidden,'管理員應看到後台按鈕');
   openAdminPanel();
-  assert($('adminHub')&&$('dialogBody').querySelector('[data-act="openAdminAudit"]')&&$('dialogBody').querySelector('[data-act="openAdminPermissions"]'),'後台彈窗應包含操作紀錄與權限按鈕');
+  assert($('overlay').querySelector('.dialog').classList.contains('wide')&&$('adminHub')&&$('dialogBody').querySelector('[data-act="openAdminAudit"]')&&$('dialogBody').querySelector('[data-act="openAdminPermissions"]')&&$('dialogBody').querySelector('[data-act="openAdminFeedback"]'),'後台彈窗應包含操作紀錄、權限與功能建議');
   $('dialogBody').querySelector('[data-act="openAdminAudit"]').click();
   await settle();
   assert($('dialogTitle').textContent==='操作紀錄'&&$('dialogBody').querySelector('[data-act="openAdminPanel"]'),'應可從後台進入操作紀錄並提供返回後台');
   $('dialogBody').querySelector('[data-act="openAdminPanel"]').click();
+  $('dialogBody').querySelector('[data-act="openAdminFeedback"]').click();
+  await settle();
+  assert($('dialogTitle').textContent==='功能建議'&&$('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('dialogBody').querySelector('[data-act="openAdminPanel"]'),'應可從後台查看功能建議並返回');
+  $('dialogBody').querySelector('[data-act="openAdminPanel"]').click();
   $('dialogBody').querySelector('[data-act="openAdminPermissions"]').click();
   await settle();
   assert($('dialogTitle').textContent==='權限'&&$('permissionList').querySelectorAll('form[data-member-perm]').length===2,'權限頁應列出成員清單');
+  assert($('dialogBody').textContent.includes('新成員預設只能看資料')&&$('dialogBody').textContent.includes('不勾選就是唯讀')&&$('dialogBody').textContent.includes('只能看，可用 AI 查詢'),'權限頁應說明新成員預設唯讀與各權限用途');
   const ownerForm=$('permissionList').querySelector('form[data-uid="owner"]');
-  assert(ownerForm.elements.admin.disabled&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可移除自己的管理員權限或刪除自己');
+  assert(ownerForm.elements.admin.disabled&&ownerForm.elements.admin.checked&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可移除自己的管理員權限或刪除自己');
   const coachForm=$('permissionList').querySelector('form[data-uid="coach1"]');
+  window.confirm=()=>true;
   coachForm.elements.canEdit.checked=true;
   coachForm.elements.privateSuggestions.checked=true;
   coachForm.elements.label.value='王教練（已授權）';
@@ -1574,13 +1581,22 @@
   await settle();
   assert(membersMap.get('coach1').canEdit===true&&membersMap.get('coach1').privateSuggestions===true&&membersMap.get('coach1').label==='王教練（已授權）','應可透過權限頁更新成員權限');
   const addForm=$('dialogBody').querySelector('form[data-add-member]');
+  assert(!addForm.elements.canEdit.checked&&!addForm.elements.privateSuggestions.checked&&!addForm.elements.admin.checked,'新成員預設應為唯讀，且不勾選其他權限');
+  addForm.elements.uid.value='coach1';
+  addForm.requestSubmit();
+  await settle();
+  assert(membersMap.size===2,'重複 UID 不應再新增成員');
   addForm.elements.uid.value='ta-01';
   addForm.elements.label.value='新助教';
+  addForm.requestSubmit();
+  await settle();
+  assert(membersMap.has('ta-01')&&membersMap.get('ta-01').canEdit===false&&membersMap.get('ta-01').admin===false,'新成員預設應以唯讀加入');
+  addForm.elements.uid.value='ta-02';
+  addForm.elements.label.value='可編輯助教';
   addForm.elements.canEdit.checked=true;
   addForm.requestSubmit();
   await settle();
-  assert(membersMap.has('ta-01')&&membersMap.get('ta-01').canEdit===true,'應可透過權限頁新增成員');
-  window.confirm=()=>true;
+  assert(membersMap.has('ta-02')&&membersMap.get('ta-02').canEdit===true,'應可透過權限頁新增可編輯成員');
   $('permissionList').querySelector('[data-act="deleteMemberPermission"][data-uid="ta-01"]').click();
   await settle();
   assert(!membersMap.has('ta-01'),'應可透過權限頁移除其他成員');

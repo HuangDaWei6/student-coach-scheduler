@@ -231,7 +231,7 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const updated=await client.listMembers();
   const coach=updated.find(m=>m.uid==='coach1'),added=updated.find(m=>m.uid==='new-uid');
   assert(updated.length===3&&coach?.canEdit===true&&coach?.privateSuggestions===true&&coach?.label==='王教練（主訓）','member update failed');
-  assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false,'member creation failed');
+  assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false&&env.docs.get('schedulerMembers/new-uid')?.member===true,'member creation failed');
   await client.deleteMemberPermission('new-uid');
   const afterDelete=await client.listMembers();
   assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');

@@ -31,10 +31,11 @@
 #cloudHelp:hover:enabled{filter:none;background:#eceaff;border-color:transparent;color:#473cc0}
 #cloudAdmin{color:#473cc0}
 #cloudAdmin:hover:enabled{background:#eceaff;color:#3b31a8}
+.dialog.wide:has(.adminHub),.dialog.wide:has(.permPanel),.dialog.wide:has(.featureFeedback){width:min(820px,100%)}
 .adminHub{padding:18px 21px 21px;display:grid;gap:12px}
 .adminHub p{margin:0;font-size:13px;color:#5a627b}
-.adminGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-@media(max-width:560px){.adminGrid{grid-template-columns:1fr}}
+.adminGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.adminGrid{grid-template-columns:1fr}}
 .adminCard{display:grid;gap:8px;text-align:left;padding:15px 16px;border:1px solid #dfe2eb;border-radius:12px;background:#fbfcfe;transition:border-color .15s,background .15s,box-shadow .15s}
 .adminCard:hover:enabled{filter:none;background:#f4f3ff;border-color:#cbc5f6;box-shadow:0 4px 12px #4940b914}
 .adminCardHead{display:flex;align-items:center;gap:9px}
@@ -56,9 +57,15 @@
 .permBadge.self{background:#fff4de;color:#8e5c0a}
 .permMetaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:560px){.permMetaGrid{grid-template-columns:1fr}}
-.permChecks{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:600;color:#2c334a}
-.permChecks label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.permLegend{display:grid;gap:8px;padding:12px 13px;border:1px solid #e4e7f2;border-radius:12px;background:#f7f8fd}
+.permLegend div{display:grid;gap:2px}
+.permLegend strong{font-size:13px;color:#1e233a}
+.permLegend small{font-size:12px;color:#626980;line-height:1.45;font-weight:400}
+.permChecks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.permChecks label{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #e6e8f0;border-radius:9px;background:white;cursor:pointer;font-size:13px;font-weight:600;color:#2c334a}
 .permChecks input{margin:0;accent-color:#5548c8}
+.permLead,.permRole{margin:0;font-size:13px;color:#5a627b;line-height:1.5}
+.permRole{font-size:12px}
 .permCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #eef0f6}
 .permAdd{border:1px dashed #cfd4e4;border-radius:12px;padding:14px;background:#ffffff;display:grid;gap:10px}
 .permAdd h3{margin:0;font-size:14px;color:#1e233a}
@@ -989,7 +996,7 @@ button.aiDraftPickBtn:hover{border-color:#d8808c;background:#fff7f8}
    <button class="btn sm" type="button" id="cloudRefresh" title="同步雲端資料並檢查新版本" hidden><i data-icon="refresh"></i><span>更新</span><span class="updateBadge" id="cloudUpdateBadge" hidden>有新版</span></button>
    <button class="btn sm cloudGhost" type="button" id="cloudHelp" data-act="openHelp" title="查看網頁運作方式與使用說明" hidden><i data-icon="help"></i><span>說明</span></button>
    <button class="btn sm cloudGhost" type="button" id="cloudFeedback" title="提出功能建議" hidden><i data-icon="feedback"></i><span>建議</span></button>
-   <button class="btn sm cloudGhost" type="button" id="cloudAdmin" title="管理員後台（操作紀錄與權限管理）" hidden><i data-icon="settings"></i><span>後台</span></button>
+   <button class="btn sm cloudGhost" type="button" id="cloudAdmin" title="管理員後台（操作紀錄、權限與功能建議）" hidden><i data-icon="settings"></i><span>後台</span></button>
    <button class="btn sm cloudGhost" type="button" id="cloudUpgrade" hidden><i data-icon="upload"></i><span>升級儲存</span></button>
    <span class="cloudSep" id="cloudBarSep" aria-hidden="true" hidden></span>
    <button class="btn sm cloudGhost" type="button" id="cloudPassword" title="變更密碼" hidden><i data-icon="key"></i><span>改密碼</span></button>
@@ -1623,7 +1630,7 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(cloudRead!==request||saving)return;
   if(!cloudResult.ok)throw cloudResult.err;
   const {data,editable,admin=false,privateSuggestions=false,legacy=false}=cloudResult.value;
-  if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList'))){auditState=null;closeModal()}
+  if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
   cloudPrivateSuggestions=privateSuggestions===true;
   $('cloudFeedback').hidden=!cloudUser;
@@ -1750,7 +1757,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=13');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=14');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -6627,17 +6634,39 @@ async function summarizeFeatureSuggestions(){
 function openAdminPanel(){
  if(!cloudAdmin||!cloud)return;
  openModal('後台',`<div class="adminHub" id="adminHub">
-  <p>僅管理員可見。請選擇要管理的項目：</p>
+  <p>僅管理員可見。請選擇要處理的項目。</p>
   <div class="adminGrid">
    <button class="adminCard" type="button" data-act="openAdminAudit"><span class="adminCardHead"><span class="adminCardIcon">${icon('clock')}</span><strong>操作紀錄</strong></span><small>查看誰在何時新增、修改或刪除了排課、學生與教練資料。</small></button>
-   <button class="adminCard" type="button" data-act="openAdminPermissions"><span class="adminCardHead"><span class="adminCardIcon">${icon('shield')}</span><strong>權限</strong></span><small>檢視共用成員清單，調整可編輯、私密建議與管理員權限，或新增／移除成員。</small></button>
+   <button class="adminCard" type="button" data-act="openAdminPermissions"><span class="adminCardHead"><span class="adminCardIcon">${icon('shield')}</span><strong>權限</strong></span><small>查看共用成員，設定誰能改排課、誰是管理員，或新增／移除成員。</small></button>
+   <button class="adminCard" type="button" data-act="openAdminFeedback"><span class="adminCardHead"><span class="adminCardIcon">${icon('feedback')}</span><strong>功能建議</strong></span><small>查看成員留言、產生摘要，或刪除不需要的建議。</small></button>
   </div>
- </div>`,null,false);
+ </div>`,null,true);
+}
+function permLegendHtml(){
+ return `<div class="permLegend">
+  <div><strong>可編輯排課</strong><small>勾選後才能新增、修改、刪除排課與名單。不勾選就是唯讀，仍可看資料並用 AI 查詢。</small></div>
+  <div><strong>私密功能建議</strong><small>這個帳號送出的建議只有本人看得到。一般成員不要勾。</small></div>
+  <div><strong>管理員</strong><small>可進入後台、查看操作紀錄、管理權限。不會自動變成可編輯。</small></div>
+ </div>`;
+}
+function memberRoleText(row){
+ const bits=[row.canEdit?'可改排課':'只能看，可用 AI 查詢'];
+ if(row.admin)bits.push('可進後台');
+ if(row.privateSuggestions)bits.push('建議僅本人可見');
+ else bits.push('可看公開建議');
+ return bits.join(' · ');
+}
+function memberPermissionChecksHtml(row={},self=false){
+ return `<div class="permChecks">
+  <label><input type="checkbox" name="canEdit"${row.canEdit?' checked':''}><span>可編輯排課</span></label>
+  <label><input type="checkbox" name="privateSuggestions"${row.privateSuggestions?' checked':''}><span>私密功能建議</span></label>
+  <label title="${self?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${self?' disabled':''}><span>管理員</span></label>
+ </div>`;
 }
 function memberPermissionCardHtml(row){
  const isSelf=row.uid===cloudUser;
  const title=row.label||row.email||row.uid;
- return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}">
+ return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-can-edit="${row.canEdit?'1':'0'}" data-admin="${row.admin?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
     <strong>${e(title)}</strong>
@@ -6651,20 +6680,22 @@ function memberPermissionCardHtml(row){
     ${row.privateSuggestions?'<span class="permBadge">私密建議</span>':''}
    </div>
   </div>
+  <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
    <label class="field"><span>備註名稱</span><input name="label" maxlength="80" value="${e(row.label)}" placeholder="例如：王教練"></label>
    <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="選填，方便辨識帳號"></label>
   </div>
-  <div class="permChecks">
-   <label><input type="checkbox" name="canEdit"${row.canEdit?' checked':''}>可編輯排課</label>
-   <label><input type="checkbox" name="privateSuggestions"${row.privateSuggestions?' checked':''}>私密功能建議</label>
-   <label title="${isSelf?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${isSelf?' disabled':''}>管理員</label>
-  </div>
+  ${memberPermissionChecksHtml(row,isSelf)}
   <div class="permCardFoot">
    ${isSelf?'<small class="muted">為避免鎖定後台，無法在此移除自己的管理員權限。</small>':`<button class="btn sm danger" type="button" data-act="deleteMemberPermission" data-uid="${e(row.uid)}">移除成員</button>`}
    <button class="btn sm primary" type="submit">儲存權限</button>
   </div>
  </form>`;
+}
+function confirmMemberPermissionChange({canEdit,admin,wasCanEdit=false,wasAdmin=false}){
+ if(canEdit&&!wasCanEdit&&!window.confirm('確定讓這個帳號可以新增、修改、刪除排課嗎？'))return false;
+ if(admin&&!wasAdmin&&!window.confirm('確定將這個帳號設為管理員嗎？管理員可查看操作紀錄並修改權限。'))return false;
+ return true;
 }
 async function loadPermissions(){
  const list=$('permissionList'),status=$('permissionStatus');
@@ -6691,20 +6722,19 @@ function openPermissionsPanel(){
    <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
    <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
   </div>
+  <p class="permLead">目前共用成員會列在下方。新成員預設只能看資料，並可用 AI 查詢，不能改排課。要讓對方改課，再勾「可編輯排課」。</p>
+  ${permLegendHtml()}
   <p id="permissionStatus" class="hint" role="status"></p>
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
+   <p class="permLead">先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。三個權限都不勾時，對方只能看、不能改。</p>
    <div class="permMetaGrid">
     <label class="field"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>
     <label class="field"><span>備註名稱</span><input name="label" maxlength="80" placeholder="例如：林教練"></label>
    </div>
    <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="選填，方便日後辨識"></label>
-   <div class="permChecks">
-    <label><input type="checkbox" name="canEdit">可編輯排課</label>
-    <label><input type="checkbox" name="privateSuggestions">私密功能建議</label>
-    <label><input type="checkbox" name="admin">管理員</label>
-   </div>
+   ${memberPermissionChecksHtml()}
    <div class="actions"><button class="btn sm primary" type="submit">新增成員</button></div>
   </form>
  </div>`,null,true);
@@ -6715,15 +6745,18 @@ async function saveMemberPermissionForm(form){
  const uid=form.dataset.uid||'';
  const isSelf=uid===cloudUser;
  const data=new FormData(form);
+ const canEdit=data.has('canEdit');
+ const admin=isSelf?true:data.has('admin');
+ if(!confirmMemberPermissionChange({canEdit,admin,wasCanEdit:form.dataset.canEdit==='1',wasAdmin:form.dataset.admin==='1'}))return;
  form.inert=true;
  try{
   await cloud.saveMemberPermission({
    uid,
    label:data.get('label')||'',
    email:data.get('email')||'',
-   canEdit:data.has('canEdit'),
+   canEdit,
    privateSuggestions:data.has('privateSuggestions'),
-   admin:isSelf?true:data.has('admin')
+   admin
   });
   toast('已儲存權限。');
   await loadPermissions();
@@ -6737,15 +6770,20 @@ async function addMemberPermissionForm(form){
  const data=new FormData(form);
  const uid=String(data.get('uid')||'').trim();
  if(!uid||uid.includes('/')){toast('請輸入有效的成員 UID。');return}
+ const canEdit=data.has('canEdit');
+ const admin=data.has('admin');
+ if(!confirmMemberPermissionChange({canEdit,admin}))return;
  form.inert=true;
  try{
+  const existing=cloud.listMembers?await cloud.listMembers():[];
+  if(existing.some(row=>row.uid===uid)){toast('這個 UID 已經是共用成員。');return}
   await cloud.saveMemberPermission({
    uid,
    label:data.get('label')||'',
    email:data.get('email')||'',
-   canEdit:data.has('canEdit'),
+   canEdit,
    privateSuggestions:data.has('privateSuggestions'),
-   admin:data.has('admin')
+   admin
   });
   form.reset();
   toast('已新增成員權限。');
@@ -6757,7 +6795,7 @@ async function addMemberPermissionForm(form){
 async function removeMemberPermission(uid){
  if(!cloudAdmin||!cloud?.deleteMemberPermission){toast('只有管理員可以移除成員。');return}
  if(!uid||uid===cloudUser){toast('無法移除目前登入的管理員帳號。');return}
- if(!window.confirm('確定移除成員 '+uid+' 嗎？移除後該帳號將無法存取共用排課。'))return;
+ if(!window.confirm('確定移除這位成員嗎？移除後該帳號將無法查看共用排課。'))return;
  try{
   await cloud.deleteMemberPermission(uid);
   toast('已移除成員。');
@@ -6765,6 +6803,16 @@ async function removeMemberPermission(uid){
  }catch(err){
   toast(err?.code==='permission-denied'?'無法移除成員，請確認已發布最新 firestore.rules。':(err?.message||'無法移除成員，請稍後再試。'));
  }
+}
+function openAdminFeedback(){
+ if(!cloudAdmin||!cloud)return;
+ openModal('功能建議',`<div class="featureFeedback">
+  <div class="adminBackRow"><button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button></div>
+  <div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button><button class="btn danger" type="button" data-act="deleteSelectedFeatureSuggestions">刪除勾選</button><button class="btn danger" type="button" data-act="deleteAllFeatureSuggestions">全部刪除</button></div>
+  <div id="featureSummary" class="hint" hidden></div>
+  <section id="featureAdminPanel"><div id="featureSuggestionList"></div></section>
+ </div>`,null,true);
+ openFeatureAdmin();
 }
 function openAuditLog(){
  if(!cloudAdmin||!cloud)return;
@@ -8348,6 +8396,7 @@ document.addEventListener('click',ev=>{
  if(act==='openAdminPanel'){openAdminPanel();return}
  if(act==='openAdminAudit'){openAuditLog();return}
  if(act==='openAdminPermissions'){openPermissionsPanel();return}
+ if(act==='openAdminFeedback'){openAdminFeedback();return}
  if(act==='refreshAdminPermissions'){loadPermissions();return}
  if(act==='deleteMemberPermission'){removeMemberPermission(btn.dataset.uid||'');return}
  if(act==='openFeatureAdmin'){openFeatureAdmin();return}

@@ -144,6 +144,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  async function saveMemberPermission({uid,canEdit=false,admin=false,privateSuggestions=false,label='',email=''}={}){
   const cleanUid=cleanMemberUid(uid);
   const payload={
+   member:true,
    canEdit:canEdit===true,
    admin:admin===true,
    privateSuggestions:privateSuggestions===true,
