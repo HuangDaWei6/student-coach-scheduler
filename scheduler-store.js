@@ -103,9 +103,16 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    text:clean,uid,email:email||'',at:sdk.serverTimestamp()
   });
  }
- async function listFeatureSuggestions(){
-  const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'featureSuggestions'),sdk.orderBy('at','desc'),sdk.limit(100)));
-  return snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
+ async function listFeatureSuggestions({uid,admin}={}){
+  const owner=String(uid||'');
+  if(!admin&&!owner)throw Error('請先登入共用排課帳號後再查看建議。');
+  const constraints=admin
+   ?[sdk.orderBy('at','desc'),sdk.limit(100)]
+   :[sdk.where('uid','==',owner)];
+  const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'featureSuggestions'),...constraints));
+  const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),uid:String(v.uid||''),at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
+  if(admin)return rows;
+  return rows.sort((a,b)=>(b.at?.getTime?.()||0)-(a.at?.getTime?.()||0)).slice(0,100);
  }
  async function deleteFeatureSuggestions(ids){
   const clean=[...new Set((ids||[]).map(id=>String(id||'').trim()).filter(Boolean))];

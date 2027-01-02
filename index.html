@@ -1701,7 +1701,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=10');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=11');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1718,7 +1718,7 @@ async function initializeCloud(config){
   email:()=>auth.currentUser?.email||'',
   listAuditLogs:options=>store.listAuditLogs(options),
   submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||''}),
-  listFeatureSuggestions:()=>store.listFeatureSuggestions(),
+  listFeatureSuggestions:()=>store.listFeatureSuggestions({uid:cloudUser,admin:cloudAdmin}),
   deleteFeatureSuggestions:ids=>store.deleteFeatureSuggestions(ids),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
@@ -6505,7 +6505,7 @@ async function openFeatureAdmin(){
  list.textContent='載入中…';
  try{
   const rows=await cloud.listFeatureSuggestions();
-  list.innerHTML=rows.length?rows.map(row=>cloudAdmin?'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>':'<article class="featureSuggestion"><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
+  list.innerHTML=rows.length?rows.map(row=>cloudAdmin?'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>':'<article class="featureSuggestion"><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">'+(cloudAdmin?'目前沒有建議。':'你還沒有留下建議。')+'</p>';
  }catch(err){
   list.textContent=err?.code==='permission-denied'?'沒有查看建議的權限。':'無法載入建議，請稍後再試。';
  }
