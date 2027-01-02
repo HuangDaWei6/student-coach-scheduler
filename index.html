@@ -232,6 +232,11 @@ body.calFullscreenLock{overflow:hidden}
 .slotCoachType{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;background:#ffffff36;color:white;flex:none;line-height:1.35}
 .slotCoachType.group{background:#d5efe5;color:#11543f}
 .slotCoachType.camp{background:#d7f0fb;color:#0d5c86}
+.eventType.hosted,.slotCoachType.hosted,.dayLessonType.hosted{background:#ffe5bd;color:#773608}
+.calendarKindLegend .eventType.hosted,.desktopList .eventType.hosted,.mobileList .eventType.hosted{display:inline-block;margin:0 3px 0 0}
+.form .hostedOptions{display:grid;gap:8px;padding:10px 12px;border:1px solid #e9dac7;border-radius:8px;background:#fff9ef}
+.form .hostedToggle{display:flex;align-items:center;gap:8px}
+.form .hostedToggle input{width:auto;margin:0;accent-color:#974b14}
 .slotCoachType.personal{background:#ebe7ff;color:#3d2f96}
 .slotCoachMore{display:inline-flex;align-items:center;justify-self:start;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;background:#e9ecf4;color:#4a5168}
 .idleToggleBtn[aria-pressed="true"]{background:#efedfe;border-color:#c4bcf6;color:#5045c8}
@@ -1084,6 +1089,10 @@ function validate(raw){
       return {id:person.id,name:person.name};
      });
     }else if(item.mode!==undefined||!obj.studentId||!obj.studentName.trim())throw Error();
+    if(item.courtCount!==undefined){
+     if(obj.mode!=='group'||!validCourtCount(item.courtCount))throw Error();
+     obj.courtCount=item.courtCount;
+    }
    }else{
     if(!obj.name.trim())throw Error();
     if(group==='coaches'&&item.hourlyRate!==undefined){
@@ -1404,6 +1413,7 @@ function rebuildUpdateForm(saved){
  }
  form.querySelectorAll('.pickerNative').forEach(syncPickerLabel);
  updateParticipantValidity(form);
+ syncHostedFields(form);
  return form;
 }
 function restoreUpdateDrafts(){
@@ -1596,7 +1606,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=5');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=6');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -2032,7 +2042,7 @@ function refreshCampPreview(form){
   bodyHtml;
  const submitBtn=form.querySelector('[data-camp-submit]');
  if(submitBtn){
-  submitBtn.disabled=!db.students.length||!active.length||!planRes||planRes.tooLong;
+  submitBtn.disabled=!active.length||!planRes||planRes.tooLong;
   submitBtn.innerHTML=icon('plus')+'新增團體課（共 '+active.length+' 堂）';
  }
 }
@@ -2100,10 +2110,21 @@ function isCampClass(s){
  return !!s?.seriesId&&!isWeeklySeries(series);
 }
 const lessonKind=s=>isCampClass(s)?'camp':isGroupClass(s)?'group':'personal';
-const lessonKindChar=k=>k==='camp'?'育':k==='group'?'團':'個';
-const lessonKindLabel=k=>k==='camp'?'育樂營':k==='group'?'團體課':'個教';
-const lessonKindShort=k=>k==='camp'?'育樂營':k==='group'?'團課':'個教';
-const lessonTypeBadgeHtml=(k,charOnly=false)=>'<span class="eventType'+(charOnly?' eventTypeChar':'')+(k==='personal'?'':' '+k)+'">'+(charOnly?lessonKindChar(k):lessonKindLabel(k))+'</span>';
+function validCourtCount(count){return Number.isSafeInteger(count)&&count>=1}
+const isHostedLesson=s=>isGroupClass(s)&&validCourtCount(s?.courtCount);
+const calendarKind=s=>isHostedLesson(s)?'hosted':lessonKind(s);
+const calendarKinds=['hosted','camp','group','personal'];
+const lessonKindChar=k=>k==='hosted'?'零':k==='camp'?'育':k==='group'?'團':'個';
+const lessonKindLabel=k=>k==='hosted'?'教練開團':k==='camp'?'育樂營':k==='group'?'團體課':'個教';
+const lessonKindShort=k=>k==='hosted'?'教練開團':k==='camp'?'育樂營':k==='group'?'團課':'個教';
+const lessonTypeBadgeHtml=(k,charOnly=false)=>'<span class="eventType'+(charOnly?' eventTypeChar':'')+(k==='personal'?'':' '+k)+'"'+(k==='hosted'&&charOnly?' title="教練開團"':'')+'>'+(charOnly?lessonKindChar(k):lessonKindLabel(k))+'</span>';
+const hostedCourtsLabel=s=>isHostedLesson(s)?s.courtCount+' 面場地':'';
+function syncHostedFields(form){
+ const toggle=form.elements.namedItem('coachHosted');
+ if(!toggle)return;
+ form.querySelector('[data-hosted-courts]').hidden=!toggle.checked;
+ form.elements.namedItem('courtCount').disabled=!toggle.checked;
+}
 const minimumStudents=groupClass=>0;
 function studentsIn(s){
  return s?.participants??(s?.studentId?[{id:s.studentId,name:s.studentName}]:[]);
@@ -2228,10 +2249,16 @@ function buildForm(group,item,draft=null){
   }else{
    body+='<input type="hidden" name="mode" value="'+(groupClass?'group':'personal')+'">';
   }
-   if(groupClass)body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
+  if(groupClass){
+   body+=field('課程名稱',input('courseName','text',false,'輸入團體課名稱'),false,true);
+   const hosted=item?isHostedLesson(item):!!s.coachHosted;
+   body+='<div class="hostedOptions"><label class="hostedToggle"><input type="checkbox" name="coachHosted" value="1"'+(hosted?' checked':'')+'>教練開團</label>'+
+    '<div data-hosted-courts'+(hosted?'':' hidden')+'><label class="field"><span>每次使用場地數（面） <em>*</em></span>'+
+    '<input type="number" name="courtCount" min="1" step="1" value="'+e(s.courtCount??1)+'" required'+(hosted?'':' disabled')+'></label></div></div>';
+  }
   const minimum=minimumStudents(groupClass);
   const selected=studentsIn(s).map(person=>db.students.find(student=>student.id===person.id)||person);
-  body+='<fieldset class="participants"><legend>參加學生</legend><input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" aria-label="搜尋學生" placeholder="點選選單或輸入姓名搜尋">'+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
+  body+='<fieldset class="participants"><legend>參加學生'+(groupClass?'（選填）':'')+'</legend><input type="search" data-participant-search data-minimum="'+minimum+'" autocomplete="off" aria-label="搜尋學生" placeholder="點選選單或輸入姓名搜尋">'+'<div class="participantResults" role="group" aria-label="搜尋結果"></div><div class="selectedStudents" role="group" aria-label="已選學生">'+selected.map(selectedStudent).join('')+'</div></fieldset>';
  if(!item)body+=button('addStudent','新增學生','plus','btn sm');
  const coachList=members('coaches',s);
  const coachSelectedLabel=coachList.find(c=>c.id===s.coachId)?.name||'（留白：待確認）';
@@ -2287,7 +2314,7 @@ function buildForm(group,item,draft=null){
   if(!isStudent)body+=field('時薪（NT$）','<input name="hourlyRate" type="number" min="0" max="99999999" step="0.01" value="'+e(s.hourlyRate)+'" '+(item?'':'required')+'>',!item);
  }
  body+=field(isSchedule?'課程備註':'備註','<textarea name="notes" placeholder="輸入備註…">'+e(s.notes)+'</textarea>',false,true);
- const blocked=isSchedule&&!item&&!db.students.length;
+ const blocked=isSchedule&&!item&&!groupClass&&!db.students.length;
  if(blocked)body+='<div class="hint">尚無學生資料，請先至'+button('gotoStudents','學生名單','','link')+'新增學生。</div>';
  const campSubmitAttr=groupClass&&!item&&createGroupPattern==='camp'?' data-camp-submit':'';
  const submit='<button type="submit" class="btn primary"'+campSubmitAttr+' '+(blocked?'disabled':'')+'>'+icon(item?'edit':'plus')+(item?'儲存變更':groupClass?'新增團體課':isSchedule?'新增個教課':'新增'+name)+'</button>';
@@ -2306,6 +2333,8 @@ function readScheduleDraft(form){
  const rawWeeks=Number(form.elements.namedItem('repeatWeeks')?.value);
  return {
   courseName:form.elements.namedItem('courseName')?.value??'',
+  coachHosted:!!form.elements.namedItem('coachHosted')?.checked,
+  courtCount:form.elements.namedItem('courtCount')?.value??1,
   coachId:form.elements.namedItem('coachId')?.value??'',
   date:form.elements.namedItem('date')?.value||today(),
   campEndDate:form.elements.namedItem('campEndDate')?.value??'',
@@ -2986,7 +3015,7 @@ const aiToolDeclarations=[{
    parameters:{
     type:'OBJECT',
     properties:{
-     mode:{type:'STRING',enum:['personal','group','camp'],description:'personal=個教(至少1位學生), group=常態班團體課(每週固定、多週重複，至少2位學生), camp=育樂營(連續幾天，以起訖日期排課，至少2位學生)；若未指定可留空'},
+     mode:{type:'STRING',enum:['personal','group','camp'],description:'personal=個教，group=常態班團體課（每週固定、多週重複），camp=育樂營（依起訖日期排課）。團體課和育樂營的參加學生可留空；類型未指定可留空。'},
      campEndDate:{type:'STRING',description:'育樂營結束日期 YYYY-MM-DD（mode=camp 時填寫；date 為開始日期；勿填 repeatWeeks）'},
      studentNames:{type:'ARRAY',items:{type:'STRING'},description:'參加學生姓名陣列（若未指定可留空）'},
      coachName:{type:'STRING',description:'教練姓名（選填；未指定或待確認時留空）'},
@@ -5110,7 +5139,8 @@ function renderContent(){
  const colors=coachColors();
  const visibleCoaches=new Map(rows.filter(s=>s.coachId).map(s=>[s.coachId,coachName(s)]));
  const legend=[...visibleCoaches].map(([id,name])=>'<span>'+coachSwatch(colors.get(id))+e(name)+'</span>').join('')+
-  (rows.some(s=>!s.coachId)?'<span><i style="background:#dc2f3f"></i>待確認</span>':'');
+  (rows.some(s=>!s.coachId)?'<span><i style="background:#dc2f3f"></i>待確認</span>':'')+
+  (rows.some(isHostedLesson)?'<span class="calendarKindLegend">'+lessonTypeBadgeHtml('hosted',true)+' 教練開團</span>':'');
  const idleCoachCount=cal&&calendarView==='day'&&!filters.coach?db.coaches.filter(c=>!rows.some(s=>s.coachId===c.id)).length:0;
  const idleToggleBtn=cal&&calendarView==='day'&&(idleCoachCount>0||dayShowIdleCoaches)
   ?button('toggleIdleCoaches',dayShowIdleCoaches?'隱藏無課教練':'顯示無課教練 (+'+idleCoachCount+')','','btn sm idleToggleBtn','aria-pressed="'+dayShowIdleCoaches+'"'):'';
@@ -5206,14 +5236,14 @@ function renderDailyBoard(rows,dateStr,showType,colors){
     const cName=s.coachId?coachName(s):'待確認';
     const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
     const cnt=studentsIn(s).length;
-    return '<button type="button" class="dayNowChip'+(s.coachId?'':' pending')+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'"'+hueAttr+'>'+e(cName)+'<span>'+(isGroupClass(s)?'團':'個')+' · '+cnt+'人</span></button>';
+    return '<button type="button" class="dayNowChip'+(s.coachId?'':' pending')+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'"'+hueAttr+'>'+e(cName)+'<span>'+(isHostedLesson(s)?lessonKindChar('hosted'):isGroupClass(s)?'團':'個')+' · '+cnt+'人</span></button>';
    }).join('')+
    '</div>'+button('inspectNow','一次看全部 '+liveRows.length+' 位','','btn sm','data-date="'+e(dateStr)+'"')+'</div>':'';
  const untimedBar=untimedRows.length
   ?'<div class="dayUntimedBar"><strong>時間未定（'+untimedRows.length+' 堂）：</strong>'+untimedRows.map(s=>{
     const cName=s.coachId?coachName(s):'待確認';
     const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-    return '<button type="button" class="dayUntimedChip" data-act="inspectDayLesson" data-id="'+e(s.id)+'"'+hueAttr+'><span>'+e(cName)+'</span><span>'+e(lessonTitle(s))+'</span></button>';
+    return '<button type="button" class="dayUntimedChip" data-act="inspectDayLesson" data-id="'+e(s.id)+'"'+hueAttr+'><span>'+e(cName)+'</span>'+(isHostedLesson(s)?lessonTypeBadgeHtml('hosted',true):'')+'<span>'+e(lessonTitle(s))+'</span></button>';
    }).join('')+'</div>':'';
  let startHour=9,endHour=18;
  if(timedRows.length){
@@ -5281,17 +5311,17 @@ function renderDailyBoard(rows,dateStr,showType,colors){
    const widthPct=100/subCols;
    const leftPct=subCol*widthPct;
    const groupClass=isGroupClass(s);
-   const kind=lessonKind(s);
+   const kind=calendarKind(s);
    const live=lessonIsLive(s,now,todayStr);
    const soon=!live&&lessonIsSoon(s,now,todayStr);
    const stuCount=studentsIn(s).length;
    const titleText=groupClass?(s.courseName||lessonKindLabel(kind)):(s.courseName||studentNames(s));
-   const subText=groupClass?stuCount+' 位學生':(s.courseName?studentNames(s):durationLabel(lessonDuration(s)));
+   const subText=groupClass?[hostedCourtsLabel(s),stuCount+' 位學生'].filter(Boolean).join(' · '):(s.courseName?studentNames(s):durationLabel(lessonDuration(s)));
    const hueStyle=col.pending?'':'--coach-hue:'+col.hue+';';
    const posStyle='top:'+top+'px;height:'+height+'px;left:calc('+leftPct+'% + 4px);width:calc('+widthPct+'% - 8px);';
-   const tooltip=[col.name,titleText,lessonTimeLabel(s),studentNames(s)].filter(Boolean).join(' · ');
+   const tooltip=[col.name,titleText,lessonTimeLabel(s),hostedCourtsLabel(s),studentNames(s)].filter(Boolean).join(' · ');
    return '<button type="button" class="dayLessonBlock '+(col.pending?'pending':'assigned')+(live?' isLive':'')+(soon?' isSoon':'')+(compact?' compact':'')+'" style="'+hueStyle+posStyle+'" data-act="inspectDayLesson" data-id="'+e(s.id)+'" title="'+e(tooltip)+'">'+
-    '<div class="dayLessonTop"><span class="dayLessonTime">'+e(lessonTimeLabel(s))+'</span>'+(showType||groupMode?'<span class="dayLessonType'+(kind==='personal'?'':' '+kind)+'">'+lessonKindChar(kind)+'</span>':'')+'</div>'+
+    '<div class="dayLessonTop"><span class="dayLessonTime">'+e(lessonTimeLabel(s))+'</span>'+(showType||groupMode||kind==='hosted'?'<span class="dayLessonType'+(kind==='personal'?'':' '+kind)+'"'+(kind==='hosted'?' title="教練開團"':'')+'>'+lessonKindChar(kind)+'</span>':'')+'</div>'+
     '<div class="dayLessonTitle">'+e(titleText)+'</div>'+
     '<div class="dayLessonSub">'+e(subText)+'</div></button>';
   }).join('');
@@ -5368,11 +5398,11 @@ function renderWeekBoard(rows,{first,last},showType,colors){
  const untimedHtml=hasUntimed?'<div class="weekUntimedRow"><div class="weekUntimedCorner">未定</div>'+days.map(date=>{
   const key=iso(date),list=untimedByDate.get(key)||[];
   return '<div class="weekUntimedCell'+(key===todayStr?' isToday':'')+'">'+list.map(s=>{
-   const kind=lessonKind(s);
+   const kind=calendarKind(s);
    const typeBadge=lessonTypeBadgeHtml(kind,true);
    const cName=s.coachId?coachName(s):'待確認';
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-   const tooltip=[cName,lessonKindShort(kind),lessonTitle(s),'時間未定'].filter(Boolean).join(' · ');
+   const tooltip=[cName,lessonKindShort(kind),lessonTitle(s),hostedCourtsLabel(s),'時間未定'].filter(Boolean).join(' · ');
    return button('inspectLesson','<div class="eventHead"><span class="eventTime"><span class="eventStart">未定</span></span>'+typeBadge+'</div><b class="eventCoachBadge">'+e(cName)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }).join('')+'</div>';
  }).join('')+'</div>':'';
@@ -5399,7 +5429,7 @@ function renderWeekBoard(rows,{first,last},showType,colors){
    if(cl.items.length>=2){
     const hasLive=cl.items.some(s=>lessonIsLive(s,now,todayStr));
     const hasSoon=!hasLive&&cl.items.some(s=>lessonIsSoon(s,now,todayStr));
-    const kinds=['camp','group','personal'].filter(k=>cl.items.some(s=>lessonKind(s)===k));
+    const kinds=calendarKinds.filter(k=>cl.items.some(s=>calendarKind(s)===k));
     const isMixed=kinds.length>1;
     const headTypeBadge=kinds.map(k=>lessonTypeBadgeHtml(k,true)).join('');
     const maxPills=height>=76?3:2;
@@ -5407,24 +5437,24 @@ function renderWeekBoard(rows,{first,last},showType,colors){
     const pills=shown.map(s=>{
      const cName=s.coachId?coachName(s):'待確認';
      const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
-     const k=lessonKind(s);
+     const k=calendarKind(s);
      const pillTypeBadge=isMixed?'<span class="slotCoachType slotCoachTypeKeep '+k+'">'+lessonKindChar(k)+'</span>':'';
      return '<span class="slotCoachPill'+(s.coachId?'':' pending')+(isMixed?' hasType':'')+'"'+hueAttr+'><span class="slotCoachName">'+e(cName)+'</span>'+pillTypeBadge+'</span>';
     }).join('')+(extra>0?'<span class="slotCoachMore">+'+extra+'</span>':'');
     const startLbl=pad(Math.floor(cl.start/60)%24)+':'+pad(cl.start%60);
     const endLbl=pad(Math.floor(cl.end/60)%24)+':'+pad(cl.end%60);
     const ids=cl.items.map(s=>s.id).join(',');
-    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>(s.coachId?coachName(s):'待確認')+' '+lessonKindShort(lessonKind(s))+' '+lessonTimeLabel(s)+'（'+lessonTitle(s)+'）').join('、');
+    const tooltip=startLbl+'–'+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>[s.coachId?coachName(s):'待確認',lessonKindShort(calendarKind(s)),lessonTimeLabel(s),'（'+lessonTitle(s)+'）',hostedCourtsLabel(s)].filter(Boolean).join(' ')).join('、');
     return '<button type="button" class="weekBlock slotGroup'+overlapCls+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(cl.items.some(s=>!s.coachId)?' hasPending':'')+'" style="'+posStyle+'" data-act="inspectCluster" data-date="'+e(key)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'">'+
      '<div class="slotGroupHead'+(isMixed?' isMixed':'')+'"><span class="slotGroupTime">'+(hasLive?'<i class="liveDot"></i>':'')+'<span class="eventStart">'+e(startLbl)+'</span><span class="eventEnd">–'+e(endLbl)+'</span></span><span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+headTypeBadge+'</span></div>'+
      '<div class="slotGroupCoaches">'+pills+'</div></button>';
    }
    const s=cl.items[0];
    const groupClass=isGroupClass(s);
-   const kind=lessonKind(s);
+   const kind=calendarKind(s);
    const typeBadge=lessonTypeBadgeHtml(kind,true);
    const cName=s.coachId?coachName(s):'待確認';
-   const subName=groupClass?(s.courseName||lessonKindLabel(kind)):studentNames(s);
+   const subName=groupClass?[s.courseName||lessonKindLabel(kind),hostedCourtsLabel(s)].filter(Boolean).join(' · '):studentNames(s);
    const timeFull=lessonTimeLabel(s);
    const timeHtml=s.time?'<span class="eventStart">'+e(s.time)+'</span><span class="eventEnd">'+e(timeFull.slice(s.time.length))+'</span>':'<span class="eventStart">時間未定</span>';
    const live=lessonIsLive(s,now,todayStr);
@@ -5455,13 +5485,12 @@ function renderWeekBoard(rows,{first,last},showType,colors){
 }
 function clusterMonthDayLessons(dayList){
  const timed=[],untimed=[];
- const kindRank=k=>k==='camp'?0:k==='group'?1:2;
  for(const s of dayList){
   const r=lessonMinutesRange(s);
-  if(r)timed.push({s,start:r.start,end:r.end,kind:lessonKind(s)});
+  if(r)timed.push({s,start:r.start,end:r.end,kind:calendarKind(s)});
   else untimed.push(s);
  }
- timed.sort((a,b)=>a.start-b.start||a.end-b.end||kindRank(a.kind)-kindRank(b.kind)||(a.s.coachId?coachName(a.s):'待確認').localeCompare(b.s.coachId?coachName(b.s):'待確認','zh-Hant'));
+ timed.sort((a,b)=>a.start-b.start||a.end-b.end||calendarKinds.indexOf(a.kind)-calendarKinds.indexOf(b.kind)||(a.s.coachId?coachName(a.s):'待確認').localeCompare(b.s.coachId?coachName(b.s):'待確認','zh-Hant'));
  const clusters=[];
  for(const item of timed){
   const prev=clusters[clusters.length-1];
@@ -5493,10 +5522,10 @@ function calendar(rows,{first,last},showType,colors){
   const {clusters,untimed}=clusterMonthDayLessons(dayList);
   let html='';
   for(const cl of clusters){
-   const kinds=['camp','group','personal'].filter(k=>cl.kinds.has(k));
+   const kinds=calendarKinds.filter(k=>cl.kinds.has(k));
    const isMixed=kinds.length>1;
    const singleKind=isMixed?'':kinds[0];
-   const typeBadge=isMixed?'':lessonTypeBadgeHtml(singleKind,true);
+   const typeBadge=isMixed?(cl.kinds.has('hosted')?lessonTypeBadgeHtml('hosted',true):''):lessonTypeBadgeHtml(singleKind,true);
    if(cl.items.length>=2){
     const hasLive=cl.items.some(s=>lessonIsLive(s,now,todayStr));
     const hasSoon=!hasLive&&cl.items.some(s=>lessonIsSoon(s,now,todayStr));
@@ -5505,9 +5534,8 @@ function calendar(rows,{first,last},showType,colors){
     const badgesHtml='<span class="slotHeadBadges"><span class="slotGroupCount">'+cl.items.length+'堂</span>'+typeBadge+'</span>';
     const headHtml='<div class="slotGroupHead"><span class="eventTime">'+(hasLive?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+badgesHtml+'</div>';
     const byCoachType=new Map();
-    const kindRank=k=>k==='camp'?0:k==='group'?1:2;
     for(const s of cl.items){
-     const kind=lessonKind(s);
+     const kind=calendarKind(s);
      const r=lessonMinutesRange(s);
      const ck=(s.coachId||'__pending__')+'|'+kind;
      const existing=byCoachType.get(ck);
@@ -5522,7 +5550,7 @@ function calendar(rows,{first,last},showType,colors){
     const hasTimeDiff=rawEntries.length>1&&cl.end>cl.start&&rawEntries.some(c=>c.start>cl.start||c.end<cl.end);
     const entries=rawEntries.sort((a,b)=>
      (hasTimeDiff?(a.start-b.start||a.end-b.end):0)||
-     kindRank(a.kind)-kindRank(b.kind)||
+     calendarKinds.indexOf(a.kind)-calendarKinds.indexOf(b.kind)||
      a.name.localeCompare(b.name,'zh-Hant')
     );
     const singleEntry=entries.length===1?entries[0]:null;
@@ -5557,12 +5585,12 @@ function calendar(rows,{first,last},showType,colors){
      ?((singleEntry.coachId?'assigned':'pending')+(hasLive?' isLive':'')+(hasSoon?' isSoon':''))
      :('slotGroup'+slotTint+(hasLive?' isLive':'')+(hasSoon?' isSoon':'')+(entries.some(c=>!c.coachId)?' hasPending':''));
     const hueAttr=singleEntry&&singleEntry.coachId?' style="--coach-hue:'+colors.get(singleEntry.coachId)+'"':'';
-    const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>{const k=lessonKind(s);return (s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(k==='personal'?'個教：'+(firstStudentName(s)||''):lessonKindShort(k))+'）'}).join('、');
+    const tooltip=startLbl+endLbl+' 共 '+cl.items.length+' 堂：'+cl.items.map(s=>{const k=calendarKind(s);return (s.coachId?coachName(s):'待確認')+' '+lessonTimeLabel(s)+'（'+(k==='personal'?'個教：'+(firstStudentName(s)||''):[lessonKindShort(k),hostedCourtsLabel(s)].filter(Boolean).join('・'))+'）'}).join('、');
     html+=button('inspectCluster',headHtml+bodyHtml,'','event '+themeCls,'data-date="'+e(dateKey)+'" data-ids="'+e(ids)+'" title="'+e(tooltip)+'"'+hueAttr);
     continue;
    }
    const s=cl.items[0];
-   const kind=lessonKind(s);
+   const kind=calendarKind(s);
    const groupClass=isGroupClass(s);
    const coachText=s.coachId?coachName(s):'待確認';
    const timeFull=lessonTimeLabel(s);
@@ -5572,17 +5600,17 @@ function calendar(rows,{first,last},showType,colors){
    const soon=!live&&lessonIsSoon(s,now,todayStr);
    const headHtml='<div class="eventHead"><span class="eventTime">'+(live?'<i class="liveDot"></i>':'')+timeHtml+'</span>'+typeBadge+'</div>';
    const bodyHtml='<b class="eventCoachBadge">'+e(coachText)+'</b>';
-   const tooltip=[coachText,lessonKindShort(kind),lessonTitle(s),timeFull,!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
+   const tooltip=[coachText,lessonKindShort(kind),lessonTitle(s),timeFull,hostedCourtsLabel(s),!groupClass&&s.courseName?s.courseName:''].filter(Boolean).join(' · ');
    const themeCls=(s.coachId?'assigned':'pending')+(live?' isLive':'')+(soon?' isSoon':'');
    const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
    html+=button('inspectLesson',headHtml+bodyHtml,'','event '+themeCls,'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hueAttr);
   }
   for(const s of untimed){
-   const kind=lessonKind(s);
+   const kind=calendarKind(s);
    const typeBadge=lessonTypeBadgeHtml(kind,true);
    const coachText=s.coachId?coachName(s):'待確認';
    const head='<div class="eventHead"><span class="eventTime"><span class="eventStart">時間未定</span></span>'+typeBadge+'</div>';
-   const tooltip=[coachText,lessonKindShort(kind),lessonTitle(s),'時間未定'].filter(Boolean).join(' · ');
+   const tooltip=[coachText,lessonKindShort(kind),lessonTitle(s),hostedCourtsLabel(s),'時間未定'].filter(Boolean).join(' · ');
    const hue=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
    html+=button('inspectLesson',head+'<b class="eventCoachBadge">'+e(coachText)+'</b>','','event '+(s.coachId?'assigned':'pending'),'data-id="'+e(s.id)+'" title="'+e(tooltip)+'"'+hue);
   }
@@ -5602,7 +5630,7 @@ function calendar(rows,{first,last},showType,colors){
 }
 function detailLessonCard(s,colors,now,todayStr,isPrimary=false){
  const groupClass=isGroupClass(s);
- const kind=lessonKind(s);
+ const kind=calendarKind(s);
  const cName=s.coachId?coachName(s):'待確認';
  const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
  const live=s.date===todayStr&&lessonWindow(s,now,todayStr).state==='ongoing';
@@ -5613,7 +5641,7 @@ function detailLessonCard(s,colors,now,todayStr,isPrimary=false){
  return '<article class="detailCard '+(s.coachId?'assigned':'pending')+(isPrimary?' isPrimary':'')+'" data-detail-lesson-id="'+e(s.id)+'"'+hueAttr+'>'+
   '<div class="detailCardHead"><div class="detailCardLeft"><span class="dayCoachPill'+(s.coachId?'':' pending')+'"'+hueAttr+'>'+e(cName)+'</span><span class="eventType'+(kind==='personal'?'':' '+kind)+'" style="margin:0">'+lessonKindLabel(kind)+'</span>'+(live?'<span class="upcomingPill live"><i class="liveDot"></i>上課中</span>':'')+'</div>'+
   '<div class="detailCardRight"><span class="detailTime">'+e(lessonTimeLabel(s))+'（'+e(durationLabel(lessonDuration(s)))+'）</span></div></div>'+
-  '<div class="detailCourse">'+e(courseTitle)+'</div>'+
+  '<div class="detailCourse">'+e(courseTitle)+(kind==='hosted'?' · '+e(hostedCourtsLabel(s)):'')+'</div>'+
   '<div class="detailStudents"><span class="detailStudentsLbl">學生（'+people.length+'）：</span>'+(people.length?'':'<span class="tag pending">待確認</span>')+people.map(p=>'<span class="detailStudentChip">'+e(db.students.find(st=>st.id===p.id)?.name||p.name)+'</span>').join('')+'</div>'+
   (s.notes?'<div class="detailNote">備註：'+e(s.notes)+'</div>':'')+
   cardActions+
@@ -5642,7 +5670,7 @@ function buildDetailTimelineHtml(lessons,colors,showIdentical=false){
  const axisHtml=ticks.map(t=>'<span>'+e(fmtMin(t))+'</span>').join('');
  const gridlinesHtml=ticks.slice(1,-1).map(t=>'<span class="detailTlGrid" style="left:'+(((t-minStart)/span)*100).toFixed(2)+'%"></span>').join('');
  const rowsHtml=timed.map(({s,range})=>{
-  const kind=lessonKind(s);
+  const kind=calendarKind(s);
   const cName=s.coachId?coachName(s):'待確認';
   const hueAttr=s.coachId?' style="--coach-hue:'+colors.get(s.coachId)+'"':'';
   const left=(((range.start-minStart)/span)*100).toFixed(2);
@@ -5748,11 +5776,12 @@ function list(rows){if(!rows.length)return empty('尚無符合的排課紀錄',c
  const coach=s=>'<span class="tag '+(s.coachId?'':'pending')+'">'+e(s.coachId?coachName(s):'待確認')+'</span>';
  const heading=groupMode?'課程／學生':'學生';
  const students=s=>s.courseName?'<br><span class="muted">'+e(studentNames(s))+'</span>':'';
+ const title=s=>(isHostedLesson(s)?lessonTypeBadgeHtml('hosted',true)+' ':'')+e(lessonTitle(s)||(isHostedLesson(s)?'教練開團':''))+(isHostedLesson(s)?' · '+e(hostedCourtsLabel(s)):'');
  const time=s=>e(lessonTimeLabel(s))+'<br><span class="muted">'+durationLabel(lessonDuration(s))+'</span>';
  const columns=['日期／時間',heading,'教練','備註'];
  const editable=canEdit();
  if(editable)columns.push('操作');
- return '<div class="desktopList"><table><thead><tr>'+columns.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+sorted.map(s=>'<tr><td>'+e(s.date)+'<br>'+time(s)+'</td><td>'+e(lessonTitle(s))+students(s)+'</td><td>'+coach(s)+'</td><td>'+e(s.notes)+'</td>'+(editable?'<td>'+actionBtns(s.id)+'</td>':'')+'</tr>').join('')+'</tbody></table></div><div class="mobileList">'+sorted.map(s=>'<article class="mobileCard"><div class="between"><div><strong>'+e(lessonTitle(s))+'</strong>'+students(s)+'</div>'+coach(s)+'</div><p>'+e(s.date)+' '+time(s)+'</p><p>'+e(s.notes)+'</p>'+(editable?actionBtns(s.id):'')+'</article>').join('')+'</div>';
+ return '<div class="desktopList"><table><thead><tr>'+columns.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+sorted.map(s=>'<tr><td>'+e(s.date)+'<br>'+time(s)+'</td><td>'+title(s)+students(s)+'</td><td>'+coach(s)+'</td><td>'+e(s.notes)+'</td>'+(editable?'<td>'+actionBtns(s.id)+'</td>':'')+'</tr>').join('')+'</tbody></table></div><div class="mobileList">'+sorted.map(s=>'<article class="mobileCard"><div class="between"><div><strong>'+title(s)+'</strong>'+students(s)+'</div>'+coach(s)+'</div><p>'+e(s.date)+' '+time(s)+'</p><p>'+e(s.notes)+'</p>'+(editable?actionBtns(s.id):'')+'</article>').join('')+'</div>';
 }
 const AUDIT_VERBS={create:'新增',update:'修改',delete:'刪除'},AUDIT_TYPES={student:'學生',coach:'教練',lesson:'課程'};
 let auditState=null;
@@ -5763,6 +5792,7 @@ function auditDisplay(field,value){
  const names={personal:'個別課',group:'團體課',regular:'常態班',camp:'育樂營'};
  if((field==='類型'||field==='班別')&&Object.hasOwn(names,text))return names[text];
  if(field==='時長(分)'&&text)return text+' 分鐘';
+ if(field==='場地數量'&&text)return text+' 面';
  return text;
 }
 function auditChanges(item){
@@ -6707,6 +6737,8 @@ function confirmScheduleEdit(form,item,record,series,weeks){
  for(const key of ['coachId','coachName','notes','courseName','time','groupType']){
   if((record[key]??'')!==(item[key]??''))patch[key]=record[key];
  }
+ const courtCountChanged=record.courtCount!==item.courtCount;
+ if(courtCountChanged)patch.courtCount=record.courtCount;
  if(lessonDuration(record)!==lessonDuration(item))patch.durationMinutes=record.durationMinutes;
  if(JSON.stringify(studentsIn(item).map(p=>p.id))!==JSON.stringify(record.participants.map(p=>p.id)))patch.participants=record.participants;
  const offset=Date.parse(record.date+'T00:00:00Z')-Date.parse(item.date+'T00:00:00Z');
@@ -6728,6 +6760,7 @@ function confirmScheduleEdit(form,item,record,series,weeks){
    if(s.id===item.id)return difference>0?{...record,seriesId:item.seriesId||item.id}:record;
    if(!targets.has(s.id))return s;
    const changed={...s,...patch};
+   if(courtCountChanged&&record.courtCount===undefined)delete changed.courtCount;
    if(offset)changed.date=new Date(Date.parse(s.date+'T00:00:00Z')+offset).toISOString().slice(0,10);
    if((offset||patch.time)&&futureLesson(s.date,s.time)&&!selectableLessonTime(changed.date,changed.time))movesFutureLessonIntoPast=true;
    return changed;
@@ -7069,7 +7102,7 @@ document.addEventListener('submit',async ev=>{
   if(!current){toast('這筆資料已被刪除，已保留輸入，請複製需要的內容後關閉。');return}
   if(form.dataset.baseRecord&&form.dataset.baseRecord!==JSON.stringify(current)&&!window.confirm('這筆資料已被其他人修改。你的輸入已保留，繼續儲存會以表單內容覆寫這筆資料，仍要繼續嗎？'))return;
  }
- for(const control of form.elements){if(control.name&&control.name!=='participantId'&&control.name!=='repeatWeeks'&&control.name!=='groupPattern'&&control.name!=='campEndDate')record[control.name]=control.value.trim()}
+ for(const control of form.elements){if(control.name&&!['participantId','repeatWeeks','groupPattern','campEndDate','coachHosted','courtCount'].includes(control.name))record[control.name]=control.value.trim()}
  let additions=[record];
  if(group==='schedules'){
   const old=db.schedules.find(x=>x.id===id);
@@ -7095,6 +7128,12 @@ document.addEventListener('submit',async ev=>{
   if(!validDuration(record.durationMinutes)&&!keepsLegacyDuration){toast('請選擇有效的課程時數。');focusFieldControl(durationInput);return}
   record.mode=groupClass?'group':'personal';
   if(groupClass){
+   if(form.elements.namedItem('coachHosted')?.checked){
+    const courts=form.elements.namedItem('courtCount');
+    const count=Number(courts.value);
+    if(!validCourtCount(count)){toast('請輸入至少 1 面場地的整數。');courts.focus();return}
+    record.courtCount=count;
+   }
    if(isCampSubmit)record.groupType='camp';
    else if(old){
     const editGt=form.elements.namedItem('groupType')?.value;
@@ -7821,6 +7860,10 @@ document.addEventListener('change',ev=>{
   return;
  }
  const input=ev.target;
+ if(input.name==='coachHosted'&&input.form?.dataset.group==='schedules'){
+  syncHostedFields(input.form);
+  return;
+ }
  if(input.matches('[data-ai-draft-field]')){
   const fieldName=input.dataset.aiDraftField;
   if(fieldName==='courseName'||fieldName==='notes'){

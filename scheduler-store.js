@@ -18,7 +18,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
  const AUDIT_MAX_ITEMS=40,AUDIT_RETENTION_DAYS=730;
  const cut=v=>{const text=String(v??'');return text.length>2000?text.slice(0,2000)+'…（內容過長，已截短）':text};
  const PERSON_FIELDS={students:[['name','姓名'],['contact','聯絡方式'],['notes','備註']],coaches:[['name','姓名'],['specialty','專長'],['hourlyRate','時薪'],['notes','備註']]};
- const LESSON_FIELDS=[['date','日期'],['time','時間'],['durationMinutes','時長(分)'],['courseName','課程名稱'],['coachId','教練編號'],['coachName','教練'],['mode','類型'],['groupType','班別'],['seriesId','系列編號'],['notes','備註']];
+ const LESSON_FIELDS=[['date','日期'],['time','時間'],['durationMinutes','時長(分)'],['courseName','課程名稱'],['coachId','教練編號'],['coachName','教練'],['mode','類型'],['groupType','班別'],['courtCount','場地數量'],['seriesId','系列編號'],['notes','備註']];
  const lessonStudents=r=>r.participants?r.participants.map(p=>p.name+' ['+p.id+']').join('、'):(r.studentName||'')+(r.studentId?' ['+r.studentId+']':'');
  const lessonLabel=r=>[r.date,r.time,r.courseName,r.coachName&&('教練 '+r.coachName),lessonStudents(r)&&('學生 '+lessonStudents(r))].filter(Boolean).join(' ');
  function fieldChanges(fields,a,b,withStudents){

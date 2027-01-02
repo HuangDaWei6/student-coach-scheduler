@@ -113,6 +113,18 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   assert(reviews===1&&env.writes.length===0,'review was skipped or server changed');
  });
  const logs=env=>[...env.docs.entries()].filter(([p])=>p.startsWith('auditLogs/')).map(([,v])=>v);
+ await test('Hosted court count survives a fresh read and is audited on removal',async()=>{
+  const old=fixture(),env=backend(initial(old)),client=store(env);
+  const next=clone(old);Object.assign(next.schedules[0],{mode:'group',groupType:'regular',courtCount:3});
+  await client.save('editor',7,next,old);
+  const reader=store(env),base=(await reader.read('editor')).data;
+  assert(base.records.schedules.find(s=>s.id==='a').courtCount===3,'court count was not persisted');
+  const edited=clone(base.records);delete edited.schedules.find(s=>s.id==='a').courtCount;
+  await reader.save('editor',base.revision,edited,base.records);
+  const latest=(await store(env).read('editor')).data;
+  assert(!Object.hasOwn(latest.records.schedules.find(s=>s.id==='a'),'courtCount'),'removed court count returned');
+  assert(logs(env).some(log=>log.items.some(item=>item.ch.some(change=>change.f==='場地數量'&&change.from==='3'&&change.to===''))),'audit did not record the removal');
+ });
  await test('Course identity survives repeated edits, date moves and deletion',async()=>{
   const old=fixture(),env=backend(initial(old)),client=store(env);await client.save('editor',7,old,old);
   let base=(await client.read('editor')).data;
