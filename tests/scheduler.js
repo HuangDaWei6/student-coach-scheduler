@@ -14,6 +14,7 @@
   calendarView='month';calendarDate=today();calendarFullscreen=false;dayShowIdleCoaches=false;
   clearCalendarDrag();calendarDragSuppressClickUntil=0;
   selectedCalendarLessonId='';expandedWeekCluster='';clearLessonMoveDrag();lessonMoveSuppressClickUntil=0;
+  lessonPressId='';lessonPressWasSelected=false;undoStack=[];undoApplying=false;
   aiDraft='';aiMessages=[];aiModelOverride='';aiPanelExpanded=false;prompts=[];window.confirm=message=>{prompts.push(message);return true};
   $('workspace').hidden=false;render();
  }
@@ -1020,7 +1021,7 @@
   selected.click();
   assert(!$('overlay').hidden&&$('dialogTitle').textContent!=='新增課程','再點一次既有課程應開啟明細');
  });
- await test('週檢視與日檢視可拖曳已選課程改時間',async()=>{
+ await test('週檢視與日檢視可按下課程後直接拖曳改時間',async()=>{
   let date=addDaysIso(today(),7);
   while(new Date(date+'T12:00:00').getDay()!==3)date=addDaysIso(date,1);
   const nextDate=addDaysIso(date,1);
@@ -1041,41 +1042,44 @@
   calendarDate=date;calendarView='week';render();
   const solo=$('content').querySelector('.weekBlock[data-id="solo"]');
   assert(solo,'找不到單堂週課程');
-  solo.click();
-  const selectedSolo=$('content').querySelector('.weekBlock[data-id="solo"]');
-  assert($('overlay').hidden&&selectedSolo.classList.contains('isSelected'),'單堂課應先被選取');
   const lane=$('content').querySelector('.weekDayLane[data-date="'+date+'"]');
   const nextLane=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]');
   assert(lane&&nextLane,'週檢視應同時顯示相鄰兩天');
   const hourH=parseFloat(getComputedStyle($('content').querySelector('.weekBoardGrid')).getPropertyValue('--hour-h'))||50;
-  const soloRect=selectedSolo.getBoundingClientRect();
-  selectedSolo.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:soloRect.left+12,clientY:soloRect.top+10}));
+  const soloRect=solo.getBoundingClientRect();
+  solo.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:soloRect.left+12,clientY:soloRect.top+10}));
+  assert(selectedCalendarLessonId==='solo'&&solo.classList.contains('isSelected'),'按下課程應立即鎖定');
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:soloRect.left+12,clientY:soloRect.top+10+hourH}));
-  assert($('content').querySelector('.calendarDragGhost'),'拖曳時應顯示新時段預覽');
+  assert($('content').querySelector('.calendarDragGhost'),'尚未放開滑鼠就應能開始拖曳');
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:soloRect.left+12,clientY:soloRect.top+10+hourH}));
   await waitSave();
   assert(db.schedules.find(s=>s.id==='solo').time==='11:00'&&db.schedules.find(s=>s.id==='solo').durationMinutes===60,'拖曳應只改開始時間並保留時數');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
+  await waitSave();
+  assert(db.schedules.find(s=>s.id==='solo').time==='10:00','按 Ctrl+Z 應復原上一步拖曳');
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   assert(linPill,'同時段應顯示可點選的教練');
-  linPill.click();
-  assert($('content').querySelector('.slotCoachPill[data-id="lin"]').classList.contains('isSelected'),'點教練名稱應選定該堂');
+  const pillRect=linPill.getBoundingClientRect();
+  linPill.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:pillRect.left+8,clientY:pillRect.top+4}));
+  assert(selectedCalendarLessonId==='lin'&&linPill.classList.contains('isSelected'),'按下教練名稱應立即鎖定該堂');
   assert(!$('content').querySelector('.slotCoachPill[data-id="chen"]').classList.contains('isSelected'),'其他同時段課程不應一起被選取');
+  document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
+  const lockedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
+  lockedPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
+  assert($('overlay').hidden&&$('content').querySelector('.slotCoachPill[data-id="lin"]').classList.contains('isSelected'),'第一次按下放開應只鎖定，不開啟明細');
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
-  const pillRect=selectedPill.getBoundingClientRect();
   const dest=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]').getBoundingClientRect();
-  const fromX=pillRect.left+Math.min(12,pillRect.width/2),fromY=pillRect.top+Math.min(10,pillRect.height/2);
   await drag(selectedPill,dest.left+dest.width/2,pillRect.top+Math.min(10,pillRect.height/2)+hourH);
   const moved=db.schedules.find(s=>s.id==='lin'),stayed=db.schedules.find(s=>s.id==='chen');
-  assert(moved.date===nextDate&&moved.time==='19:00','選定課程應可拖到其他日期與時間，實際為 '+moved.date+' '+moved.time);
+  assert(moved.date===nextDate&&moved.time==='19:00','鎖定課程應可拖到其他日期與時間，實際為 '+moved.date+' '+moved.time);
   assert(stayed.date===date&&stayed.time==='18:00','同時段其他課程應留在原處');
   calendarView='day';calendarDate=date;render();
   const dayBlock=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
   assert(dayBlock,'日檢視應顯示課程');
-  dayBlock.click();
-  const selectedDay=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
   const dayHourH=parseFloat(getComputedStyle($('content').querySelector('.dayBoardInner')).getPropertyValue('--hour-h'))||76;
-  const dayRect=selectedDay.getBoundingClientRect();
-  selectedDay.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:dayRect.left+12,clientY:dayRect.top+10}));
+  const dayRect=dayBlock.getBoundingClientRect();
+  dayBlock.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,clientX:dayRect.left+12,clientY:dayRect.top+10}));
+  assert(selectedCalendarLessonId==='chen'&&dayBlock.classList.contains('isSelected'),'日檢視按下課程應立即鎖定');
   document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,button:0,buttons:1,clientX:dayRect.left+12,clientY:dayRect.top+10-2*dayHourH}));
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:dayRect.left+12,clientY:dayRect.top+10-2*dayHourH}));
@@ -1086,6 +1090,9 @@
   const readyRect=ready.getBoundingClientRect();
   await drag(ready,readyRect.left+12,readyRect.top+Math.min(10,readyRect.height/2)-2*dayHourH);
   assert(db.schedules.find(s=>s.id==='chen').time==='16:00'&&db.schedules.find(s=>s.id==='chen').date===date,'日檢視拖曳應更新該堂時間');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));
+  await waitSave();
+  assert(db.schedules.find(s=>s.id==='chen').time==='18:00','日檢視按 Ctrl+Z 應復原上一步');
  });
  await test('Arrow keys move the calendar to the previous or next period',()=>{
   const press=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));

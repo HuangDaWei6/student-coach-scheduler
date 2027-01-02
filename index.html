@@ -233,6 +233,7 @@ button.slotCoachPill{border:0;font:inherit;cursor:pointer;appearance:none;-webki
 .weekLessonPick{display:flex;align-items:center;gap:4px;width:100%;min-width:0;padding:1px 4px;border:0;border-radius:4px;background:#ffffffd9;color:#1e233a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;text-align:left;cursor:pointer}
 .weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .weekBlock.isSelected,.dayLessonBlock.isSelected{outline:2px solid #5045c8;outline-offset:1px;z-index:8}
+body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab}
 .weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected{cursor:grab}
 .weekBlock.slotGroup.isExpanded{height:auto!important;overflow:visible;z-index:9}
 body.lessonMoving{user-select:none;cursor:grabbing}
@@ -1854,17 +1855,40 @@ function showSaveError(form){
  box.innerHTML='<p>'+e(storageProblem)+'</p><div class="row">'+(unreadableRaw!==null?button('recoverStorage','保留原始資料並重新建立','','btn sm'):'')+button('useSession','僅存本次，稍後匯出 JSON','','btn sm')+'</div>';
  box.scrollIntoView({block:'nearest'});
 }
+let undoStack=[],undoApplying=false;
+function cloneDb(data){return JSON.parse(JSON.stringify(data))}
+function rememberUndo(previous){
+ if(undoApplying||!previous)return;
+ undoStack.push(previous);
+ if(undoStack.length>40)undoStack.shift();
+}
+async function undoLastChange(){
+ if(undoApplying||saving||!canEdit()||!undoStack.length)return false;
+ const previous=undoStack.pop();
+ undoApplying=true;
+ try{
+  if(!await commit(previous,true)){undoStack.push(previous);return false}
+  render();
+  toast('已復原上一步');
+  return true;
+ }finally{undoApplying=false}
+}
 async function commit(next,restoring=false,form=null){
  if(saving)return false;
+ const previous=cloneDb(db);
  if(!restoring){
   const placement=s=>JSON.stringify([s.date,s.time,lessonDuration(s),s.coachId,studentsIn(s).map(p=>p.id).sort()]);
-  const previous=new Map(db.schedules.map(s=>[s.id,s]));
-  const changed=next.schedules.filter(s=>!previous.has(s.id)||placement(s)!==placement(previous.get(s.id)));
+  const previousLessons=new Map(db.schedules.map(s=>[s.id,s]));
+  const changed=next.schedules.filter(s=>!previousLessons.has(s.id)||placement(s)!==placement(previousLessons.get(s.id)));
   const conflicts=findDraftConflicts(changed,next.schedules);
   if(conflicts.length&&!window.confirm('偵測到排課時段重疊：\n'+conflicts.slice(0,8).join('\n')+(conflicts.length>8?'\n另有 '+(conflicts.length-8)+' 筆重疊':'')+'\n\n仍要儲存嗎？'))return false;
  }
- if(cloud)return commitCloud(next,restoring);
- if(sessionOnly){db=next;return true}
+ if(cloud){
+  const ok=await commitCloud(next,restoring);
+  if(ok)rememberUndo(previous);
+  return ok;
+ }
+ if(sessionOnly){db=next;rememberUndo(previous);return true}
  if(readFailed&&!restoring){showSaveError(form);return false}
  saving=true;
  document.body.inert=true;
@@ -1882,7 +1906,7 @@ async function commit(next,restoring=false,form=null){
   sessionOnly=!localSaved&&!databaseSaved;
  }finally{document.body.inert=false;saving=false}
  db=next;readFailed=false;unreadableRaw=null;storageProblem='';
- updateStorageStatus();return true;
+ updateStorageStatus();rememberUndo(previous);return true;
 }
 async function savePortableFile(){
  const copy=appShell.cloneNode(true);
@@ -5243,6 +5267,7 @@ function syncDailyHeader(){
 window.addEventListener('scroll',syncDailyHeader,{passive:true});
 window.addEventListener('resize',syncDailyHeader);
 function renderContent(){
+ document.body.classList.toggle('canMoveLessons',calendarLessonSelectEnabled());
  preserveScroll(()=>{
  const overview=tab==='overview';
  if(tab!=='schedules'&&!overview){
@@ -6701,7 +6726,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視可先點選一堂課，再按住該堂拖到新時段；同時段有多堂時，先點教練名稱選定其中一堂。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視按下課程就會鎖定，按住不放即可拖到新時段；同時段有多堂時，按下教練名稱鎖定其中一堂。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6742,7 +6767,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視先點選課程，再按住拖移即可改時間。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視按下課程即可鎖定，按住拖移可改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -7092,7 +7117,7 @@ document.addEventListener('touchend',ev=>{
 },{passive:true});
 document.addEventListener('touchcancel',()=>{calSwipe=null},{passive:true});
 let calendarDrag=null,calendarDragSuppressClickUntil=0;
-let selectedCalendarLessonId='',expandedWeekCluster='',lessonMoveDrag=null,lessonMoveSuppressClickUntil=0;
+let selectedCalendarLessonId='',expandedWeekCluster='',lessonMoveDrag=null,lessonMoveSuppressClickUntil=0,lessonPressId='',lessonPressWasSelected=false;
 function formatDragMin(m){
  return (m>=1440?'次日 ':'')+pad(Math.floor(m/60)%24)+':'+pad(m%60);
 }
@@ -7199,12 +7224,51 @@ window.addEventListener('blur',clearCalendarDrag);
 function calendarLessonSelectEnabled(){
  return canEdit()&&(calendarView==='week'||calendarView==='day')&&(tab==='overview'||(tab==='schedules'&&view==='calendar'));
 }
-function selectedLessonMoveTarget(node){
- if(!selectedCalendarLessonId||!calendarLessonSelectEnabled())return null;
+function lessonMovePick(node){
+ if(!calendarLessonSelectEnabled())return null;
  const pick=node.closest?.('.weekLessonPick[data-id],.slotCoachPill[data-id],.weekBlock[data-id],.dayLessonBlock[data-id]');
- if(!pick||pick.dataset.id!==selectedCalendarLessonId)return null;
+ if(!pick)return null;
  if(pick.classList.contains('weekBlock')&&pick.classList.contains('slotGroup'))return null;
  return pick;
+}
+function calendarLessonNeedsExpand(pick){
+ const lesson=db.schedules.find(s=>s.id===pick.dataset.id);
+ const cluster=pick.closest('.weekBlock.slotGroup');
+ if(!lesson||!cluster)return false;
+ const ids=(cluster.dataset.ids||'').split(',').filter(Boolean);
+ const sameCoach=ids.map(id=>db.schedules.find(s=>s.id===id)).filter(s=>s&&(s.coachId||'')===(lesson.coachId||''));
+ return sameCoach.length>1&&selectedCalendarLessonId!==lesson.id&&expandedWeekCluster!==cluster.dataset.cluster;
+}
+function paintCalendarLessonSelection(){
+ const root=$('content');
+ if(!root)return;
+ root.querySelectorAll('.weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected').forEach(el=>{
+  el.classList.remove('isSelected');
+  if(el.hasAttribute('aria-pressed'))el.setAttribute('aria-pressed','false');
+ });
+ if(!selectedCalendarLessonId)return;
+ const safe=window.CSS?.escape?CSS.escape(selectedCalendarLessonId):selectedCalendarLessonId.replace(/"/g,'');
+ root.querySelectorAll('[data-id="'+safe+'"]').forEach(el=>{
+  if(!el.matches('.weekBlock,.dayLessonBlock,.slotCoachPill,.weekLessonPick'))return;
+  el.classList.add('isSelected');
+  if(el.hasAttribute('aria-pressed'))el.setAttribute('aria-pressed','true');
+  el.closest('.weekBlock.slotGroup')?.classList.add('isSelected');
+ });
+}
+function armLessonMove(clientX,clientY,node){
+ const pick=lessonMovePick(node);
+ if(!pick||calendarLessonNeedsExpand(pick))return null;
+ lessonPressId=pick.dataset.id;
+ lessonPressWasSelected=selectedCalendarLessonId===pick.dataset.id;
+ selectedCalendarLessonId=pick.dataset.id;
+ paintCalendarLessonSelection();
+ return beginLessonMove(clientX,clientY,pick)?pick:null;
+}
+function takeLessonPress(id){
+ const pressed=lessonPressId===id,wasSelected=lessonPressWasSelected;
+ lessonPressId='';
+ lessonPressWasSelected=false;
+ return {pressed,wasSelected};
 }
 function clearLessonMoveDrag(){
  if(!lessonMoveDrag)return;
@@ -7237,7 +7301,7 @@ function updateLessonMoveGhost(drag){
  drag.ghost.innerHTML='<strong>'+formatDragMin(drag.startMin)+'–'+formatDragMin(drag.startMin+drag.duration)+'</strong><span>'+e(drag.label)+'</span>';
 }
 function beginLessonMove(clientX,clientY,target){
- const lesson=db.schedules.find(s=>s.id===selectedCalendarLessonId);
+ const lesson=db.schedules.find(s=>s.id===(target.dataset.id||selectedCalendarLessonId));
  if(!lesson?.time)return false;
  const isDay=calendarView==='day';
  const originLane=target.closest(isDay?'.dayCoachLane':'.weekDayLane');
@@ -7288,8 +7352,13 @@ async function finishLessonMove(clientX,clientY){
  }
  const date=drag.date,time=pad(Math.floor(drag.startMin/60))+':'+pad(drag.startMin%60);
  clearLessonMoveDrag();
- if(!moved||cancelled)return;
+ if(!moved||cancelled){
+  if(!cancelled)renderContent();
+  return;
+ }
  lessonMoveSuppressClickUntil=Date.now()+250;
+ lessonPressId='';
+ lessonPressWasSelected=false;
  await commitLessonMove(id,date,time);
 }
 async function commitLessonMove(id,date,time){
@@ -7308,9 +7377,7 @@ async function commitLessonMove(id,date,time){
 }
 document.addEventListener('mousedown',ev=>{
  if(ev.button!==0||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden||calendarDrag)return;
- const target=selectedLessonMoveTarget(ev.target);
- if(!target)return;
- if(beginLessonMove(ev.clientX,ev.clientY,target))ev.preventDefault();
+ if(armLessonMove(ev.clientX,ev.clientY,ev.target))ev.preventDefault();
 });
 document.addEventListener('mousemove',ev=>{
  if(!lessonMoveDrag)return;
@@ -7324,10 +7391,8 @@ document.addEventListener('mouseup',ev=>{
 });
 document.addEventListener('touchstart',ev=>{
  if(ev.touches.length!==1||tourActive||!$('overlay').hidden||!$('pickerOverlay').hidden)return;
- const target=selectedLessonMoveTarget(ev.target);
- if(!target)return;
  const t=ev.touches[0];
- if(beginLessonMove(t.clientX,t.clientY,target))calSwipe=null;
+ if(armLessonMove(t.clientX,t.clientY,ev.target))calSwipe=null;
 },{passive:true});
 document.addEventListener('touchmove',ev=>{
  if(!lessonMoveDrag||ev.touches.length!==1)return;
@@ -7346,7 +7411,7 @@ document.addEventListener('click',ev=>{
  const now=Date.now();
  if((now<calSwipeSuppressedUntil||now<calendarDragSuppressClickUntil||now<lessonMoveSuppressClickUntil)&&ev.target.closest('#content .scroll')){
   if(now<calendarDragSuppressClickUntil)calendarDragSuppressClickUntil=0;
-  if(now<lessonMoveSuppressClickUntil)lessonMoveSuppressClickUntil=0;
+  if(now<lessonMoveSuppressClickUntil){lessonMoveSuppressClickUntil=0;lessonPressId='';lessonPressWasSelected=false}
   ev.preventDefault();ev.stopImmediatePropagation();return;
  }
 },true);
@@ -7367,6 +7432,15 @@ document.addEventListener('keydown',ev=>{
   ev.preventDefault();
   lessonMoveDrag.cancelled=true;
   clearLessonMoveDrag();
+  renderContent();
+  return;
+ }
+ if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&(ev.key==='z'||ev.key==='Z')){
+  if(ev.isComposing||isCalendarTypingTarget(ev.target)||isCalendarTypingTarget(document.activeElement))return;
+  if(tourActive||lessonMoveDrag||calendarDrag||!$('pickerOverlay').hidden)return;
+  if(!undoStack.length||!canEdit())return;
+  ev.preventDefault();
+  undoLastChange();
   return;
  }
  if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('.weekBlock.slotGroup[data-act="inspectCluster"]')){
@@ -7945,7 +8019,17 @@ document.addEventListener('click',ev=>{
    renderContent();
    return;
   }
-  if(!calendarLessonSelectEnabled()||selectedCalendarLessonId===lesson.id){
+  if(!calendarLessonSelectEnabled()){
+   openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
+   return;
+  }
+  const press=takeLessonPress(lesson.id);
+  if(press.pressed&&!press.wasSelected){
+   selectedCalendarLessonId=lesson.id;
+   renderContent();
+   return;
+  }
+  if(selectedCalendarLessonId===lesson.id){
    openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:true});
    return;
   }
@@ -7961,10 +8045,18 @@ document.addEventListener('click',ev=>{
  if(act==='viewLesson'||act==='inspectLesson'||act==='inspectDayLesson'){
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
   const selectable=calendarLessonSelectEnabled()&&lesson?.time&&(act==='inspectDayLesson'||btn.classList.contains('weekBlock'));
-  if(selectable&&selectedCalendarLessonId!==lesson.id){
-   selectedCalendarLessonId=lesson.id;
-   renderContent();
-   return;
+  if(selectable){
+   const press=takeLessonPress(lesson.id);
+   if(press.pressed&&!press.wasSelected){
+    selectedCalendarLessonId=lesson.id;
+    renderContent();
+    return;
+   }
+   if(selectedCalendarLessonId!==lesson.id){
+    selectedCalendarLessonId=lesson.id;
+    renderContent();
+    return;
+   }
   }
   openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
   return;
