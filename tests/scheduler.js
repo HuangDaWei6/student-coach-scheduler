@@ -1002,7 +1002,7 @@
   mouse(first,'click',x,start.top+12,0);
   assert($('overlay').hidden&&!lane.querySelector('.calendarDragGhost'),'Escape 應取消拖曳，放開也不應開啟表單');
  });
- await test('日檢視可以點空堂新增，既有課程開啟編輯畫面',()=>{
+ await test('日檢視可以點空堂新增，既有課程開啟課程詳情',()=>{
   const date=addDaysIso(today(),3);
   db.schedules=[lesson('assigned',{date}),lesson('pending',{date,coachId:'',coachName:''})];
   calendarDate=date;calendarView='day';render();
@@ -1016,7 +1016,8 @@
   }
   const block=$('content').querySelector('.dayLessonBlock[data-id="assigned"]');
   block.click();
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'點擊既有課程應開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="assigned"]')&&$('dialogBody').querySelector('[data-act="delete"][data-id="assigned"]'),'點擊既有課程應開啟課程詳情與編輯／刪除操作');
+  assert(getComputedStyle(block).outlineStyle==='none','點擊後課程卡片不應顯示選取外框');
  });
  await test('週檢視與日檢視可按下課程後直接拖曳改時間',async()=>{
   let date=addDaysIso(today(),7);
@@ -1066,12 +1067,12 @@
   };
   const soloClick=$('content').querySelector('.weekBlock[data-id="solo"]');
   realClick(soloClick);
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form'),'週檢視點擊課程應開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="solo"]')&&$('dialogBody').querySelector('[data-act="delete"][data-id="solo"]')&&$('dialogBody').textContent.includes('同時段重疊的其他教練'),'週檢視點擊課程應開啟課程詳情與編輯／刪除操作');
   closeModal();
   const cluster=$('content').querySelector('.weekBlock.slotGroup');
   assert(cluster,'同時段多堂應合併顯示');
   realClick(cluster);
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&!$('dialogTitle').textContent.includes('課程明細'),'點擊同時段卡片應開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogTitle').textContent.includes('課程明細')&&$('dialogBody').querySelector('[data-act="edit"][data-id="lin"]')&&$('dialogBody').querySelector('[data-act="edit"][data-id="chen"]'),'點擊同時段卡片應開啟課程明細畫面');
   closeModal();
   const linPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   assert(linPill,'同時段應顯示可點選的教練');
@@ -1082,7 +1083,7 @@
   document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,buttons:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
   assert(linPill.isConnected,'點選教練名稱放開後原按鈕應保留在 DOM 中');
   linPill.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,clientX:pillRect.left+8,clientY:pillRect.top+4}));
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&$('dialogBody').textContent.includes('測試學生甲'),'點擊教練名稱應開啟該堂編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="lin"]')&&$('dialogBody').textContent.includes('測試學生甲')&&$('dialogBody').textContent.includes('同時段重疊的其他教練'),'點擊教練名稱應開啟該堂詳情畫面');
   closeModal();
   const selectedPill=$('content').querySelector('.slotCoachPill[data-id="lin"]');
   const dest=$('content').querySelector('.weekDayLane[data-date="'+nextDate+'"]').getBoundingClientRect();
@@ -1094,7 +1095,7 @@
   const dayBlock=$('content').querySelector('.dayLessonBlock[data-id="chen"]');
   assert(dayBlock,'日檢視應顯示課程');
   realClick(dayBlock);
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').querySelector('form')&&$('dialogBody').textContent.includes('測試學生乙'),'日檢視點擊課程應直接開啟編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="chen"]')&&$('dialogBody').querySelector('[data-act="delete"][data-id="chen"]')&&$('dialogBody').textContent.includes('測試學生乙')&&$('dialogBody').textContent.includes('同時段重疊的其他教練'),'日檢視點擊課程應直接開啟課程詳情畫面');
   closeModal();
   const dayHourH=parseFloat(getComputedStyle($('content').querySelector('.dayBoardInner')).getPropertyValue('--hour-h'))||76;
   const dayRect=dayBlock.getBoundingClientRect();
@@ -1122,7 +1123,7 @@
   const sameCoachPill=$('content').querySelector('.slotCoachPill[data-id="pm"]');
   assert(sameCoachPill,'同一教練同時段應列出各堂');
   sameCoachPill.click();
-  assert(!$('overlay').hidden&&$('dialogTitle').textContent.startsWith('編輯')&&$('dialogBody').textContent.includes('測試學生乙'),'同一教練同時段點擊應直接開啟該堂編輯畫面');
+  assert(!$('overlay').hidden&&$('dialogBody').querySelector('.detailWrap')&&$('dialogBody').querySelector('[data-act="edit"][data-id="pm"]')&&$('dialogBody').textContent.includes('測試學生乙'),'同一教練同時段點擊應直接開啟該堂詳情畫面');
   closeModal();
  });
  await test('Arrow keys move the calendar to the previous or next period',()=>{

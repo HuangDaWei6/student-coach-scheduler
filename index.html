@@ -237,10 +237,8 @@ body.calFullscreenLock{overflow:hidden}
 .slotEntryStudent{font-size:10.5px;font-weight:700;line-height:1.25;color:#1e233a;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slotCoachPill{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;padding:1px 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:1.25;color:white;background:hsl(var(--coach-hue) 62% 38%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.slotCoachPill{border:0;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}
-.slotCoachPill.isSelected,.weekLessonPick.isSelected{outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 0 2px #5045c8}
 .weekLessonPick{display:flex;align-items:center;gap:4px;width:100%;min-width:0;padding:1px 4px;border:0;border-radius:4px;background:#ffffffd9;color:#1e233a;font:inherit;font-size:10px;font-weight:700;line-height:1.25;text-align:left;cursor:pointer}
 .weekLessonPick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.weekBlock.isSelected,.dayLessonBlock.isSelected{outline:2px solid #5045c8;outline-offset:1px;z-index:8}
 body.canMoveLessons .weekBlock:not(.slotGroup),body.canMoveLessons .dayLessonBlock,body.canMoveLessons button.slotCoachPill,body.canMoveLessons .weekLessonPick{cursor:grab}
 .weekBlock.isSelected,.dayLessonBlock.isSelected,.slotCoachPill.isSelected,.weekLessonPick.isSelected{cursor:grab}
 .weekBlock.slotGroup.isExpanded{height:auto!important;overflow:visible;z-index:9}
@@ -6807,7 +6805,7 @@ function openHelpModal(){
   ?'<span class="helpRoleTag'+(editable?'':' readonly')+'">'+(editable?'可編輯帳號':'唯讀檢視')+'</span>'
   :'<span class="helpRoleTag">本機離線模式</span>';
  const manageItems=editable
-  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟編輯畫面；按住拖移才會改時間時段。同時段有多堂時，點該堂或教練名稱可編輯，按住拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
+  ?'<li>切到 <strong>「個教」</strong> 或 <strong>「團體課」</strong> 新增單堂／多週排課，點選課程即可編輯或刪除。</li><li>週檢視與日檢視點擊課程會開啟課程詳情（可編輯或刪除）；按住拖移才會改時間時段。同時段有多堂時，點該堂或教練名稱可查看詳情，按住拖移則改時段。按 Ctrl+Z 可復原上一步。</li><li>在 <strong>「學生／教練名單」</strong> 可批次新增學生、查看每月教練時數與時薪試算；頂部可匯入／匯出備份。</li>'
   :'<li>目前帳號為 <strong>唯讀檢視權限</strong>，可隨時瀏覽行事曆、即時動態、名單與數據分析。</li><li>如需新增或修改排課，請聯絡管理者開啟編輯權限。</li>';
  const aiItems=editable
   ?'<li>展開 <strong>「AI 助理」</strong> 用中文提問，例如：<em>「今天有哪些課？」</em>、<em>「這週王教練有哪些空檔？」</em></li><li>也能請 AI 草擬排課（會先檢查衝突，由你確認後才實際寫入）。</li>'
@@ -6848,7 +6846,7 @@ function openHelpModal(){
     '<span class="helpLegendItem"><i class="helpSwatch live"></i>綠點＝進行中課程</span>'+
    '</div>'+
    '<div class="helpFoot">'+
-    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟編輯，按住拖移才改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
+    '<small>小技巧：點選課程可查看詳情'+(editable?'或編輯':'')+'，點選日期數字可快速切換到當日檢視。'+(editable?'週、日檢視點擊課程開啟詳情（可編輯或刪除），按住拖移才改時間；Ctrl+Z 復原上一步。':'')+'電腦上可用左右方向鍵切換時段，按 1、2、3 切換日／週／月，按 T 回到今天。</small>'+
     button('close','我知道了','','btn primary sm')+
    '</div>'+
   '</div>';
@@ -8147,7 +8145,7 @@ document.addEventListener('click',ev=>{
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
   if(!lesson)return;
   selectedCalendarLessonId=lesson.id;
-  openCalendarLessonEditor(lesson.id);
+  openScheduleDetailModal({kind:'lesson',id:lesson.id,onlySelected:false});
   return;
  }
  if(act==='expandWeekCluster'){
@@ -8159,10 +8157,8 @@ document.addEventListener('click',ev=>{
   const lesson=db.schedules.find(s=>s.id===btn.dataset.id);
   if(calendarLessonSelectEnabled()&&lesson&&act!=='viewLesson'){
    selectedCalendarLessonId=lesson.id;
-   openCalendarLessonEditor(lesson.id);
-   return;
   }
-  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act!=='inspectLesson'});
+  openScheduleDetailModal({kind:'lesson',id:btn.dataset.id,onlySelected:act==='viewLesson'});
   return;
  }
  if(act==='inspectSlot'){
@@ -8170,14 +8166,6 @@ document.addEventListener('click',ev=>{
   return;
  }
  if(act==='inspectCluster'){
-  if(calendarLessonSelectEnabled()&&calendarView==='week'){
-   const id=weekClusterLessonId(btn,ev.target,ev.clientY,ev.detail===0);
-   if(id){
-    selectedCalendarLessonId=id;
-    openCalendarLessonEditor(id);
-    return;
-   }
-  }
   openScheduleDetailModal({kind:'cluster',date:btn.dataset.date,ids:btn.dataset.ids||''});
   return;
  }
