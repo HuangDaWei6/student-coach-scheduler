@@ -1538,13 +1538,14 @@
  });
  await test('後台按鈕僅管理員可見，內含操作紀錄、權限與功能建議',async()=>{
   const membersMap=new Map([
-   ['owner',{uid:'owner',canEdit:true,admin:true,privateSuggestions:false,label:'站長',email:'owner@example.test'}],
-   ['coach1',{uid:'coach1',canEdit:false,admin:false,privateSuggestions:false,label:'王教練',email:'coach@example.test'}]
+   ['owner',{uid:'owner',canEdit:true,admin:true,privateSuggestions:false,label:'站長',email:''}],
+   ['coach1',{uid:'coach1',canEdit:false,admin:false,privateSuggestions:false,label:'',email:''}]
   ]);
   cloudUser='owner';cloudAdmin=false;
   cloud={
    read:async()=>({data:{revision:1,records:empty()},editable:true,admin:false}),
-   listAuditLogs:async()=>({rows:[],done:true,cursor:null}),
+   email:()=>'owner@example.test',
+   listAuditLogs:async()=>({rows:[{uid:'coach1',email:'coach@example.test'}],done:true,cursor:null}),
    listMembers:async()=>[...membersMap.values()],
    saveMemberPermission:async m=>{membersMap.set(m.uid,{...m});return m},
    deleteMemberPermission:async uid=>{membersMap.delete(uid)},
@@ -1572,7 +1573,9 @@
   assert($('dialogBody').textContent.includes('新成員預設只能看資料')&&$('dialogBody').textContent.includes('不勾選就是唯讀')&&$('dialogBody').textContent.includes('只能看，可用 AI 查詢'),'權限頁應說明新成員預設唯讀與各權限用途');
   const ownerForm=$('permissionList').querySelector('form[data-uid="owner"]');
   assert(ownerForm.elements.admin.disabled&&ownerForm.elements.admin.checked&&!ownerForm.querySelector('[data-act="deleteMemberPermission"]'),'目前管理員不可移除自己的管理員權限或刪除自己');
+  assert(ownerForm.querySelector('.permTitleWrap strong').textContent==='站長'&&ownerForm.elements.email.value==='owner@example.test'&&ownerForm.querySelector('.permUid').textContent.includes('owner')&&!ownerForm.querySelector('.permTitleWrap .permUid'),'權限卡應顯示教練名稱與電子郵件，UID 放在下方');
   const coachForm=$('permissionList').querySelector('form[data-uid="coach1"]');
+  assert(coachForm.querySelector('.permTitleWrap strong').textContent==='未填教練名稱'&&coachForm.elements.email.value==='coach@example.test'&&$('permCoachNames')&&$('dialogBody').textContent.includes('教練名稱'),'未填名稱時應提示教練名稱，並帶入電子郵件');
   window.confirm=()=>true;
   coachForm.elements.canEdit.checked=true;
   coachForm.elements.privateSuggestions.checked=true;

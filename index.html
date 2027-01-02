@@ -48,8 +48,10 @@
 .permCard{border:1px solid #e2e5ed;border-radius:12px;padding:13px 14px;background:#fbfcfe;display:grid;gap:10px}
 .permCardHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .permTitleWrap{min-width:0;display:grid;gap:2px}
-.permTitleWrap strong{font-size:14px;color:#1e233a;overflow-wrap:anywhere}
-.permUid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#6c7388;overflow-wrap:anywhere}
+.permTitleWrap strong{font-size:15px;color:#1e233a;overflow-wrap:anywhere}
+.permUid{display:block;margin:2px 0 0;text-align:center;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;color:#8b91a3;overflow-wrap:anywhere}
+.permAdd .permUidField span{font-size:12px;font-weight:500;color:#6c7388}
+.permAdd .permUidField input{font-size:12px;padding:7px 9px}
 .permBadges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .permBadge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#eef0f7;color:#525a72}
 .permBadge.admin{background:#eeecff;color:#4f43c4}
@@ -6663,15 +6665,19 @@ function memberPermissionChecksHtml(row={},self=false){
   <label title="${self?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${self?' disabled':''}><span>管理員</span></label>
  </div>`;
 }
+function coachNameChoicesHtml(selected=''){
+ const names=[...new Set((db.coaches||[]).map(coach=>String(coach.name||'').trim()).filter(Boolean))];
+ if(selected&&!names.includes(selected))names.unshift(selected);
+ return names.map(name=>`<option value="${e(name)}"></option>`).join('');
+}
 function memberPermissionCardHtml(row){
  const isSelf=row.uid===cloudUser;
- const title=row.label||row.email||row.uid;
+ const title=row.label||'未填教練名稱';
  return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-can-edit="${row.canEdit?'1':'0'}" data-admin="${row.admin?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
     <strong>${e(title)}</strong>
-    ${row.email&&row.email!==title?`<small class="muted">${e(row.email)}</small>`:''}
-    <span class="permUid">UID: ${e(row.uid)}</span>
+    ${row.email?`<small class="muted">${e(row.email)}</small>`:''}
    </div>
    <div class="permBadges">
     ${isSelf?'<span class="permBadge self">目前帳號</span>':''}
@@ -6682,15 +6688,53 @@ function memberPermissionCardHtml(row){
   </div>
   <p class="permRole">${e(memberRoleText(row))}</p>
   <div class="permMetaGrid">
-   <label class="field"><span>備註名稱</span><input name="label" maxlength="80" value="${e(row.label)}" placeholder="例如：王教練"></label>
-   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="選填，方便辨識帳號"></label>
+   <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" value="${e(row.label)}" placeholder="請選擇或填寫教練名稱"></label>
+   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" value="${e(row.email)}" placeholder="登入用的電子郵件"></label>
   </div>
   ${memberPermissionChecksHtml(row,isSelf)}
   <div class="permCardFoot">
    ${isSelf?'<small class="muted">為避免鎖定後台，無法在此移除自己的管理員權限。</small>':`<button class="btn sm danger" type="button" data-act="deleteMemberPermission" data-uid="${e(row.uid)}">移除成員</button>`}
    <button class="btn sm primary" type="submit">儲存權限</button>
   </div>
+  <span class="permUid">UID: ${e(row.uid)}</span>
  </form>`;
+}
+async function memberEmailHints(){
+ const hints=new Map();
+ const selfEmail=String(cloud?.email?.()||'').trim();
+ if(cloudUser&&selfEmail)hints.set(cloudUser,selfEmail);
+ try{
+  if(cloud?.listAuditLogs){
+   let cursor=null;
+   for(let i=0;i<4;i++){
+    const page=await cloud.listAuditLogs({pageSize:50,cursor,direction:'desc'});
+    for(const row of page.rows||[]){
+     const uid=String(row.uid||'').trim(),email=String(row.email||'').trim();
+     if(uid&&email&&!hints.has(uid))hints.set(uid,email);
+    }
+    if(page.done)break;
+    cursor=page.cursor;
+   }
+  }
+ }catch{}
+ try{
+  if(cloud?.listFeatureSuggestions){
+   const rows=await cloud.listFeatureSuggestions();
+   for(const row of rows||[]){
+    const uid=String(row.uid||'').trim(),email=String(row.email||'').trim();
+    if(uid&&email&&!hints.has(uid))hints.set(uid,email);
+   }
+  }
+ }catch{}
+ return hints;
+}
+async function fillMemberIdentities(rows){
+ const hints=await memberEmailHints();
+ return rows.map(row=>({
+  ...row,
+  label:String(row.label||'').trim(),
+  email:String(row.email||hints.get(row.uid)||'').trim()
+ }));
 }
 function confirmMemberPermissionChange({canEdit,admin,wasCanEdit=false,wasAdmin=false}){
  if(canEdit&&!wasCanEdit&&!window.confirm('確定讓這個帳號可以新增、修改、刪除排課嗎？'))return false;
@@ -6703,10 +6747,10 @@ async function loadPermissions(){
  if(!cloudAdmin||!cloud?.listMembers){status.textContent='只有管理員可以管理權限。';return}
  status.textContent='載入成員權限中…';
  try{
-  const rows=await cloud.listMembers();
+  const rows=await fillMemberIdentities(await cloud.listMembers());
   if(!$('permissionList'))return;
   status.textContent='共 '+rows.length+' 位共用成員。變更會在各裝置 20 秒內或點「更新」後生效。';
-  list.innerHTML=rows.length?rows.map(memberPermissionCardHtml).join(''):'<p class="hint">目前沒有成員資料。</p>';
+  list.innerHTML=(rows.length?rows.map(memberPermissionCardHtml).join(''):'<p class="hint">目前沒有成員資料。</p>')+'<datalist id="permCoachNames">'+coachNameChoicesHtml()+'</datalist>';
  }catch(err){
   if(!$('permissionStatus'))return;
   status.textContent=err?.code==='permission-denied'
@@ -6722,7 +6766,7 @@ function openPermissionsPanel(){
    <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
    <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
   </div>
-  <p class="permLead">目前共用成員會列在下方。新成員預設只能看資料，並可用 AI 查詢，不能改排課。要讓對方改課，再勾「可編輯排課」。</p>
+  <p class="permLead">登入的人通常是教練。請填寫教練名稱，系統會盡量帶入電子郵件。新成員預設只能看資料，並可用 AI 查詢，不能改排課。</p>
   ${permLegendHtml()}
   <p id="permissionStatus" class="hint" role="status"></p>
   <div id="permissionList" class="permList"></div>
@@ -6730,10 +6774,10 @@ function openPermissionsPanel(){
    <h3>新增共用成員</h3>
    <p class="permLead">先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。三個權限都不勾時，對方只能看、不能改。</p>
    <div class="permMetaGrid">
-    <label class="field"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>
-    <label class="field"><span>備註名稱</span><input name="label" maxlength="80" placeholder="例如：林教練"></label>
+    <label class="field"><span>教練名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫教練名稱"></label>
+    <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
    </div>
-   <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="選填，方便日後辨識"></label>
+   <label class="field permUidField"><span>User UID <em>*</em></span><input name="uid" maxlength="128" required placeholder="從 Firebase Authentication 複製"></label>
    ${memberPermissionChecksHtml()}
    <div class="actions"><button class="btn sm primary" type="submit">新增成員</button></div>
   </form>
