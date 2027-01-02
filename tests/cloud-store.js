@@ -29,6 +29,7 @@ export async function runCloudStoreTests(createStore, realRecords=null){
     return {docs:found};
    },
    setDoc:async(ref,value)=>{docs.set(ref.path,clone(value));writes.push(ref.path)},
+   deleteDoc:async ref=>{docs.delete(ref.path);writes.push(ref.path)},
    writeBatch:()=>{const pending=[];return {set:(ref,v)=>pending.push([ref.path,v]),commit:async()=>{if(failBatch)throw Error('simulated interruption');for(const [p,v]of pending){docs.set(p,clone(v));writes.push(p)}}}},
    runTransaction:async(_,fn)=>{
     const pending=[];let wrote=false;
@@ -208,6 +209,9 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   env.docs.set(saved[0][0],{...saved[0][1],at:new Date('2027-01-02T08:00:00')});
   const rows=await client.listFeatureSuggestions();
   assert(rows.length===2&&rows[0].text==='希望週視圖可篩選教練'&&rows[1].text==='舊建議','suggestions were not listed newest first');
+  await client.deleteFeatureSuggestions([rows[0].id]);
+  const left=await client.listFeatureSuggestions();
+  assert(left.length===1&&left[0].text==='舊建議'&&!env.docs.has('featureSuggestions/'+rows[0].id),'suggestion was not deleted');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);

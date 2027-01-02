@@ -35,6 +35,10 @@
 .featureFeedback .hint:empty{display:none}
 #featureAdminPanel{display:grid;gap:10px}
 .featureSuggestion{border:1px solid #e2e5ed;border-radius:10px;padding:10px 12px;margin-top:0}
+.featureSuggestionPick,.featureSuggestionHead{display:flex;align-items:flex-start;gap:8px}
+.featureSuggestionPick{align-items:center;font-size:13px;font-weight:600}
+.featureSuggestionHead{cursor:pointer}
+.featureSuggestionHead input,.featureSuggestionPick input{margin-top:3px;flex:none}
 .featureSuggestion strong{display:block;font-size:13px}
 .featureSuggestion small{color:#6d758a}
 .featureSuggestion p{margin:6px 0 0;white-space:pre-wrap}
@@ -1643,7 +1647,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=8');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=9');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -1661,6 +1665,7 @@ async function initializeCloud(config){
   listAuditLogs:options=>store.listAuditLogs(options),
   submitFeatureSuggestion:text=>store.submitFeatureSuggestion({text,uid:cloudUser,email:auth.currentUser?.email||''}),
   listFeatureSuggestions:()=>store.listFeatureSuggestions(),
+  deleteFeatureSuggestions:ids=>store.deleteFeatureSuggestions(ids),
   getIdToken(forceRefresh=false){
    return auth.currentUser?auth.currentUser.getIdToken(forceRefresh):Promise.resolve(null);
   }
@@ -6421,7 +6426,7 @@ function insertFeatureFeedbackNewline(field){
 }
 function openFeatureFeedback(){
  if(!cloud||!cloudUser||!cloud.submitFeatureSuggestion){toast('請先登入共用排課帳號後再提出建議。');return}
- openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':'')+'</div>',null,true);
+ openModal('功能建議','<div class="featureFeedback"><form class="form" data-feature-feedback><label class="field"><span>你希望課序怎麼改？</span><textarea name="text" maxlength="500" required></textarea></label><div class="actions"><button class="btn primary" type="submit">送出建議</button>'+(cloudAdmin?'<button class="btn" type="button" data-act="openFeatureAdmin">查看建議</button>':'')+'</div></form><p id="featureFeedbackStatus" class="hint" role="status"></p>'+(cloudAdmin?'<section id="featureAdminPanel" hidden><div class="row"><button class="btn primary" type="button" data-act="summarizeFeatureSuggestions">產生 AI 摘要</button><button class="btn danger" type="button" data-act="deleteSelectedFeatureSuggestions">刪除勾選</button><button class="btn danger" type="button" data-act="deleteAllFeatureSuggestions">全部刪除</button></div><div id="featureSummary" class="hint" hidden></div><div id="featureSuggestionList"></div></section>':'')+'</div>',null,true);
 }
 async function submitFeatureFeedback(form){
  const field=form.elements.namedItem('text'),text=String(field?.value||'').trim();
@@ -6445,10 +6450,41 @@ async function openFeatureAdmin(){
  list.textContent='載入中…';
  try{
   const rows=await cloud.listFeatureSuggestions();
-  list.innerHTML=rows.length?rows.map(row=>'<article class="featureSuggestion"><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
+  list.innerHTML=rows.length?'<label class="featureSuggestionPick"><input type="checkbox" id="featureSuggestionSelectAll"> 全選</label>'+rows.map(row=>'<article class="featureSuggestion"><label class="featureSuggestionHead"><input type="checkbox" data-feature-suggestion="'+e(row.id)+'"><span><strong>'+e(row.email||'成員')+'</strong><small>'+e(featureSuggestionTime(row.at))+'</small></span></label><p>'+e(row.text)+'</p></article>').join(''):'<p class="hint">目前沒有建議。</p>';
  }catch(err){
   list.textContent=err?.code==='permission-denied'?'沒有查看建議的權限。':'無法載入建議，請稍後再試。';
  }
+}
+function selectedFeatureSuggestionIds(){
+ return [...document.querySelectorAll('[data-feature-suggestion]:checked')].map(box=>box.dataset.featureSuggestion).filter(Boolean);
+}
+function syncFeatureSuggestionSelectAll(){
+ const boxes=[...document.querySelectorAll('[data-feature-suggestion]')],all=$('featureSuggestionSelectAll');
+ if(all)all.checked=boxes.length>0&&boxes.every(box=>box.checked);
+}
+async function deleteFeatureSuggestions(ids,message){
+ if(!cloudAdmin||!cloud?.deleteFeatureSuggestions){toast('只有管理員可以刪除建議。');return}
+ if(!ids.length){toast('請先勾選要刪除的建議。');return}
+ if(!window.confirm(message))return;
+ try{
+  await cloud.deleteFeatureSuggestions(ids);
+  toast(ids.length>1?'已刪除 '+ids.length+' 則建議。':'已刪除建議。');
+  await openFeatureAdmin();
+ }catch(err){
+  toast(err?.code==='permission-denied'?'目前無法刪除建議，請確認已發布資料規則後再試。':(err?.message||'無法刪除建議，請稍後再試。'));
+ }
+}
+async function deleteSelectedFeatureSuggestions(){
+ const ids=selectedFeatureSuggestionIds();
+ await deleteFeatureSuggestions(ids,'確定刪除勾選的 '+ids.length+' 則建議嗎？');
+}
+async function deleteAllFeatureSuggestions(){
+ if(!cloudAdmin||!cloud?.listFeatureSuggestions){toast('只有管理員可以刪除建議。');return}
+ let rows=[];
+ try{rows=await cloud.listFeatureSuggestions()}
+ catch{toast('無法載入建議，請稍後再試。');return}
+ if(!rows.length){toast('目前沒有建議。');return}
+ await deleteFeatureSuggestions(rows.map(row=>row.id),'確定刪除全部 '+rows.length+' 則建議嗎？');
 }
 async function summarizeFeatureSuggestions(){
  if(!cloudAdmin||!cloud?.listFeatureSuggestions){toast('只有管理員可以產生摘要。');return}
@@ -7922,6 +7958,8 @@ document.addEventListener('click',ev=>{
  if(act==='openHelp'){openHelpModal();return}
  if(act==='openFeatureAdmin'){openFeatureAdmin();return}
  if(act==='summarizeFeatureSuggestions'){summarizeFeatureSuggestions();return}
+ if(act==='deleteSelectedFeatureSuggestions'){deleteSelectedFeatureSuggestions();return}
+ if(act==='deleteAllFeatureSuggestions'){deleteAllFeatureSuggestions();return}
  if(act==='startTour'){startTour({restoreEl:$('cloudHelp')});return}
  if(!canEdit()&&editorActions.has(act))return;
  if(act==='openCalendarDatePicker'){
@@ -8439,6 +8477,11 @@ document.addEventListener('click',ev=>{
  }
 });
 document.addEventListener('change',ev=>{
+ if(ev.target.id==='featureSuggestionSelectAll'){
+  document.querySelectorAll('[data-feature-suggestion]').forEach(box=>{box.checked=ev.target.checked});
+  return;
+ }
+ if(ev.target.matches?.('[data-feature-suggestion]')){syncFeatureSuggestionSelectAll();return}
  if(ev.target.matches('form[data-ai-proxy-form] :is([name="model"],[name="workerUrl"])')){
   ev.target.form.querySelector('#aiProxyTestResult').hidden=true;
   return;

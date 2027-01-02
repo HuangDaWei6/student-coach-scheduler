@@ -107,6 +107,11 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'featureSuggestions'),sdk.orderBy('at','desc'),sdk.limit(100)));
   return snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
  }
+ async function deleteFeatureSuggestions(ids){
+  const clean=[...new Set((ids||[]).map(id=>String(id||'').trim()).filter(Boolean))];
+  if(!clean.length)throw Error('請先勾選要刪除的建議。');
+  for(const id of clean)await sdk.deleteDoc(sdk.doc(firestore,'featureSuggestions',id));
+ }
  function metadata(snapshot){
   const value=snapshot.data();
   if(!value)return {revision:0,records:empty()};
@@ -242,5 +247,5 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   // Return merged server data, including edits to OTHER lessons by another editor.
   return (await read(uid)).data;
  }
- return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,reset(){cache=null}};
+ return {read,save,listAuditLogs,submitFeatureSuggestion,listFeatureSuggestions,deleteFeatureSuggestions,reset(){cache=null}};
 }
