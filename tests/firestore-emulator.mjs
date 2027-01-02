@@ -42,7 +42,7 @@ export async function runEmulatorTests(createStore){
    getDocsFromServer:async ref=>{
     const pieces=ref.path.split('/'),collectionId=pieces.pop(),parent=pieces.join('/');
     const structuredQuery={from:[{collectionId}]};
-    if(ref.filter)structuredQuery.where={fieldFilter:{field:{fieldPath:ref.filter.field},op:'GREATER_THAN',value:encode(ref.filter.value)}};
+    if(ref.filter)structuredQuery.where={fieldFilter:{field:{fieldPath:ref.filter.field},op:ref.filter.op==='=='?'EQUAL':'GREATER_THAN',value:encode(ref.filter.value)}};
     const rows=await api(docs+'/'+parent+':runQuery',uid,{structuredQuery});
     return {docs:rows.filter(x=>x.document).map(x=>snapshot({path:x.document.name.split('/documents/')[1]},x.document))};
    },
@@ -64,7 +64,7 @@ export async function runEmulatorTests(createStore){
  async function seed(records=fixture){
   await api(`${origin}/emulator/v1/projects/${project}/databases/(default)/documents`,'owner',null,'DELETE');
   const sdk=sdkFor('owner');await sdk.setDoc(sdk.doc({},'schedulerMembers','editor'),{canEdit:true});
-  await sdk.setDoc(sdk.doc({},'schedulerMembers','reader'),{canEdit:false});
+  await sdk.setDoc(sdk.doc({},'schedulerMembers','reader'),{canEdit:false,viewAll:true,label:'Coach'});
   await sdk.setDoc(sdk.doc({},'schedulerMembers','admin'),{canEdit:true,admin:true});
   await sdk.setDoc(sdk.doc({},'schedulerBackupReaders','backup'),{member:true});
   if(records)await sdk.setDoc(sdk.doc({},'scheduler','shared'),{revision:1,records});

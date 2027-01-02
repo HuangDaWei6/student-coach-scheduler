@@ -17,7 +17,10 @@ export async function runCloudStoreTests(createStore, realRecords=null){
     reads.push(ref.path+(ref.filters?' incremental':''));
     let found=[...docs.keys()].filter(p=>p.startsWith(ref.path+'/')&&p.slice(ref.path.length+1).indexOf('/')===-1).map(snapshot);
     for(const f of ref.filters||[]){
-     if(f.field)found=found.filter(d=>f.operator==='=='?d.data()[f.field]===f.value:f.operator==='>'?d.data()[f.field]>f.value:f.operator==='>='?d.data()[f.field]>=f.value:d.data()[f.field]<f.value);
+     if(f.field)found=found.filter(d=>{
+      const current=String(f.field).split('.').reduce((row,key)=>row?.[key],d.data());
+      return f.operator==='=='?current===f.value:f.operator==='>'?current>f.value:f.operator==='>='?current>=f.value:current<f.value;
+     });
      if(f.sort)found.sort((a,b)=>{
       const x=a.data()[f.sort],y=b.data()[f.sort],order=x<y?-1:x>y?1:a.id.localeCompare(b.id);
       return f.direction==='desc'?-order:order;
@@ -234,7 +237,7 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const updated=await client.listMembers();
   const coach=updated.find(m=>m.uid==='coach1'),added=updated.find(m=>m.uid==='new-uid');
   assert(updated.length===3&&coach?.canEdit===true&&coach?.label==='王教練（主訓）'&&!('privateSuggestions' in (env.docs.get('schedulerMembers/coach1')||{})),'member update failed');
-  assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false&&env.docs.get('schedulerMembers/new-uid')?.member===true,'member creation failed');
+  assert(added?.label==='新助教'&&added?.canEdit===false&&added?.admin===false&&added?.viewAll===false&&env.docs.get('schedulerMembers/new-uid')?.member===true&&env.docs.get('schedulerMembers/new-uid')?.viewAll===false,'member creation failed');
   await client.deleteMemberPermission('new-uid');
   const afterDelete=await client.listMembers();
   assert(afterDelete.length===2&&!afterDelete.some(m=>m.uid==='new-uid'),'member deletion failed');
@@ -259,7 +262,37 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const again=await client.joinAsMember({uid:'newbie',email:'coach@example.test',loginEmail:'coach@example.test',label:'王教練'});
   assert(again.email==='coach@example.test'&&env.docs.get('schedulerMembers/newbie').canEdit===false,'repeat join changed membership');
   const reader=await client.read('newbie');
-  assert(reader.editable===false&&reader.admin===false,'joined member should stay read-only');
+  assert(reader.editable===false&&reader.admin===false&&reader.viewAll===false,'joined member should stay read-only');
+  assert(reader.data.records.schedules.length===0&&reader.data.records.coaches.length===0,'joined member should only see lessons matching the saved name');
+ });
+ await test('Read-only members see only their own lessons unless viewAll is granted',async()=>{
+  const records={
+   students:[{id:'s1',name:'Student A',contact:'a',notes:''},{id:'s2',name:'Student B',contact:'b',notes:''}],
+   coaches:[{id:'c1',name:'王教練',specialty:'',notes:''},{id:'c2',name:'李教練',specialty:'',notes:''}],
+   schedules:[
+    {id:'own',mode:'personal',participants:[{id:'s1',name:'Student A'}],coachId:'c1',coachName:'王教練',durationMinutes:60,date:'2027-01-31',time:'10:00',notes:''},
+    {id:'other',mode:'personal',participants:[{id:'s2',name:'Student B'}],coachId:'c2',coachName:'李教練',durationMinutes:60,date:'2027-02-01',time:'11:00',notes:''}
+   ]
+  };
+  const env=backend({
+   'scheduler/shared':{revision:7,records},
+   'schedulerMembers/editor':{canEdit:true},
+   'schedulerMembers/coach1':{canEdit:false,label:'王教練'},
+   'schedulerMembers/viewer':{canEdit:false,viewAll:true,label:'櫃台'}
+  }),editor=store(env),coach=store(env),viewer=store(env);
+  await editor.save('editor',7,records,records);
+  const own=await coach.read('coach1');
+  assert(own.viewAll===false&&own.data.records.schedules.length===1&&own.data.records.schedules[0].id==='own'&&own.data.records.students.length===1&&own.data.records.students[0].id==='s1'&&own.data.records.coaches.length===1&&own.data.records.coaches[0].name==='王教練','read-only member saw another coach lesson');
+  env.reads.length=0;
+  const again=await coach.read('coach1');
+  assert(again.data.records.schedules.length===1&&!env.reads.some(path=>path.includes('/schedules')),'unchanged own-view polling reread lessons');
+  const all=await viewer.read('viewer');
+  assert(all.viewAll===true&&all.data.records.schedules.length===2&&all.data.records.students.length===2,'viewAll member missed shared lessons');
+  const base=(await editor.read('editor')).data,next=clone(base.records);
+  next.schedules=next.schedules.filter(row=>row.id!=='own');
+  await editor.save('editor',base.revision,next,base.records);
+  const afterDelete=await coach.read('coach1');
+  assert(afterDelete.data.records.schedules.length===0,'own-view kept a deleted lesson');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);

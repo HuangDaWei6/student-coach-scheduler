@@ -131,6 +131,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
     uid:d.id,
     canEdit:v.canEdit===true,
     admin:v.admin===true,
+    viewAll:v.viewAll===true,
     label:String(v.label||''),
     email:String(v.email||'')
    };
@@ -140,12 +141,13 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    return (a.label||a.email||a.uid).localeCompare(b.label||b.email||b.uid,'zh-Hant');
   });
  }
- async function saveMemberPermission({uid,canEdit=false,admin=false,label='',email=''}={}){
+ async function saveMemberPermission({uid,canEdit=false,admin=false,viewAll=false,label='',email=''}={}){
   const cleanUid=cleanMemberUid(uid);
   const payload={
    member:true,
    canEdit:canEdit===true,
    admin:admin===true,
+   viewAll:viewAll===true,
    label:String(label||'').trim().slice(0,80),
    email:String(email||'').trim().slice(0,200)
   };
@@ -192,32 +194,61 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    else rows.set(entry.record.id,entry.record);
   }
  }
+ function memberAccess(member){
+  const data=member.data()||{};
+  const editable=data.canEdit===true,admin=data.admin===true,label=String(data.label||'').trim();
+  return {editable,admin,label,viewAll:editable||admin||data.viewAll===true};
+ }
+ function scopeRecords(records,access){
+  if(access.viewAll)return records;
+  const label=access.label;
+  const named=label?records.coaches.filter(row=>String(row.name||'').trim()===label):[];
+  const namedIds=new Set(named.map(row=>row.id));
+  const schedules=label?records.schedules.filter(row=>String(row.coachName||'').trim()===label||(row.coachId&&namedIds.has(row.coachId))):[];
+  const studentIds=new Set(),coachIds=new Set(namedIds);
+  for(const row of schedules){
+   if(row.coachId)coachIds.add(row.coachId);
+   if(Array.isArray(row.participants))for(const person of row.participants){if(person?.id)studentIds.add(person.id)}
+   else if(row.studentId)studentIds.add(row.studentId);
+  }
+  return {students:records.students.filter(row=>studentIds.has(row.id)),coaches:records.coaches.filter(row=>coachIds.has(row.id)),schedules};
+ }
+ function readResult(revision,records,access,legacy){
+  return {data:{revision,records:validate(scopeRecords(records,access))},editable:access.editable,admin:access.admin,viewAll:access.viewAll,label:access.label,legacy};
+ }
  async function read(uid){
   const member=await sdk.getDocFromServer(sdk.doc(firestore,'schedulerMembers',uid));
   if(!member.exists())throw Object.assign(Error('尚未加入共用排課。'),{code:'not-member'});
+  const access=memberAccess(member),scope=access.viewAll?'*':access.label;
   for(let attempt=0;attempt<5;attempt++){
    const metaSnap=await sdk.getDocFromServer(root);
    const meta=metadata(metaSnap);
    if(meta.schemaVersion!==2){
     cache=null;
-    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:true};
+    return readResult(meta.revision,validate(meta.records),access,true);
    }
    if(typeof meta.generation!=='string'||!Array.isArray(meta.students)||!Array.isArray(meta.coaches))throw Error('共用資料格式無效。');
-   const incremental=cache?.uid===uid&&cache.generation===meta.generation&&cache.revision<=meta.revision;
-   const rows=incremental?new Map(cache.rows):new Map();
+   const incremental=cache?.uid===uid&&cache.generation===meta.generation&&cache.revision<=meta.revision&&cache.scope===scope;
+   const unchanged=incremental&&cache.revision===meta.revision;
+   const rows=unchanged||(incremental&&access.viewAll)?new Map(cache.rows):new Map();
    let fetched=[];
-   if(!incremental||cache.revision!==meta.revision){
-    const query=incremental?sdk.query(collection(meta.generation),sdk.where('revision','>',cache.revision)):collection(meta.generation);
-    fetched=(await sdk.getDocsFromServer(query)).docs;
+   if(!unchanged){
+    if(access.viewAll){
+     const query=incremental?sdk.query(collection(meta.generation),sdk.where('revision','>',cache.revision)):collection(meta.generation);
+     fetched=(await sdk.getDocsFromServer(query)).docs;
+    }else if(access.label){
+     // Tombstones drop coachName, so own-view always reloads the matching live lessons.
+     fetched=(await sdk.getDocsFromServer(sdk.query(collection(meta.generation),sdk.where('record.coachName','==',access.label)))).docs;
+    }
    }
-   if(!incremental||cache.revision!==meta.revision){
+   if(!unchanged){
     const after=metadata(await sdk.getDocFromServer(root));
     if(after.revision!==meta.revision||after.generation!==meta.generation)continue;
    }
    applyRows(rows,fetched,meta.revision);
    const records=validate({students:meta.students,coaches:meta.coaches,schedules:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))});
-   cache={uid,generation:meta.generation,revision:meta.revision,rows};
-   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:false};
+   cache={uid,generation:meta.generation,revision:meta.revision,rows,scope};
+   return readResult(meta.revision,records,access,false);
   }
   throw Error('共用資料正在更新，請稍後再試。');
  }

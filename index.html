@@ -1256,7 +1256,7 @@ let database=null,useDatabase=false,saving=false,localAvailable=true,revision=0;
 let recordKey=KEY;
 const filePreview=location.protocol==='file:'||location.origin==='null';
 let cloud=null,cloudUser=null,cloudRevision=null,cloudRead=null,cloudReadManual=false,cloudOutdated=false,cloudLastSyncedAt=0;
-let cloudCanEdit=false,cloudAdmin=false;
+let cloudCanEdit=false,cloudAdmin=false,cloudViewAll=false;
 const canEdit=()=>!cloud||cloudCanEdit;
 const editorActions=new Set(['import','export','exportLocal','exportCoachHours','exportCoachHoursPick','edit','delete','openSideForm','addStudent','addCoach','bulkAddStudents','addParticipant','removeParticipant','gotoStudents','selectCreateMode','selectGroupPattern','selectEditGroupType','openCampRangePicker','toggleCampDate','addCampExtraDate','createFromCalendar']);
 function formInputSnapshot(form){
@@ -1335,7 +1335,7 @@ function setCloudWorkspace(visible){
  $('workspace').hidden=!visible;
  document.querySelector('header [data-act="import"]').hidden=!visible||!cloudCanEdit;
  document.querySelector('header [data-act="export"]').hidden=!visible||!cloudCanEdit;
- document.querySelector('.pill').textContent=visible?(cloudCanEdit?'雲端共用 · 可編輯':'雲端共用 · 唯讀'):'雲端排課';
+ document.querySelector('.pill').textContent=visible?(cloudCanEdit?'雲端共用 · 可編輯':cloudViewAll?'雲端共用 · 唯讀':'雲端共用 · 只看自己'):'雲端排課';
 }
 function clearCloudWorkspace(){
  $('cloudUpgrade').hidden=true;
@@ -1344,6 +1344,7 @@ function clearCloudWorkspace(){
  cloudRevision=null;
  cloudCanEdit=false;
  cloudAdmin=false;
+ cloudViewAll=false;
  $('cloudFeedback').hidden=true;
  $('cloudAdmin').hidden=true;
  cloudOutdated=false;
@@ -1639,18 +1640,20 @@ async function refreshCloud(manual=false,notify=false,checkVersion=false){
   if(!cloudResult.ok)throw cloudResult.err;
   showCloudJoin(false);
   if(cloudUser)$('cloudAccount').hidden=true;
-  const {data,editable,admin=false,legacy=false}=cloudResult.value;
+  const {data,editable,admin=false,viewAll=false,legacy=false}=cloudResult.value;
+  const seeAll=editable||admin||viewAll===true;
   if(cloudAdmin&&!admin&&($('auditList')||$('adminHub')||$('permissionList')||$('featureAdminPanel'))){auditState=null;closeModal()}
   cloudAdmin=admin;
   $('cloudFeedback').hidden=!cloudUser;
   $('cloudAdmin').hidden=!admin;
   $('cloudUpgrade').hidden=!editable||!legacy;
-  const roleChanged=editable!==cloudCanEdit;
+  const roleChanged=editable!==cloudCanEdit||seeAll!==cloudViewAll;
   if(!manual&&!roleChanged&&hasCloudDraft())return;
   if(cloudRevision===null||data.revision>cloudRevision||manual||roleChanged){
    db=validate(data.records);
    cloudRevision=data.revision;
    cloudCanEdit=editable;
+   cloudViewAll=seeAll;
    cloudOutdated=false;
    if(notify){tab='overview';groupMode=false;view='calendar'}
    if(!editable){
@@ -1804,7 +1807,7 @@ async function initializeCloud(config){
  const app=initializeApp(config);
  const auth=authSdk.getAuth(app);
  const firestore=firestoreSdk.getFirestore(app);
- const {createSchedulerStore}=await import('./scheduler-store.js?v=17');
+ const {createSchedulerStore}=await import('./scheduler-store.js?v=18');
  const store=createSchedulerStore(firestoreSdk,firestore,{
   validate,makeId:freshId,
   confirmMerge:(changes,merged,planned)=>{
@@ -6686,19 +6689,20 @@ function openAdminPanel(){
   <p>僅管理員可見。請選擇要處理的項目。</p>
   <div class="adminGrid">
    <button class="adminCard" type="button" data-act="openAdminAudit"><span class="adminCardHead"><span class="adminCardIcon">${icon('clock')}</span><strong>操作紀錄</strong></span><small>查看誰在何時新增、修改或刪除了排課、學生與教練資料。</small></button>
-   <button class="adminCard" type="button" data-act="openAdminPermissions"><span class="adminCardHead"><span class="adminCardIcon">${icon('shield')}</span><strong>權限</strong></span><small>查看共用成員，設定誰能改排課、誰是管理員，或新增／移除成員。</small></button>
+   <button class="adminCard" type="button" data-act="openAdminPermissions"><span class="adminCardHead"><span class="adminCardIcon">${icon('shield')}</span><strong>權限</strong></span><small>查看共用成員，設定誰能改排課、誰能看全部課表、誰是管理員，或新增／移除成員。</small></button>
    <button class="adminCard" type="button" data-act="openAdminFeedback"><span class="adminCardHead"><span class="adminCardIcon">${icon('feedback')}</span><strong>功能建議</strong></span><small>查看成員留言、產生摘要，或刪除不需要的建議。</small></button>
   </div>
  </div>`,null,true);
 }
 function permLegendHtml(){
  return `<div class="permLegend">
-  <div><strong>可編輯排課</strong><small>勾選後才能新增、修改、刪除排課與名單。不勾選就是唯讀，仍可看資料並用 AI 查詢。</small></div>
+  <div><strong>可編輯排課</strong><small>勾選後才能新增、修改、刪除排課與名單，並可看全部課表。不勾選就是唯讀，仍可用 AI 查詢。</small></div>
+  <div><strong>可看全部排課</strong><small>唯讀時勾選才能看大家的課。不勾選就只能看自己的課。名稱須與教練名單上的名稱相同。可編輯與管理員一律可看全部。</small></div>
   <div><strong>管理員</strong><small>可進入後台、查看操作紀錄、管理權限。管理員送出的建議只有管理員看得到。不會自動變成可編輯。</small></div>
  </div>`;
 }
 function memberRoleText(row){
- const bits=[row.canEdit?'可改排課':'只能看，可用 AI 查詢'];
+ const bits=[row.canEdit?'可改排課':(row.admin||row.viewAll?'只能看全部，可用 AI 查詢':'只能看自己的課，可用 AI 查詢')];
  if(row.admin)bits.push('可進後台','建議僅管理員可見');
  else bits.push('可看公開建議');
  return bits.join(' · ');
@@ -6706,6 +6710,7 @@ function memberRoleText(row){
 function memberPermissionChecksHtml(row={},self=false){
  return `<div class="permChecks">
   <label><input type="checkbox" name="canEdit"${row.canEdit?' checked':''}><span>可編輯排課</span></label>
+  <label><input type="checkbox" name="viewAll"${row.viewAll||row.canEdit||row.admin?' checked':''}><span>可看全部排課</span></label>
   <label title="${self?'無法移除自己的管理員權限':''}"><input type="checkbox" name="admin"${row.admin?' checked':''}${self?' disabled':''}><span>管理員</span></label>
  </div>`;
 }
@@ -6717,7 +6722,7 @@ function coachNameChoicesHtml(selected=''){
 function memberPermissionCardHtml(row){
  const isSelf=row.uid===cloudUser;
  const title=row.label||'未填名稱';
- return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-can-edit="${row.canEdit?'1':'0'}" data-admin="${row.admin?'1':'0'}">
+ return `<form class="permCard" data-member-perm data-uid="${e(row.uid)}" data-can-edit="${row.canEdit?'1':'0'}" data-admin="${row.admin?'1':'0'}" data-view-all="${row.viewAll?'1':'0'}">
   <div class="permCardHead">
    <div class="permTitleWrap">
     <strong>${e(title)}</strong>
@@ -6726,7 +6731,7 @@ function memberPermissionCardHtml(row){
    <div class="permBadges">
     ${isSelf?'<span class="permBadge self">目前帳號</span>':''}
     ${row.admin?'<span class="permBadge admin">管理員</span>':''}
-    <span class="permBadge${row.canEdit?' edit':''}">${row.canEdit?'可編輯':'唯讀'}</span>
+    <span class="permBadge${row.canEdit?' edit':''}">${row.canEdit?'可編輯':(row.admin||row.viewAll?'唯讀':'只看自己')}</span>
    </div>
   </div>
   <p class="permRole">${e(memberRoleText(row))}</p>
@@ -6809,13 +6814,13 @@ function openPermissionsPanel(){
    <button class="btn sm" type="button" data-act="openAdminPanel">← 返回後台</button>
    <button class="btn sm" type="button" data-act="refreshAdminPermissions">重新整理</button>
   </div>
-  <p class="permLead">登入的人通常是教練。請填寫名稱，系統會盡量帶入電子郵件。新成員預設只能看資料，並可用 AI 查詢，不能改排課。</p>
+  <p class="permLead">登入的人通常是教練。請填寫名稱，系統會盡量帶入電子郵件。新成員預設只能看自己的課，並可用 AI 查詢，不能改排課。</p>
   ${permLegendHtml()}
   <p id="permissionStatus" class="hint" role="status"></p>
   <div id="permissionList" class="permList"></div>
   <form class="permAdd" data-add-member>
    <h3>新增共用成員</h3>
-   <p class="permLead">新帳號第一次登入並填寫名稱與電子郵件後，會自動以唯讀身分加入。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。兩個權限都不勾時，對方只能看、不能改。</p>
+   <p class="permLead">新帳號第一次登入並填寫名稱與電子郵件後，會自動以唯讀身分加入，而且只能看自己的課。若要手動新增，先在 Firebase Authentication 建立登入帳號，再把該帳號的 UID 貼到這裡。權限都不勾時，對方只能看自己的課、不能改。</p>
    <div class="permMetaGrid">
     <label class="field"><span>名稱</span><input name="label" list="permCoachNames" maxlength="80" placeholder="請選擇或填寫名稱"></label>
     <label class="field"><span>電子郵件</span><input name="email" type="email" maxlength="200" placeholder="登入用的電子郵件"></label>
@@ -6834,6 +6839,7 @@ async function saveMemberPermissionForm(form){
  const data=new FormData(form);
  const canEdit=data.has('canEdit');
  const admin=isSelf?true:data.has('admin');
+ const viewAll=data.has('viewAll');
  if(!confirmMemberPermissionChange({canEdit,admin,wasCanEdit:form.dataset.canEdit==='1',wasAdmin:form.dataset.admin==='1'}))return;
  form.inert=true;
  try{
@@ -6842,7 +6848,8 @@ async function saveMemberPermissionForm(form){
    label:data.get('label')||'',
    email:data.get('email')||'',
    canEdit,
-   admin
+   admin,
+   viewAll
   });
   toast('已儲存權限。');
   await loadPermissions();
@@ -6858,6 +6865,7 @@ async function addMemberPermissionForm(form){
  if(!uid||uid.includes('/')){toast('請輸入有效的成員 UID。');return}
  const canEdit=data.has('canEdit');
  const admin=data.has('admin');
+ const viewAll=data.has('viewAll');
  if(!confirmMemberPermissionChange({canEdit,admin}))return;
  form.inert=true;
  try{
@@ -6868,7 +6876,8 @@ async function addMemberPermissionForm(form){
    label:data.get('label')||'',
    email:data.get('email')||'',
    canEdit,
-   admin
+   admin,
+   viewAll
   });
   form.reset();
   toast('已新增成員權限。');
