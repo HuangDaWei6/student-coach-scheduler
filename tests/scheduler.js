@@ -1119,8 +1119,10 @@
   const readyRect=ready.getBoundingClientRect();
   await drag(ready,readyRect.left+12,readyRect.top+Math.min(10,readyRect.height/2)-2*dayHourH);
   assert(db.schedules.find(s=>s.id==='chen').time==='16:00'&&db.schedules.find(s=>s.id==='chen').date===date,'日檢視拖曳應更新該堂時間');
-  const undoBtn=$('toasts').querySelector('.toast.hasAction .toastAction');
-  assert(undoBtn&&undoBtn.textContent==='復原','拖曳移動後應顯示帶「復原」按鈕的提示條');
+  assert(!selectedCalendarLessonId&&!$('content').querySelector('.dayLessonBlock[data-id="chen"]').classList.contains('isSelected'),'拖曳放開後課程應恢復一般顯示狀態');
+  const undoToast=$('toasts').querySelector('.toast.hasAction.actionOnly');
+  const undoBtn=undoToast?.querySelector('.toastAction');
+  assert(undoToast&&undoBtn&&undoBtn.textContent==='復原'&&!undoToast.querySelector('.toastMsg'),'拖曳移動後下方應只顯示「復原」選項，不帶其他文字');
   undoBtn.click();
   assert(db.schedules.find(s=>s.id==='chen').time==='18:00','點擊提示條「復原」應立刻還原上一步');
   await waitSave();

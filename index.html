@@ -254,6 +254,9 @@ body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving
 .toastMsg{min-width:0}
 .toastAction{flex:none;border:1px solid #ffffff52;background:#ffffff24;color:white;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:700;line-height:1.2}
 .toastAction:hover:enabled{background:#ffffff3b;filter:none}
+.toast.actionOnly{padding:0;background:transparent;box-shadow:none}
+.toast.actionOnly .toastAction{background:#302c51;border:1px solid #ffffff30;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:700;box-shadow:0 6px 20px #201b4840}
+.toast.actionOnly .toastAction:hover:enabled{background:#3e3968}
 .slotCoachPill.hasType{justify-content:space-between;gap:2px}
 .slotCoachName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slotCoachPill.pending{background:#d4202f}
@@ -310,13 +313,13 @@ body.lessonMoving .weekBlock,body.lessonMoving .dayLessonBlock,body.lessonMoving
 .dayNowLine{position:absolute;left:0;right:-1px;height:2px;background:#1e9e6f;z-index:2;pointer-events:none;box-shadow:0 0 8px #1e9e6f5c}
 .dayCoachLane:last-child .dayNowLine{right:0}
 .dayNowTag{position:absolute;left:50%;transform:translate(-50%,-50%);background:#1e9e6f;color:white;font-size:10px;font-weight:800;padding:0 5px;border-radius:99px;font-variant-numeric:tabular-nums;line-height:1.55;white-space:nowrap;pointer-events:none;z-index:2;box-shadow:0 2px 6px #147a5744}
-.dayLessonBlock{position:absolute;border:1.5px solid hsl(var(--coach-hue) 56% 74%);border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:7px;background:hsl(var(--coach-hue) 74% 95%);padding:5px 7px;text-align:left;color:#1e233a;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.3;transition:box-shadow .14s ease,border-color .14s ease}
+.dayLessonBlock{position:absolute;margin:0;appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;border:1.5px solid hsl(var(--coach-hue) 56% 74%);border-left:4px solid hsl(var(--coach-hue) 64% 38%);border-radius:7px;background:hsl(var(--coach-hue) 74% 95%);padding:5px 7px;text-align:left;color:#1e233a;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:2px;line-height:1.3;transition:box-shadow .14s ease,border-color .14s ease}
 .dayLessonBlock.compact{padding:2px 6px;gap:0;justify-content:center}
 .dayLessonBlock.compact .dayLessonSub{display:none}
 .dayLessonBlock.pending{border-color:#d4202f;border-left-color:#d4202f;border-left-width:4px;background:#ffdfe1;box-shadow:0 0 0 2px #d4202f44}
 .dayLessonBlock.pending .dayLessonTime{color:#b4121f}
-.dayLessonBlock:hover:enabled{filter:none;z-index:5;box-shadow:0 4px 14px #1e233a22;border-color:hsl(var(--coach-hue) 64% 46%)}
-.dayLessonBlock.pending:hover:enabled{border-color:#c23a45}
+.dayLessonBlock:hover:enabled{filter:none}
+@media (hover:hover){.dayLessonBlock:hover:enabled{z-index:5;box-shadow:0 4px 14px #1e233a22;border-color:hsl(var(--coach-hue) 64% 46%)}.dayLessonBlock.pending:hover:enabled{border-color:#c23a45}}
 .dayLessonBlock.isLive{border-color:#1e9e6f;box-shadow:0 2px 10px #1e9e6f2e}
 .dayLessonBlock.isSoon{border-color:#d97706;box-shadow:0 2px 10px #d9770633}
 .dayLessonTop{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;flex:none}
@@ -558,7 +561,7 @@ body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{backg
 .calendarDragGhost span{font-size:10px;font-weight:600;color:#4f44b8;line-height:1.2;white-space:nowrap}
 .weekNowLine{position:absolute;left:0;right:0;height:2px;background:#1e9e6f;z-index:5;pointer-events:none;box-shadow:0 0 6px #1e9e6f66}
 .weekNowLine::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:#1e9e6f}
-.weekBlock{position:absolute;left:2px;right:2px;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
+.weekBlock{position:absolute;left:2px;right:2px;width:calc(100% - 4px);margin:0;appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;border:1px solid hsl(var(--coach-hue,250) 56% 74%);border-left:3px solid hsl(var(--coach-hue,250) 64% 38%);border-radius:5px;background:hsl(var(--coach-hue,250) 74% 95%);color:#1e233a;padding:2px 4px;text-align:left;z-index:3;overflow:hidden;display:flex;flex-direction:column;gap:1.5px;font-size:10.5px;line-height:1.2}
 .weekBlock.isOverlap{left:calc(var(--col,0) * 100% / var(--cols,1) + 2px);right:auto;width:calc(100% / var(--cols,1) - 4px);z-index:calc(3 + var(--col,0));box-shadow:0 0 0 1px white,0 1px 4px #1e233a18}
 .weekBlock.pending{border-color:#ee8f96;border-left-color:#d4202f;border-left-width:4px;background:#ffdfe1;box-shadow:0 0 0 1px #d4202f33}
 .weekBlock.assigned .eventCoachBadge{background:hsl(var(--coach-hue) 62% 38%);color:white}
@@ -573,7 +576,9 @@ body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{backg
 @keyframes liveEventBlink{50%{outline-color:#1e9e6f}}
 @keyframes soonEventBlink{50%{outline-color:#d97706}}
 @media (prefers-reduced-motion:reduce){.event.isLive,.weekBlock.isLive,.dayLessonBlock.isLive{animation:none;outline-color:#1e9e6f}.event.isSoon,.weekBlock.isSoon,.dayLessonBlock.isSoon{animation:none;outline-color:#d97706}}
-.weekBlock:hover,.weekBlock:focus-visible{filter:none;z-index:7;box-shadow:0 3px 10px #1e233a28}
+.weekBlock:hover:enabled,.weekBlock:focus-visible{filter:none}
+@media (hover:hover){.weekBlock:hover{z-index:7;box-shadow:0 3px 10px #1e233a28}}
+.weekBlock:focus-visible{z-index:7;box-shadow:0 3px 10px #1e233a28}
 .weekBlock .eventHead,.weekBlock .slotGroupHead{align-items:center;font-size:10px;line-height:1.15;flex-wrap:nowrap}
 .weekBlock .eventTime,.weekBlock .slotGroupTime{flex-wrap:nowrap;gap:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekBlock .slotGroupTime .liveDot{margin-right:3px}
@@ -599,7 +604,7 @@ body.calendarDragging :is(.weekHourSlot,.dayHourSlot):hover:enabled::after{backg
  .weekDayHead{padding:4px 1px}
  .weekDayHeadLbl{font-size:10px}
  .weekDayHead .num{width:auto;min-width:0;height:20px;padding-inline:4px;font-size:10px}
- .weekBlock{left:1px;right:1px;padding:2px;gap:1px;border-left-width:2.5px;border-radius:4px}
+ .weekBlock{left:1px;right:1px;width:calc(100% - 2px);padding:2px;gap:1px;border-left-width:2.5px;border-radius:4px}
  .calendar.weekTimeline .weekBlock.isOverlap{--ow:max(72%,calc(100% / var(--cols,2) + 22%));left:calc(1px + var(--col,0) * (100% - 2px - var(--ow)) / max(1,var(--cols,2) - 1));right:auto;width:var(--ow);padding:1.5px;border-left-width:2px;box-shadow:-1px 0 0 1px white,0 2px 6px #1e233a24}
  .weekBlock .eventHead,.weekBlock .slotGroupHead{font-size:8.5px;gap:1px;letter-spacing:-.03em}
  .calendar.weekTimeline .weekBlock.isOverlap .eventHead,.calendar.weekTimeline .weekBlock.isOverlap .slotGroupHead,.calendar.weekTimeline .weekBlock .slotGroupHead.isMixed{font-size:7.5px;gap:1px;letter-spacing:-.05em}
@@ -1058,14 +1063,18 @@ function toast(msg,opts={}){
  const box=$('toasts');
  if(!box)return;
  const hasAction=Boolean(opts?.actionLabel&&typeof opts?.onAction==='function');
+ const actionOnly=hasAction&&!msg;
  if(hasAction)box.querySelectorAll('.toast.hasAction').forEach(node=>node.remove());
  const el=document.createElement('div');
- el.className='toast'+(hasAction?' hasAction':'');
+ el.className='toast'+(hasAction?' hasAction':'')+(actionOnly?' actionOnly':'');
  let timer=0;
  if(hasAction){
-  const text=document.createElement('span');
-  text.className='toastMsg';
-  text.textContent=msg;
+  if(msg){
+   const text=document.createElement('span');
+   text.className='toastMsg';
+   text.textContent=msg;
+   el.append(text);
+  }
   const btn=document.createElement('button');
   btn.type='button';
   btn.className='toastAction';
@@ -1075,7 +1084,7 @@ function toast(msg,opts={}){
    el.remove();
    opts.onAction();
   });
-  el.append(text,btn);
+  el.append(btn);
  }else{
   el.textContent=msg;
  }
@@ -7493,6 +7502,7 @@ async function finishLessonMove(clientX,clientY){
  }
  const date=drag.date,time=pad(Math.floor(drag.startMin/60))+':'+pad(drag.startMin%60);
  clearLessonMoveDrag();
+ if(document.activeElement?.closest?.('.weekBlock,.dayLessonBlock,.slotCoachPill,.weekLessonPick'))document.activeElement.blur();
  if(!moved||cancelled){
   return;
  }
@@ -7504,7 +7514,11 @@ async function finishLessonMove(clientX,clientY){
 async function commitLessonMove(id,date,time){
  const old=db.schedules.find(s=>s.id===id);
  if(!old||!canEdit())return;
- if(old.date===date&&old.time===time)return;
+ if(old.date===date&&old.time===time){
+  selectedCalendarLessonId='';
+  paintCalendarLessonSelection();
+  return;
+ }
  if(!validDate(date)||!validLessonTime(time)||!selectableLessonTime(date,time)){
   toast('若要改期，請選擇目前往前 1 小時以內或未來時段。');
   return;
@@ -7514,9 +7528,9 @@ async function commitLessonMove(id,date,time){
  const previous=cloneDb(db);
  const epoch=showCalendarDb(next);
  rememberUndo(previous);
- selectedCalendarLessonId=id;
+ selectedCalendarLessonId='';
  refreshCalendarAfterLessonChange();
- reportChange('已移動至 '+date.slice(5).replace('-','/')+' '+time,{actionLabel:'復原',onAction:()=>undoLastChange(),duration:6500});
+ reportChange('',{actionLabel:'復原',onAction:()=>undoLastChange(),duration:6500});
  const ok=await enqueueCalendarWrite(async()=>{
   await waitForCalendarWriteIdle();
   return commit(next,false,null,{fromDb:previous,freeze:false,skipApply:true,epoch});
