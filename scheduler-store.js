@@ -95,23 +95,22 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
   const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,...v,at:v.at?.toDate?.()||null}});
   return {rows,cursor:snap.docs[snap.docs.length-1]||cursor,done:snap.docs.length<pageSize};
  }
- async function submitFeatureSuggestion({text,uid,email}){
+ async function submitFeatureSuggestion({text,uid,email,private:privateSuggestion=false}){
   const clean=String(text||'').trim();
   if(!clean||clean.length>500)throw Error('請輸入 500 字以內的建議。');
   if(!uid)throw Error('請先登入共用排課帳號後再提出建議。');
   await sdk.setDoc(sdk.doc(firestore,'featureSuggestions',makeId()),{
-   text:clean,uid,email:email||'',at:sdk.serverTimestamp()
+   text:clean,uid,email:email||'',at:sdk.serverTimestamp(),private:privateSuggestion===true
   });
  }
- async function listFeatureSuggestions({uid,admin}={}){
-  const owner=String(uid||'');
-  if(!admin&&!owner)throw Error('請先登入共用排課帳號後再查看建議。');
-  const constraints=admin
+ async function listFeatureSuggestions({uid,seePrivate}={}){
+  if(!uid)throw Error('請先登入共用排課帳號後再查看建議。');
+  const constraints=seePrivate
    ?[sdk.orderBy('at','desc'),sdk.limit(100)]
-   :[sdk.where('uid','==',owner)];
+   :[sdk.where('private','==',false)];
   const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(firestore,'featureSuggestions'),...constraints));
-  const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),uid:String(v.uid||''),at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
-  if(admin)return rows;
+  const rows=snap.docs.map(d=>{const v=d.data();return {id:d.id,text:String(v.text||''),email:String(v.email||''),uid:String(v.uid||''),private:v.private===true,at:v.at?.toDate?.()||(v.at instanceof Date?v.at:null)}});
+  if(seePrivate)return rows;
   return rows.sort((a,b)=>(b.at?.getTime?.()||0)-(a.at?.getTime?.()||0)).slice(0,100);
  }
  async function deleteFeatureSuggestions(ids){
@@ -144,7 +143,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    const meta=metadata(metaSnap);
    if(meta.schemaVersion!==2){
     cache=null;
-    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:true};
+    return {data:{revision:meta.revision,records:validate(meta.records)},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,privateSuggestions:member.data()?.privateSuggestions===true,legacy:true};
    }
    if(typeof meta.generation!=='string'||!Array.isArray(meta.students)||!Array.isArray(meta.coaches))throw Error('共用資料格式無效。');
    const incremental=cache?.uid===uid&&cache.generation===meta.generation&&cache.revision<=meta.revision;
@@ -161,7 +160,7 @@ export function createSchedulerStore(sdk, firestore, {validate, makeId, onMigrat
    applyRows(rows,fetched,meta.revision);
    const records=validate({students:meta.students,coaches:meta.coaches,schedules:[...rows.values()].sort((a,b)=>a.id.localeCompare(b.id))});
    cache={uid,generation:meta.generation,revision:meta.revision,rows};
-   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,legacy:false};
+   return {data:{revision:meta.revision,records},editable:member.data()?.canEdit===true,admin:member.data()?.admin===true,privateSuggestions:member.data()?.privateSuggestions===true,legacy:false};
   }
   throw Error('共用資料正在更新，請稍後再試。');
  }

@@ -204,17 +204,20 @@ export async function runCloudStoreTests(createStore, realRecords=null){
   const env=backend({}),client=store(env);
   await client.submitFeatureSuggestion({text:'  希望週視圖可篩選教練  ',uid:'editor',email:'coach@example.test'});
   const saved=[...env.docs.entries()].filter(([path])=>path.startsWith('featureSuggestions/'));
-  assert(saved.length===1&&saved[0][1].text==='希望週視圖可篩選教練'&&saved[0][1].uid==='editor','suggestion was not stored');
-  env.docs.set('featureSuggestions/older',{text:'舊建議',uid:'editor',email:'coach@example.test',at:new Date('2027-01-01T08:00:00')});
+  assert(saved.length===1&&saved[0][1].text==='希望週視圖可篩選教練'&&saved[0][1].uid==='editor'&&saved[0][1].private===false,'suggestion was not stored');
+  env.docs.set('featureSuggestions/older',{text:'舊建議',uid:'editor',email:'coach@example.test',private:false,at:new Date('2027-01-01T08:00:00')});
   env.docs.set(saved[0][0],{...saved[0][1],at:new Date('2027-01-02T08:00:00')});
-  const rows=await client.listFeatureSuggestions({admin:true});
+  const rows=await client.listFeatureSuggestions({uid:'owner',seePrivate:true});
   assert(rows.length===2&&rows[0].text==='希望週視圖可篩選教練'&&rows[1].text==='舊建議','suggestions were not listed newest first');
-  env.docs.set('featureSuggestions/other',{text:'別人的建議',uid:'other',email:'other@example.test',at:new Date('2027-01-03T08:00:00')});
-  const own=await client.listFeatureSuggestions({uid:'editor'});
-  assert(own.length===2&&own.every(row=>row.uid==='editor')&&!own.some(row=>row.text==='別人的建議'),'member listed someone else\'s suggestion');
+  env.docs.set('featureSuggestions/other',{text:'別人的建議',uid:'other',email:'other@example.test',private:false,at:new Date('2027-01-03T08:00:00')});
+  env.docs.set('featureSuggestions/secret',{text:'只有我看得到',uid:'owner',email:'owner@example.test',private:true,at:new Date('2027-01-04T08:00:00')});
+  const shared=await client.listFeatureSuggestions({uid:'editor'});
+  assert(shared.length===3&&shared.some(row=>row.text==='別人的建議')&&!shared.some(row=>row.text==='只有我看得到'),'member missed public suggestions or saw a private one');
+  const ownerRows=await client.listFeatureSuggestions({uid:'owner',seePrivate:true});
+  assert(ownerRows.some(row=>row.text==='只有我看得到')&&ownerRows.some(row=>row.text==='別人的建議'),'owner did not see every suggestion');
   await client.deleteFeatureSuggestions([rows[0].id]);
-  const left=await client.listFeatureSuggestions({admin:true});
-  assert(left.length===2&&left.some(row=>row.text==='舊建議')&&left.some(row=>row.text==='別人的建議')&&!env.docs.has('featureSuggestions/'+rows[0].id),'suggestion was not deleted');
+  const left=await client.listFeatureSuggestions({uid:'owner',seePrivate:true});
+  assert(left.length===3&&left.some(row=>row.text==='舊建議')&&left.some(row=>row.text==='別人的建議')&&left.some(row=>row.text==='只有我看得到')&&!env.docs.has('featureSuggestions/'+rows[0].id),'suggestion was not deleted');
  });
  if(realRecords)await test('User backup round-trip preserves every field and ID',async()=>{
   const env=backend(initial(realRecords)),client=store(env);await client.save('editor',7,realRecords,realRecords);

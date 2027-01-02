@@ -32,6 +32,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('admin', false) == true;
     }
 
+    function keepsOwnSuggestionsPrivate() {
+      return isMember()
+        && get(/databases/$(database)/documents/schedulerMembers/$(request.auth.uid)).data.get('privateSuggestions', false) == true;
+    }
+
     // Editors can only append; the backup account can remove expired entries after backup.
     match /auditLogs/{logId} {
       allow read: if isAdmin() || isBackupReader();
@@ -62,14 +67,17 @@ service cloud.firestore {
 
     match /featureSuggestions/{id} {
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['text', 'uid', 'email', 'at'])
+        && request.resource.data.keys().hasOnly(['text', 'uid', 'email', 'at', 'private'])
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.get('email', '')
-        && request.resource.data.at == request.time;
-      allow read: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
+        && request.resource.data.at == request.time
+        && request.resource.data.private is bool
+        && request.resource.data.private == keepsOwnSuggestionsPrivate();
+      allow read: if keepsOwnSuggestionsPrivate()
+        || (isMember() && (resource.data.private == false || resource.data.uid == request.auth.uid));
       allow update: if false;
       allow delete: if isAdmin();
     }

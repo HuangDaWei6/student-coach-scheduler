@@ -7,7 +7,7 @@
  const lesson=(id,patch={})=>({id,mode:'personal',participants:[{id:'s1',name:'測試學生甲'}],coachId:'c1',coachName:'測試教練甲',date:addDaysIso(today(),1),time:'10:00',durationMinutes:60,notes:'',...patch});
  let prompts=[];
  function reset(){
-  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;auditState=null;
+  cloud=null;cloudUser=null;cloudRevision=null;cloudRead=null;cloudOutdated=false;cloudCanEdit=false;cloudAdmin=false;cloudPrivateSuggestions=false;auditState=null;
   sessionOnly=true;saving=false;sideDrafts.clear();delete $('side').dataset.draftKey;$('side').replaceChildren();
   closeModal();db=fixture();tab='overview';groupMode=false;createScheduleType='';resetGroupCampState();
   sideFormOpen={students:false,coaches:false};filters={student:'',coach:'',date:''};
@@ -1341,12 +1341,13 @@
   const submitted=[],fetchBefore=window.fetch;
   cloudUser='member';
   const suggestions=[
-   {id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'member@example.test',uid:'member',at:new Date('2027-01-02T12:00:00')},
-   {id:'f2',text:'畫面乾淨',email:'other@example.test',uid:'other',at:new Date('2027-01-02T13:00:00')}
+   {id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'member@example.test',uid:'member',private:false,at:new Date('2027-01-02T12:00:00')},
+   {id:'f2',text:'畫面乾淨',email:'other@example.test',uid:'other',private:false,at:new Date('2027-01-02T13:00:00')},
+   {id:'f3',text:'只有我看得到',email:'owner@example.test',uid:'owner',private:true,at:new Date('2027-01-02T14:00:00')}
   ];
   cloud={
    submitFeatureSuggestion:async text=>{submitted.push(text)},
-   listFeatureSuggestions:async()=>suggestions.filter(row=>cloudAdmin||row.uid===cloudUser),
+   listFeatureSuggestions:async()=>suggestions.filter(row=>cloudPrivateSuggestions||row.private!==true),
    deleteFeatureSuggestions:async ids=>{for(const id of ids){const index=suggestions.findIndex(row=>row.id===id);if(index>=0)suggestions.splice(index,1)}},
    getIdToken:async()=>'mock-token'
   };
@@ -1357,7 +1358,7 @@
   assert($('dialogBody').querySelector('[data-act="openFeatureAdmin"]')&&!$('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]')&&!$('dialogBody').querySelector('[data-act="summarizeFeatureSuggestions"]'),'一般成員應能查看建議，但不應看到刪除或摘要');
   $('dialogBody').querySelector('[data-act="openFeatureAdmin"]').click();
   await settle();
-  assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&!$('featureSuggestionList').textContent.includes('畫面乾淨'),'一般成員應只看到自己的建議');
+  assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('featureSuggestionList').textContent.includes('畫面乾淨')&&!$('featureSuggestionList').textContent.includes('只有我看得到'),'一般成員應看到公開建議，且看不到私人建議');
   assert(!$('dialogBody').querySelector('[data-feature-suggestion]')&&!$('dialogBody').querySelector('[data-act="deleteAllFeatureSuggestions"]'),'一般成員不應看到刪除建議');
   const form=$('dialogBody').querySelector('form');
   const field=form.elements.text;
@@ -1372,6 +1373,8 @@
   assert(submitted[0]==='週視圖如果可以依教練篩選，就能更快找到我要看的課。','按 Enter 沒有送出建議');
   closeModal();
   cloudAdmin=true;
+  cloudPrivateSuggestions=true;
+  cloudUser='owner';
   let requestedModel='';
   window.fetch=async(url,params)=>{
    const body=JSON.parse(params.body);
@@ -1382,7 +1385,7 @@
    openFeatureFeedback();
    $('dialogBody').querySelector('[data-act="openFeatureAdmin"]').click();
    await settle();
-   assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('featureSuggestionList').textContent.includes('畫面乾淨'),'管理員沒有看到原始建議');
+   assert($('featureSuggestionList').textContent.includes('只顯示一位教練')&&$('featureSuggestionList').textContent.includes('畫面乾淨')&&$('featureSuggestionList').textContent.includes('只有我看得到'),'管理員沒有看到原始建議');
    assert($('dialogBody').querySelector('[data-act="deleteSelectedFeatureSuggestions"]')&&$('dialogBody').querySelector('[data-act="deleteAllFeatureSuggestions"]'),'管理員沒有看到刪除按鍵');
    assert(!$('featureSuggestionSelectAll')&&!$('featureSuggestionList').textContent.includes('全選'),'不應出現全選');
    window.confirm=()=>true;
@@ -1393,7 +1396,7 @@
    $('dialogBody').querySelector('[data-act="deleteAllFeatureSuggestions"]').click();
    await settle();await settle();
    assert($('featureSuggestionList').textContent.includes('目前沒有建議'),'全部建議沒有刪除');
-   suggestions.push({id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'member@example.test',uid:'member',at:new Date('2027-01-02T12:00:00')});
+   suggestions.push({id:'f1',text:'希望週視圖可以只顯示一位教練的課。',email:'member@example.test',uid:'member',private:false,at:new Date('2027-01-02T12:00:00')});
    await openFeatureAdmin();
    $('dialogBody').querySelector('[data-act="summarizeFeatureSuggestions"]').click();
    await settle();await settle();
